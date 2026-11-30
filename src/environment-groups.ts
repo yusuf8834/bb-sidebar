@@ -1,8 +1,7 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
 import { layoutActiveThreadsByProject, projectOrderUnits, visibleShelfThreads } from "./inbox-layout";
 import type { GroupAlert, ProjectUnit, ProjectViewUnit } from "./inbox-layout";
-import { childStatusKind } from "./child-status";
-import type { ChildStatusKind } from "./child-status";
+import { threadNewsKind } from "./child-status";
 import type { OrderUnit } from "./pinned-order";
 
 export function environmentUnitKey(projectId: string, environmentId: string): string {
@@ -95,19 +94,23 @@ export function unitsAtScope(units: readonly ProjectUnit[], parentKey: string | 
   return parent?.kind === "group" ? groupChildren(parent) : [];
 }
 
-const ALERT_KINDS: readonly GroupAlert["kind"][] = ["failed", "needs-you", "done"];
+const ALERT_KINDS: readonly GroupAlert["kind"][] = ["failed", "needs-you", "done", "working"];
 
-/** News among the threads a collapsed group hides, most urgent first. */
-function hiddenAlerts(threads: readonly PluginSidebarThread[], shown: readonly PluginSidebarThread[]): GroupAlert[] {
+type CountWorking = (roots: readonly PluginSidebarThread[]) => number;
+
+function hiddenAlerts(
+  threads: readonly PluginSidebarThread[],
+  shown: readonly PluginSidebarThread[],
+  countWorking: CountWorking,
+): GroupAlert[] {
   const shownIds = new Set(shown.map((thread) => thread.id));
-  const counts = new Map<ChildStatusKind | null, number>();
-  for (const thread of threads) {
-    if (shownIds.has(thread.id)) continue;
-    // Group dots carry news only; live work is never one, so nothing here
-    // asks whether a thread is working.
-    const kind = childStatusKind(thread, () => false);
-    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const hidden = threads.filter((thread) => !shownIds.has(thread.id));
+  const counts = new Map<GroupAlert["kind"], number>();
+  for (const thread of hidden) {
+    const kind = threadNewsKind(thread);
+    if (kind) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
+  counts.set("working", countWorking(hidden));
   return ALERT_KINDS.flatMap((kind) => {
     const count = counts.get(kind) ?? 0;
     return count > 0 ? [{ kind, count }] : [];
@@ -119,6 +122,7 @@ export function projectGroupView(
   collapsedProjects: ReadonlySet<string>,
   collapsedEnvironments: ReadonlySet<string>,
   activeThreadId: string | null,
+  countWorking: CountWorking,
 ): ProjectViewUnit[] {
   return units.map((unit) => {
     if (unit.kind === "thread") return unit;
@@ -130,11 +134,11 @@ export function projectGroupView(
       ...unit,
       expanded,
       threadCount: unit.threads.length,
-      alerts: expanded ? [] : hiddenAlerts(unit.threads, threads),
+      alerts: expanded ? [] : hiddenAlerts(unit.threads, threads, countWorking),
       threads,
       children:
         expanded && unit.children
-          ? projectGroupView(unit.children, collapsedProjects, collapsedEnvironments, activeThreadId)
+          ? projectGroupView(unit.children, collapsedProjects, collapsedEnvironments, activeThreadId, countWorking)
           : undefined,
     };
   });

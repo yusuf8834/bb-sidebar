@@ -222,14 +222,21 @@ describe("projectGroupView alerts", () => {
     thread({ id: "idle", projectId: "p" }),
   ];
   const view = (collapsed: string[], activeThreadId: string | null = null) =>
-    projectGroupView(layoutActiveGroups(threads, false), new Set(collapsed), new Set(), activeThreadId);
+    projectGroupView(
+      layoutActiveGroups(threads, false),
+      new Set(collapsed),
+      new Set(),
+      activeThreadId,
+      (hidden) => hidden.filter((thread) => thread.runtimeStatus === "active").length,
+    );
 
-  it("counts the news a collapsed group hides, most urgent first, leaving out work", () => {
+  it("counts hidden statuses, with work after the more urgent dots", () => {
     expect(view(["p"])[0]).toMatchObject({
       alerts: [
         { kind: "failed", count: 2 },
         { kind: "needs-you", count: 1 },
         { kind: "done", count: 1 },
+        { kind: "working", count: 1 },
       ],
     });
   });
@@ -237,6 +244,14 @@ describe("projectGroupView alerts", () => {
     expect(view(["p"], "asks")[0]).toMatchObject({
       alerts: [
         { kind: "failed", count: 2 },
+        { kind: "done", count: 1 },
+        { kind: "working", count: 1 },
+      ],
+    });
+    expect(view(["p"], "working")[0]).toMatchObject({
+      alerts: [
+        { kind: "failed", count: 2 },
+        { kind: "needs-you", count: 1 },
         { kind: "done", count: 1 },
       ],
     });

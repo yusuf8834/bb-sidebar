@@ -168,17 +168,18 @@ it.each([null, "a"])(
         }),
       ],
     });
-    const header = () => screen.getByRole("button", { name: "search (2)" });
+    const header = screen.getByRole("button", { name: "search (2)" });
     expect(screen.getByText("Working child")).toBeDefined();
 
-    fireEvent.click(header());
-    expect(header().getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(header);
+    expect(header.getAttribute("aria-expanded")).toBe("false");
+    expect(header.getAttribute("aria-label")).toBe(activeThreadId ? "search (2)" : "search (2), 1 working");
     expect(Boolean(screen.queryByRole("link", { name: "Parent" }))).toBe(activeThreadId === "a");
     expect(screen.queryByRole("link", { name: "Other root" })).toBeNull();
     expect(screen.queryByText("Working child")).toBeNull();
 
-    fireEvent.click(header());
-    expect(header().getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(header);
+    expect(header.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("link", { name: "Parent" })).toBeDefined();
     expect(screen.getByRole("link", { name: "Other root" })).toBeDefined();
     expect(screen.getByText("Working child")).toBeDefined();

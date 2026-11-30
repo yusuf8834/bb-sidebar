@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { childSubtree, type ThreadWorking } from "./child-status";
 import type { InboxDragOrder } from "./drag-reorder-geometry";
 import { allOrderUnits, layoutActiveGroups, projectGroupView, siblingScope, unitsAtScope } from "./environment-groups";
 import { mergeProjectOrder, projectOrderUnits, unitProjectId, visibleShelfThreads } from "./inbox-layout";
@@ -38,6 +39,8 @@ export function useInboxProjectGroups({
   expanded,
   activeThreadId,
   attentionIds,
+  childrenByParentId,
+  isWorking,
   projectNameById,
   projectMode,
   orderReady,
@@ -48,6 +51,8 @@ export function useInboxProjectGroups({
   expanded: boolean;
   activeThreadId: string | null;
   attentionIds: ReadonlySet<string>;
+  childrenByParentId: ReadonlyMap<string, readonly PluginSidebarThread[]>;
+  isWorking: ThreadWorking;
   projectNameById: ReadonlyMap<string, string>;
   projectMode: boolean;
   // Threads and their saved order are both known, so new projects can be told apart.
@@ -162,8 +167,15 @@ export function useInboxProjectGroups({
     [inbox, expanded, activeThreadId, attentionIds],
   );
   const view = useMemo((): ProjectViewUnit[] => {
+    if (!projectMode) return [];
     if (expanded) {
-      return projectGroupView(units, collapsedProjects, collapsedEnvironments, activeThreadId);
+      return projectGroupView(
+        units,
+        collapsedProjects,
+        collapsedEnvironments,
+        activeThreadId,
+        (hidden) => childSubtree(hidden, childrenByParentId).filter(isWorking).length,
+      );
     }
     // A folded shelf keeps its few rows in their projects' slots.
     const visibleIds = new Set(visibleInbox.map((thread) => thread.id));
@@ -171,7 +183,17 @@ export function useInboxProjectGroups({
       .flatMap((unit) => (unit.kind === "thread" ? [unit.thread] : unit.threads))
       .filter((thread) => visibleIds.has(thread.id))
       .map((thread) => ({ kind: "thread", key: thread.id, thread }));
-  }, [expanded, units, collapsedProjects, collapsedEnvironments, activeThreadId, visibleInbox]);
+  }, [
+    projectMode,
+    expanded,
+    units,
+    collapsedProjects,
+    collapsedEnvironments,
+    activeThreadId,
+    visibleInbox,
+    childrenByParentId,
+    isWorking,
+  ]);
   const reorderScope = (key: string): ReorderScope => {
     const visibleKeys = new Set(allOrderUnits(view).map((unit) => unit.key));
     const { units: scopeUnits, parentKey } = siblingScope(reorderUnits, key);

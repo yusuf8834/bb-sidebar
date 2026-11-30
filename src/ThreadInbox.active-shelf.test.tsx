@@ -470,7 +470,7 @@ describe("ThreadInbox", () => {
     );
   });
 
-  it("marks a collapsed project with a dot for each kind of news it hides", async () => {
+  it("pulses one working dot alongside the static alerts in a collapsed project", async () => {
     window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
     window.localStorage.setItem("bb-sidebar:project-collapse:v1", JSON.stringify(["web"]));
     render(
@@ -478,16 +478,21 @@ describe("ThreadInbox", () => {
         thread({ id: "web-1", projectId: "web", title: "Done", indicator: "unread-success" }),
         thread({ id: "web-2", projectId: "web", title: "Asks", hasPendingInteraction: true }),
         thread({ id: "web-3", projectId: "web", title: "Asks too", indicator: "waiting-for-input" }),
+        thread({ id: "busy", projectId: "web", indicator: "runtime" }),
+        thread({ id: "child", projectId: "web", parentThreadId: "web-1", indicator: "runtime" }),
       ],
       [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
     );
 
-    const header = screen.getByRole("button", { name: "Web (3), 2 need you, 1 done", expanded: false });
+    const header = screen.getByRole("button", { name: "Web (4), 2 need you, 1 done, 2 working", expanded: false });
     expect(
       [...header.querySelectorAll("[data-group-alert]")].map((dot) => dot.getAttribute("data-group-alert")),
-    ).toEqual(["needs-you", "done"]);
+    ).toEqual(["needs-you", "done", "working"]);
+    expect([...header.querySelectorAll(".bb-sidebar-working-pulse")]).toEqual([
+      header.querySelector('[data-group-alert="working"]'),
+    ]);
     fireEvent.click(header);
-    const open = screen.getByRole("button", { name: "Web (3)", expanded: true });
+    const open = screen.getByRole("button", { name: "Web (4)", expanded: true });
     expect(open.querySelector("[data-group-alerts]")).toBeNull();
   });
 

@@ -65,12 +65,15 @@ export function unhandledIndicator(indicator: never): PluginSidebarThreadIndicat
  */
 export type ThreadWorking = (thread: PluginSidebarThread) => boolean;
 
-export function childStatusKind(thread: PluginSidebarThread, isWorking: ThreadWorking): ChildStatusKind | null {
+export function threadNewsKind(thread: PluginSidebarThread): Exclude<ChildStatusKind, "working"> | null {
   if (threadFailed(thread)) return "failed";
   if (threadAsksForInput(thread)) return "needs-you";
   if (thread.indicator === "unread-success") return "done";
-  if (isWorking(thread)) return "working";
   return null;
+}
+
+export function childStatusKind(thread: PluginSidebarThread, isWorking: ThreadWorking): ChildStatusKind | null {
+  return threadNewsKind(thread) ?? (isWorking(thread) ? "working" : null);
 }
 
 export function childStatusSummary(

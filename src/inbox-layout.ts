@@ -22,9 +22,9 @@ export function isActiveSortMode(value: string): value is ActiveSortMode {
 // project's slot.
 const MIN_PROJECT_GROUP_SIZE = 2;
 
-/** How many threads a collapsed group hides with one kind of news. */
+/** How many hidden threads have this status. */
 export interface GroupAlert {
-  kind: Exclude<ChildStatusKind, "working">;
+  kind: ChildStatusKind;
   count: number;
 }
 

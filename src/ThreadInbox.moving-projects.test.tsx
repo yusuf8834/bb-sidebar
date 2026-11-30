@@ -67,20 +67,21 @@ describe("ThreadInbox", () => {
           },
         );
         const project = await screen.findByRole("region", { name: "Web project" });
-        const header = () => within(project).getByRole("button", { name: "Web (2)" });
+        const header = within(project).getByRole("button", { name: "Web (2)" });
         expect(within(project).getByText("Queued failed leaf")).toBeDefined();
         expect(within(project).getByText("Working child")).toBeDefined();
 
-        fireEvent.click(header());
-        expect(header().getAttribute("aria-expanded")).toBe("false");
+        fireEvent.click(header);
+        expect(header.getAttribute("aria-expanded")).toBe("false");
+        expect(header.getAttribute("aria-label")).toBe(activeThreadId ? "Web (2)" : "Web (2), 1 working");
         expect(
           within(project)
             .queryAllByRole("link")
             .map((row) => row.getAttribute("aria-label")),
         ).toEqual(activeThreadId ? ["Active root"] : []);
 
-        fireEvent.click(header());
-        expect(header().getAttribute("aria-expanded")).toBe("true");
+        fireEvent.click(header);
+        expect(header.getAttribute("aria-expanded")).toBe("true");
         expect(within(project).getByText("Queued failed leaf")).toBeDefined();
         expect(within(project).getByText("Working child")).toBeDefined();
       },

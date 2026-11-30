@@ -240,6 +240,8 @@ function ThreadInboxContent({
     expanded: expandedShelves.active,
     activeThreadId: activeListThreadId,
     attentionIds: attentionParentIds,
+    childrenByParentId,
+    isWorking,
     projectNameById,
     projectMode: activeSortMode === "project",
     orderReady: status === "ready" && inboxReorder.loaded,
