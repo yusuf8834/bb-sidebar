@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.3.18] - 2026-11-30
+
+### Added
+
+- A collapsed project or worktree group shows one blue dot when any thread it hides is running, including child threads. Hover over the dots to see how many are working. The blue dot pulses in sync with other working indicators and stays steady with reduced motion.
+
 ## [0.3.17] - 2026-11-26
 
 ### Added
