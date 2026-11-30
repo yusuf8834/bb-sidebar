@@ -1,3 +1,8 @@
+/* Keep the requested screenshot width on systems with non-overlay scrollbars. */
+[data-sidebar="content"] {
+  scrollbar-width: none;
+}
+
 /* Relative update and wake labels vary with wall time; keep their geometry. */
 [data-bb-sidebar-root] .tabular-nums {
   visibility: hidden !important;
