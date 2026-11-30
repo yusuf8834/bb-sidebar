@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createIsolationGuard } from "./isolation.mjs";
 import { createScratchKeychain } from "./keychain.mjs";
+import { finishFixtureTurn } from "./fixture-turn.mjs";
 
 export async function startScratchServer() {
   const args = process.argv.slice(2);
@@ -44,7 +45,7 @@ export async function startScratchServer() {
   let monitoring;
   let stopMonitoring = false;
   let isolationFailure;
-  let marketplace;
+  let fixtureServer;
   const freePort = () =>
     new Promise((accept, reject) => {
       const server = createServer();
@@ -108,8 +109,8 @@ export async function startScratchServer() {
       for (const child of children) signal(child, "SIGTERM");
       await delay(1500);
       for (const child of children) signal(child, "SIGKILL");
-      marketplace?.closeAllConnections();
-      if (marketplace) await new Promise((accept) => marketplace.close(accept));
+      fixtureServer?.closeAllConnections();
+      if (fixtureServer) await new Promise((accept) => fixtureServer.close(accept));
       rmSync(scratch, { recursive: true, force: true });
       console.log("CLEANUP: process groups stopped; scratch data removed (including scratch TMPDIR)");
       if (isolationFailure) throw isolationFailure;
@@ -152,31 +153,48 @@ export async function startScratchServer() {
     if (port === 38886 || hostPort === 38886) throw new Error("Refusing the developer's port");
     const url = `http://127.0.0.1:${port}`;
     // The fresh host otherwise refreshes the community catalog over HTTPS.
-    marketplace = createHttpServer((_request, response) => {
+    fixtureServer = createHttpServer((request, response) => {
+      // Keep a real Codex turn running until the fixture cancels it.
+      if (request.method === "POST" && request.url === "/v1/responses") {
+        request.resume();
+        response.writeHead(200, { "content-type": "text/event-stream" });
+        response.flushHeaders();
+        return;
+      }
+      if (request.url !== "/marketplace.json") {
+        response.writeHead(404).end();
+        return;
+      }
       response.writeHead(200, { "content-type": "application/json" });
       response.end(
         JSON.stringify({ schemaVersion: 2, name: "bb-community", displayName: "Scratch catalog", plugins: [] }),
       );
     });
     await new Promise((accept, reject) => {
-      marketplace.once("error", reject);
-      marketplace.listen(0, "127.0.0.1", accept);
+      fixtureServer.once("error", reject);
+      fixtureServer.listen(0, "127.0.0.1", accept);
     });
-    const marketplacePort = marketplace.address().port;
-    if (marketplacePort === 38886) throw new Error("Refusing the developer's port");
+    const fixturePort = fixtureServer.address().port;
+    if (fixturePort === 38886) throw new Error("Refusing the developer's port");
     Object.assign(env, {
       BB_DATA_DIR: scratch,
       BB_SERVER_URL: url,
       BB_SERVER_PORT: String(port),
       BB_HOST_DAEMON_PORT: String(hostPort),
       BB_TELEMETRY: "false",
-      BB_MARKETPLACE_URL: `http://127.0.0.1:${marketplacePort}/marketplace.json`,
+      BB_MARKETPLACE_URL: `http://127.0.0.1:${fixturePort}/marketplace.json`,
     });
     writeFileSync(
       join(env.CODEX_HOME, "config.toml"),
       `
 check_for_update_on_startup = false
 cli_auth_credentials_store = "file"
+model_provider = "fixture"
+[model_providers.fixture]
+name = "Scratch fixture"
+base_url = "http://127.0.0.1:${fixturePort}/v1"
+wire_api = "responses"
+supports_websockets = false
 [analytics]
 enabled = false
 [feedback]
@@ -312,24 +330,7 @@ trace_exporter = "none"
       const id = data.id ?? data.thread?.id;
       if (!id) throw new Error("Scratch thread returned no id");
       if (idle) {
-        await cli(["thread", "stop", id, "--json"]);
-        await cli(["thread", "wait", id, "--status", "idle", "--timeout", "30s", "--json"]);
-        const { thread } = JSON.parse((await cli(["thread", "get", id, "--json"])).stdout);
-        if (!thread.environmentId || thread.queuedMessageCount) throw new Error("Idle fixture is not initialized");
-        const events = JSON.parse((await cli(["thread", "log", id, "--json"])).stdout);
-        const unexpected = events.filter((event) => {
-          if (event.type.startsWith("item/")) return true;
-          if (!event.type.startsWith("provider/")) return false;
-          return (
-            event.type !== "provider/warning" &&
-            !(event.type === "provider/unhandled" && event.data.rawType === "account/updated")
-          );
-        });
-        if (unexpected.length) {
-          throw new Error(
-            `Fixture unexpectedly produced agent output or provider errors: ${unexpected.map((event) => event.type).join(", ")}`,
-          );
-        }
+        await finishFixtureTurn(async (args) => JSON.parse((await cli([...args, "--json"])).stdout), id);
       }
       return { id, title };
     }

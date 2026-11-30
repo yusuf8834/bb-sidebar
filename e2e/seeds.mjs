@@ -2,9 +2,10 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect } from "@playwright/test";
+import { finishFixtureTurn } from "../scripts/e2e/fixture-turn.mjs";
 import { test, fixture, cli } from "./helpers.mjs";
 
-export async function seed(title, { projectId = fixture.projectId, root } = {}) {
+export async function seed(title, { projectId = fixture.projectId, root, whileRunning } = {}) {
   const result = await cli([
     "thread",
     "spawn",
@@ -24,21 +25,7 @@ export async function seed(title, { projectId = fixture.projectId, root } = {}) 
   const id = result.id ?? result.thread?.id;
   expect(id).toBeTruthy();
   try {
-    await cli(["thread", "stop", id]);
-    await cli(["thread", "wait", id, "--status", "idle", "--timeout", "30s"]);
-    const { thread } = await cli(["thread", "get", id]);
-    expect(thread.environmentId).toBeTruthy();
-    expect(thread.queuedMessageCount).toBe(0);
-    const events = await cli(["thread", "log", id]);
-    expect(
-      events.filter(
-        (event) =>
-          event.type.startsWith("item/") ||
-          (event.type.startsWith("provider/") &&
-            event.type !== "provider/warning" &&
-            !(event.type === "provider/unhandled" && event.data.rawType === "account/updated")),
-      ),
-    ).toEqual([]);
+    await finishFixtureTurn(cli, id, whileRunning);
     return { id, title };
   } catch (error) {
     await cli(["thread", "delete", id, "--yes"]);
