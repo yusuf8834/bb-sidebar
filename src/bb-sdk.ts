@@ -100,6 +100,47 @@ export function useEnvironmentPullRequest(environmentId: string | null): Environ
   return row?.outcome === "available" ? row.pullRequest : null;
 }
 
+function hasWorkflowRuns(value: unknown): value is { runs: unknown[] } {
+  return typeof value === "object" && value !== null && "runs" in value && Array.isArray(value.runs);
+}
+
+const workflowReads = {
+  workflowActiveRuns: {
+    input: schema(
+      (value): value is { threadId: string } =>
+        typeof value === "object" && value !== null && "threadId" in value && typeof value.threadId === "string",
+    ),
+    output: schema(hasWorkflowRuns),
+    tags: ({ threadId }: { threadId: string }) => [`runs:${threadId}`],
+  },
+} satisfies PluginRpcContract;
+
+interface ActiveWorkflowRun {
+  status: "queued" | "running";
+  phase: string | null;
+}
+
+export function usePinnedWorkflowRun(threadId: string): ActiveWorkflowRun | undefined {
+  const { data, error } = experimental_useRpcQuery({
+    pluginId: "workflows",
+    contract: workflowReads,
+    method: "workflowActiveRuns",
+    input: { threadId },
+  });
+  // An unavailable Workflows plugin can report the same error as a transient failure.
+  if (error || !hasWorkflowRuns(data)) return;
+
+  let queued: ActiveWorkflowRun | undefined;
+  for (const run of data.runs) {
+    if (typeof run !== "object" || run === null || !("status" in run)) continue;
+    if (run.status !== "running" && run.status !== "queued") continue;
+    const phase = "currentPhase" in run && typeof run.currentPhase === "string" ? run.currentPhase.trim() : null;
+    if (run.status === "running") return { status: run.status, phase };
+    queued ??= { status: run.status, phase };
+  }
+  return queued;
+}
+
 type SidebarRpc = typeof bbSidebarRpcContract;
 type NoInput = Record<string, never>;
 

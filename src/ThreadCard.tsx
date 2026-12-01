@@ -22,6 +22,7 @@ import { DRAG_LIFT_CLASS } from "./drag-preview";
 import { rowKeyshortcuts } from "./lib/keyshortcuts";
 import { RowContextMenu } from "./RowContextMenu";
 import { ProviderGlyph } from "./ProviderGlyph";
+import { PinnedWorkflowBadge } from "./PinnedWorkflowBadge";
 import { limitSlotClass, STATUS_SLOT_CLASS, StatusOrTime, useStatusLimit, useWorkingForDisplay } from "./StatusSlot";
 import { CompactStatusOrTime } from "./StatusGlyph";
 import { threadDisplayTitle } from "./inbox";
@@ -191,6 +192,7 @@ export function ThreadCard({
   const naturalCompact =
     compactAlways || (compactWhenWorking && !isWoke && isWorkingTree(thread, childThreads, childrenByParent, working));
   const compact = isRenaming ? compactAtRenameStart.current : naturalCompact;
+  const workflow = thread.isPinned && <PinnedWorkflowBadge threadId={thread.id} compact={compact} />;
   const stripeView = compact ? "collapsed" : "full";
   const projectColor = useProjectColor(thread.projectId);
   const changeRenaming = (editing: boolean) => {
@@ -303,6 +305,7 @@ export function ThreadCard({
               trailing={
                 <span className="pointer-events-none relative flex shrink-0 items-center gap-1.5">
                   <OpenPortsIndicator thread={thread} />
+                  {workflow}
                   {childThreads.length > 0 ? (
                     <ChildThreadBadge
                       threads={childThreads}
@@ -476,6 +479,7 @@ export function ThreadCard({
                   machine takes the branch's place rather than leaving the line
                   blank. */}
                 {showEnvironment ? <ThreadLocation thread={thread} /> : null}
+                {workflow}
                 <OpenPortsIndicator thread={thread} />
                 {childThreads.length > 0 ? (
                   <ChildThreadBadge
