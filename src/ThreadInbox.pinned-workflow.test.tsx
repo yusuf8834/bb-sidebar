@@ -43,12 +43,17 @@ it.each(["full", "compact-all"])(
     await waitFor(() => {
       expect(card("Idle origin").classList.contains("h-8")).toBe(threadDisplay === "compact-all");
       expect(badgeLabel("Idle origin", "Workflow queued")).toBeDefined();
+      expect(badge("Idle origin").querySelector('[data-icon="Workflow"]')).not.toBeNull();
+      expect(within(badge("Idle origin")).queryByText(/queued/i, { selector: "[aria-hidden]" })).toBeNull();
     });
     for (const [title, status] of [
       ["Busy origin", /^Working/],
       ["Failed origin", /^Failed$/],
     ] as const) {
       expect(badgeLabel(title, "Workflow running · Probe")).toBeDefined();
+      const visualBadge = within(badge(title));
+      expect(visualBadge.getByText("Probe", { selector: "[aria-hidden]" })).toBeDefined();
+      expect(visualBadge.queryByText(/running/i, { selector: "[aria-hidden]" })).toBeNull();
       expect(within(card(title)).getByText(status)).toBeDefined();
     }
     const idle = within(card("Idle origin"));

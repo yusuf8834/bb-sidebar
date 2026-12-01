@@ -192,7 +192,7 @@ export function ThreadCard({
   const naturalCompact =
     compactAlways || (compactWhenWorking && !isWoke && isWorkingTree(thread, childThreads, childrenByParent, working));
   const compact = isRenaming ? compactAtRenameStart.current : naturalCompact;
-  const workflow = thread.isPinned && <PinnedWorkflowBadge threadId={thread.id} compact={compact} />;
+  const workflow = thread.isPinned && <PinnedWorkflowBadge threadId={thread.id} />;
   const stripeView = compact ? "collapsed" : "full";
   const projectColor = useProjectColor(thread.projectId);
   const changeRenaming = (editing: boolean) => {
