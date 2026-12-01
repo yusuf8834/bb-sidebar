@@ -120,7 +120,7 @@ interface ActiveWorkflowRun {
   phase: string | null;
 }
 
-export function usePinnedWorkflowRun(threadId: string): ActiveWorkflowRun | undefined {
+export function useActiveWorkflowRun(threadId: string): ActiveWorkflowRun | undefined {
   const { data, error } = experimental_useRpcQuery({
     pluginId: "workflows",
     contract: workflowReads,

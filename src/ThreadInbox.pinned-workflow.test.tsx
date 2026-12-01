@@ -9,7 +9,9 @@ vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 await loadInboxApp();
 
 const card = (name: string) => screen.getByRole("link", { name }).closest<HTMLElement>("[data-parent-card]")!;
-const badge = (name: string) => within(card(name)).getByRole("status");
+const workflowBadgeIn = (row: HTMLElement) =>
+  row.querySelector<HTMLElement>('[aria-live="polite"][aria-atomic="true"]')!;
+const badge = (name: string) => workflowBadgeIn(card(name));
 const badgeLabel = (name: string, text: string) =>
   within(badge(name)).getByText(text, { selector: ":not([aria-hidden])" });
 
@@ -18,9 +20,13 @@ it.each(["full", "compact-all"])(
   async (threadDisplay) => {
     const running = { runs: [{ status: "running", currentPhase: "Probe" }] };
     const idleRuns = vi.fn<() => unknown>(() => ({ runs: [{ status: "queued", currentPhase: null }] }));
-    const workflowActiveRuns = vi.fn((input: unknown) =>
-      (input as { threadId: string }).threadId === "idle" ? idleRuns() : running,
-    );
+    const childRuns = vi.fn<() => unknown>(() => ({ runs: [{ status: "running", currentPhase: "Demo" }] }));
+    const workflowActiveRuns = vi.fn((input: unknown) => {
+      const { threadId } = input as { threadId: string };
+      if (threadId === "idle") return idleRuns();
+      if (threadId === "child") return childRuns();
+      return running;
+    });
     const view = renderSlot(inbox, listProps, {
       sidebarThreads: {
         status: "ready",
@@ -58,10 +64,17 @@ it.each(["full", "compact-all"])(
     }
     const idle = within(card("Idle origin"));
     expect(idle.queryByText(/^Working/)).toBeNull();
-    fireEvent.click(idle.getByRole("button", { name: /^1 child thread/ }));
-    expect(screen.getByRole("link", { name: /Unrelated child/ })).toBeDefined();
-    expect(workflowActiveRuns).not.toHaveBeenCalledWith({ threadId: "active" });
     expect(workflowActiveRuns).not.toHaveBeenCalledWith({ threadId: "child" });
+    fireEvent.click(idle.getByRole("button", { name: /^1 child thread/ }));
+    const child = screen.getByRole("link", { name: /Unrelated child/ });
+    const childBadge = workflowBadgeIn(child);
+    expect(await within(childBadge).findByText("Demo", { selector: "[aria-hidden]" })).toBeDefined();
+    expect(within(childBadge).getByText("Workflow running · Demo", { selector: ".sr-only" })).toBeDefined();
+    expect(childBadge.querySelector('[data-icon="Workflow"]')).not.toBeNull();
+    childRuns.mockReturnValue({ runs: [] });
+    await view.experimental_invalidateRpc(["runs:child"], "workflows");
+    expect(childBadge.textContent).toBe("");
+    expect(workflowActiveRuns).not.toHaveBeenCalledWith({ threadId: "active" });
 
     idleRuns.mockReturnValue(running);
     await view.experimental_invalidateRpc(["runs:idle"]);

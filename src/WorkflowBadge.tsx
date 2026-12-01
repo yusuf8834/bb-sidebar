@@ -1,11 +1,12 @@
-import { usePinnedWorkflowRun } from "./bb-sdk";
+import { useActiveWorkflowRun } from "./bb-sdk";
 import { Icon } from "./components/Icon";
 
-export function PinnedWorkflowBadge({ threadId }: { threadId: string }) {
-  const run = usePinnedWorkflowRun(threadId);
+export function WorkflowBadge({ threadId }: { threadId: string }) {
+  const run = useActiveWorkflowRun(threadId);
   return (
     <span
-      role="status"
+      aria-live="polite"
+      aria-atomic="true"
       className={
         run
           ? "inline-flex min-w-0 max-w-24 items-center gap-0.5 rounded bg-muted px-1 text-2xs font-medium text-[color:var(--bb-sidebar-tone-working)]"

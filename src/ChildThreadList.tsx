@@ -25,6 +25,7 @@ import { RowContextMenu } from "./RowContextMenu";
 import { InlineThreadTitle } from "./InlineThreadTitle";
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { OpenPortsIndicator } from "./OpenPorts";
+import { WorkflowBadge } from "./WorkflowBadge";
 import {
   childStatusIndicator,
   childStatusKind,
@@ -421,6 +422,7 @@ function ChildThreadRow({
             </span>
             {foreignProject ? <ForeignProjectMark project={foreignProject} /> : null}
             <OpenPortsIndicator thread={thread} />
+            <WorkflowBadge threadId={thread.id} />
             {!limit ? (
               // Match parent cards: a recognized status owns the trailing
               // slot; an idle or future unknown status leaves it to the age.

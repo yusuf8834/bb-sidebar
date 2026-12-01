@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Pinned threads show when a BB Workflow is queued or running, even after the thread's own turn ends.
+- Pinned threads and visible child rows show active BB Workflows, even after the thread's own turn ends.
 
 ## [0.3.18] - 2026-11-30
 

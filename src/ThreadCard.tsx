@@ -22,7 +22,7 @@ import { DRAG_LIFT_CLASS } from "./drag-preview";
 import { rowKeyshortcuts } from "./lib/keyshortcuts";
 import { RowContextMenu } from "./RowContextMenu";
 import { ProviderGlyph } from "./ProviderGlyph";
-import { PinnedWorkflowBadge } from "./PinnedWorkflowBadge";
+import { WorkflowBadge } from "./WorkflowBadge";
 import { limitSlotClass, STATUS_SLOT_CLASS, StatusOrTime, useStatusLimit, useWorkingForDisplay } from "./StatusSlot";
 import { CompactStatusOrTime } from "./StatusGlyph";
 import { threadDisplayTitle } from "./inbox";
@@ -192,7 +192,7 @@ export function ThreadCard({
   const naturalCompact =
     compactAlways || (compactWhenWorking && !isWoke && isWorkingTree(thread, childThreads, childrenByParent, working));
   const compact = isRenaming ? compactAtRenameStart.current : naturalCompact;
-  const workflow = thread.isPinned && <PinnedWorkflowBadge threadId={thread.id} />;
+  const workflow = thread.isPinned && <WorkflowBadge threadId={thread.id} />;
   const stripeView = compact ? "collapsed" : "full";
   const projectColor = useProjectColor(thread.projectId);
   const changeRenaming = (editing: boolean) => {
