@@ -1,0 +1,23 @@
+.bb-sidebar-compact-workflow-title {
+  container-type: inline-size;
+}
+
+.bb-sidebar-compact-workflow-title .bb-sidebar-compact-project-name {
+  max-width: min(40%, calc(65cqw - 5.5rem));
+}
+
+@container (width <= 8.5rem) {
+  .bb-sidebar-compact-workflow-title .bb-sidebar-compact-project-label {
+    display: none;
+  }
+}
+
+.bb-sidebar-compact-workflow-badge {
+  max-width: min(6rem, 35%, max(1.25rem, calc(100% - 5rem)));
+}
+
+/* Preserve the location's natural width up to the space reserved for the icon and gap. */
+.bb-sidebar-workflow-location > :first-child {
+  flex: 1 0 auto;
+  max-width: calc(100% - 1.625rem);
+}

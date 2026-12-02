@@ -4,7 +4,7 @@ import {
   experimental_useThreadActions,
   type useSdk,
 } from "@get-bb/plugin-sdk/app";
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type {
   PluginRpcContract,
   PluginRpcResult,
@@ -115,20 +115,31 @@ const workflowReads = {
   },
 } satisfies PluginRpcContract;
 
-interface ActiveWorkflowRun {
+export interface ActiveWorkflowRun {
   status: "queued" | "running";
   phase: string | null;
 }
 
-export function useActiveWorkflowRun(threadId: string): ActiveWorkflowRun | undefined {
-  const { data, error } = experimental_useRpcQuery({
+export function useActiveWorkflowRun(threadId: string, enabled = true): ActiveWorkflowRun | null | undefined {
+  const { data, error, isFetching, refetch } = experimental_useRpcQuery({
     pluginId: "workflows",
     contract: workflowReads,
     method: "workflowActiveRuns",
     input: { threadId },
+    enabled,
   });
-  // An unavailable Workflows plugin can report the same error as a transient failure.
-  if (error || !hasWorkflowRuns(data)) return;
+  const recovery = useRef({ threadId, attempted: false });
+  useEffect(() => {
+    if (recovery.current.threadId !== threadId) recovery.current = { threadId, attempted: false };
+    if (!enabled || isFetching || data !== undefined || recovery.current.attempted) return;
+    if (error?.code !== "handler_error" || error.status !== 500) return;
+
+    // bb can drop a runs tag invalidation while the first read fails, before its tags are cached.
+    recovery.current.attempted = true;
+    void refetch();
+  }, [data, enabled, error, isFetching, refetch, threadId]);
+
+  if (!enabled || error || !hasWorkflowRuns(data)) return;
 
   let queued: ActiveWorkflowRun | undefined;
   for (const run of data.runs) {
@@ -138,7 +149,7 @@ export function useActiveWorkflowRun(threadId: string): ActiveWorkflowRun | unde
     if (run.status === "running") return { status: run.status, phase };
     queued ??= { status: run.status, phase };
   }
-  return queued;
+  return queued ?? null;
 }
 
 type SidebarRpc = typeof bbSidebarRpcContract;

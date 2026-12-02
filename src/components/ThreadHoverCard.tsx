@@ -9,11 +9,15 @@ const HOVER_CARD_OPENED = BROWSER_EVENTS.threadHoverCardOpened;
 export function ThreadHoverCard({
   children,
   content,
+  descriptionId,
+  footer,
   open,
   onOpenChange,
 }: {
   children: ReactElement;
   content: ReactNode;
+  descriptionId?: string;
+  footer?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -26,6 +30,8 @@ export function ThreadHoverCard({
     pointerDown.current = false;
   }, []);
   const panelId = useId();
+  const panelDescriptionId = `${panelId}-description`;
+  const describedBy = [descriptionId, open ? panelDescriptionId : undefined].filter(Boolean).join(" ");
   const clearTimer = () => {
     clearTimeout(timer.current);
     timer.current = undefined;
@@ -86,7 +92,7 @@ export function ThreadHoverCard({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        aria-describedby={open ? `${panelId}-description` : undefined}
+        aria-describedby={describedBy || undefined}
         onPointerDown={() => {
           clearTimer();
           pointerDown.current = true;
@@ -162,7 +168,8 @@ export function ThreadHoverCard({
           }}
           className="pointer-events-none z-50 max-h-[calc(100dvh-24px)] w-64 max-w-[calc(100vw-24px)] overflow-y-auto rounded-lg border border-border bg-popover p-2.5 text-xs text-popover-foreground shadow-xl outline-none"
         >
-          <div id={`${panelId}-description`}>{content}</div>
+          <div id={panelDescriptionId}>{content}</div>
+          {footer}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

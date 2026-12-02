@@ -28,7 +28,7 @@ import { useChildThreadDisplayValue } from "./ChildThreadDisplay";
 import { useLifecycle } from "./useLifecycle";
 import { useLifecycleRows, type LifecycleRows } from "./useLifecycleRows";
 import { useLiveThreads } from "./useLiveThreads";
-import type { PortScanScope } from "./OpenPorts";
+import { settledThreadIds as resolveSettledThreadIds } from "./live-threads";
 import type { createDragPreview } from "./drag-preview";
 import { usePinnedReorder } from "./usePinnedReorder";
 import { useCollapseChildrenOnSettle } from "./useCollapseChildrenOnSettle";
@@ -66,10 +66,10 @@ export function ThreadInbox(props: PluginThreadListProps) {
   // Read above the limit provider: it skips settled threads, and the inbox
   // below reads its limit rows to place snoozed ones.
   const lifecycleRows = useLifecycleRows();
-  const { settled, portScope } = useLiveThreads(snapshot.threads, lifecycleRows);
+  const liveThreads = useLiveThreads(snapshot.threads, lifecycleRows);
   return (
-    <RateLimitsProvider threads={snapshot.threads} settledThreadIds={settled}>
-      <ThreadInboxContent {...props} snapshot={snapshot} lifecycleRows={lifecycleRows} portScope={portScope} />
+    <RateLimitsProvider threads={snapshot.threads} settledThreadIds={liveThreads.settled}>
+      <ThreadInboxContent {...props} snapshot={snapshot} lifecycleRows={lifecycleRows} liveThreads={liveThreads} />
     </RateLimitsProvider>
   );
 }
@@ -80,15 +80,23 @@ function ThreadInboxContent({
   isCompactViewport,
   snapshot,
   lifecycleRows,
-  portScope,
+  liveThreads,
 }: PluginThreadListProps & {
   snapshot: ReturnType<typeof useSidebarThreads>;
   lifecycleRows: LifecycleRows;
-  portScope: PortScanScope;
+  liveThreads: ReturnType<typeof useLiveThreads>;
 }) {
   const { status, projects } = snapshot;
+  const { settled: settledThreadIds, portScope } = liveThreads;
   const sidebarSettings = useSidebarSettings();
   const threads = useThreadsWithSideChats(snapshot.threads, sidebarSettings);
+  const workflowSettledThreadIds = useMemo(
+    () =>
+      settledThreadIds === null || threads === snapshot.threads
+        ? settledThreadIds
+        : resolveSettledThreadIds(threads, lifecycleRows.rows, Date.now()),
+    [settledThreadIds, snapshot.threads, threads, lifecycleRows.rows],
+  );
   const workingSince = useWorkingSince(threads, status);
   const { providers } = useProviders();
   const lifecycle = useLifecycle(threads, lifecycleRows);
@@ -422,6 +430,7 @@ function ThreadInboxContent({
     sidebarSettings,
     snoozePresets,
     lifecycle,
+    settledThreadIds: workflowSettledThreadIds,
     childrenByParentId,
     activeThreadId,
     now,

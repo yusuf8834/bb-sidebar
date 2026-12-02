@@ -1,5 +1,5 @@
 import { useInboxChildList, type InboxChildListInputs } from "./InboxContext";
-import { useSidebarThreadSplit, useSidebarThreads } from "./bb-sdk";
+import { useActiveWorkflowRun, useSidebarThreadSplit, useSidebarThreads } from "./bb-sdk";
 import { useId, useState, type ReactNode } from "react";
 import { useRealtime, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { Icon } from "./components/Icon";
@@ -25,7 +25,7 @@ import { RowContextMenu } from "./RowContextMenu";
 import { InlineThreadTitle } from "./InlineThreadTitle";
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { OpenPortsIndicator } from "./OpenPorts";
-import { WorkflowBadge } from "./WorkflowBadge";
+import { useWorkflowAnnouncement, WorkflowBadge } from "./WorkflowBadge";
 import {
   childStatusIndicator,
   childStatusKind,
@@ -224,6 +224,7 @@ function ChildThreadRows({
   onThreadOpen,
   visibleThreads,
   isWorking,
+  settledThreadIds,
 }: ReturnType<typeof useInboxChildList<ChildThreadListProps>> & {
   visibleThreads: readonly PluginSidebarThread[];
   isWorking: ThreadWorking;
@@ -270,8 +271,7 @@ function ChildThreadRows({
         depth === 1 ? "child" : depth === 2 ? "grandchild" : depth === 3 ? "great-grandchild" : "descendant";
       const descendantRelation = depth === 1 ? "grandchild" : depth === 2 ? "great-grandchild" : "descendant";
       const listLabel = depth === 1 ? "Grandchildren" : depth === 2 ? "Great-grandchildren" : "Descendants";
-      // Children can live in another project than their parent; say so,
-      // since nothing else in the tree shows a row's project.
+      // Children can live in another project than their parent; say so.
       const foreignProject =
         siblingParentProjectId != null && child.projectId !== siblingParentProjectId
           ? {
@@ -283,6 +283,7 @@ function ChildThreadRows({
         <li key={child.id} className="list-none">
           <ChildThreadRow
             thread={child}
+            workflowEnabled={settledThreadIds !== null && !settledThreadIds.has(child.id)}
             relation={relation}
             now={now}
             isActive={child.id === activeThreadId}
@@ -335,6 +336,7 @@ interface ForeignProject {
 
 function ChildThreadRow({
   thread,
+  workflowEnabled,
   relation,
   now,
   isActive = false,
@@ -343,6 +345,7 @@ function ChildThreadRow({
   disclosure,
 }: {
   thread: PluginSidebarThread;
+  workflowEnabled: boolean;
   relation: string;
   now?: number;
   isActive?: boolean;
@@ -353,6 +356,8 @@ function ChildThreadRow({
   disclosure?: GrandchildDisclosure;
 }) {
   const title = threadDisplayTitle(thread);
+  const workflow = useActiveWorkflowRun(thread.id, workflowEnabled);
+  const announcement = useWorkflowAnnouncement(workflow, title, workflowEnabled);
   const needsYou = thread.hasPendingInteraction;
   const effectiveNow = now ?? Date.now();
   const workingSince = useWorkingSinceContext();
@@ -389,7 +394,13 @@ function ChildThreadRow({
           isActive && "bg-sidebar-accent hover:bg-sidebar-accent",
         )}
       >
-        <ThreadDetailsTooltip thread={thread} disabled={isRenaming} isOpen={isActive}>
+        <ThreadDetailsTooltip
+          thread={thread}
+          disabled={isRenaming}
+          isOpen={isActive}
+          workflow={workflow}
+          workflowDescriptionId={announcement.describedBy}
+        >
           <RowAction
             data-child-thread-id={thread.id}
             href={isRenaming ? undefined : thread.href}
@@ -412,29 +423,28 @@ function ChildThreadRow({
             <span className="flex size-3.5 shrink-0 items-center justify-center">
               <ChildThreadIcon thread={thread} discClassName="size-2 border-0" />
             </span>
-            <span className={cn("min-w-0 flex-1 truncate text-xs", isActive && "font-medium text-foreground")}>
+            <span
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-1.25 text-xs",
+                isActive && "font-medium text-foreground",
+              )}
+            >
               <InlineThreadTitle
                 thread={thread}
                 editing={isRenaming}
                 onEditingChange={setIsRenaming}
-                className="truncate"
+                className="min-w-0 flex-1 truncate"
+              />
+              <WorkflowBadge
+                workflow={workflow}
+                announcement={announcement}
+                className="bb-sidebar-compact-workflow-badge"
               />
             </span>
             {foreignProject ? <ForeignProjectMark project={foreignProject} /> : null}
             <OpenPortsIndicator thread={thread} />
-            <WorkflowBadge threadId={thread.id} />
             {!limit ? (
-              // Match parent cards: a recognized status owns the trailing
-              // slot; an idle or future unknown status leaves it to the age.
-              //
-              // Sized to the label rather than fixed at the 112px "Monitoring
-              // · 27m" needs: a child row also pays an indent rail and a
-              // grandchild disclosure, so at a 280px sidebar a fixed slot left
-              // the title about six characters. No floor either: the label is
-              // right-aligned, so a floor under "8h" is only empty space the
-              // title could use. The ceiling keeps the longest status intact;
-              // the cost is that the title's truncation point shifts with the
-              // length of that row's status.
+              // Size to the status or age so the indent and disclosure leave room for the title.
               <span className={cn(STATUS_SLOT_CLASS, "w-auto max-w-28 pr-2")}>
                 <StatusOrTime thread={thread} now={effectiveNow} />
               </span>
