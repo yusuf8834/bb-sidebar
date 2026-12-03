@@ -60,14 +60,9 @@ export type ProjectThread = Extract<
   { threads: unknown }
 >["threads"][number];
 
-// Fields SDK 0.6.202 requires on a project-list thread. Spread from a
-// variable: the pinned SDK lacks them and would reject them in the literal.
-const newerSdkProjectThreadFields = { environmentHostLifecycle: null, environmentStatus: null, statusChangedAt: 0 };
-
 /** A thread as bb's project list reports it, idle unless overridden. */
 export function projectThread(overrides: Partial<ProjectThread> & { id: string }): ProjectThread {
   return {
-    ...newerSdkProjectThreadFields,
     activity: {
       activeBackgroundAgentCount: 0,
       activeBackgroundCommandCount: 0,
@@ -79,11 +74,13 @@ export function projectThread(overrides: Partial<ProjectThread> & { id: string }
     deletedAt: null,
     environmentBranchName: null,
     environmentHostId: null,
+    environmentHostLifecycle: null,
     environmentId: null,
     environmentIsWorktree: null,
     environmentName: null,
     environmentPath: null,
     environmentProviderId: null,
+    environmentStatus: null,
     environmentWorkspaceDisplayKind: "other",
     hasPendingInteraction: false,
     lastReadAt: null,
@@ -101,6 +98,7 @@ export function projectThread(overrides: Partial<ProjectThread> & { id: string }
     sectionId: null,
     sourceThreadId: null,
     status: "idle",
+    statusChangedAt: 0,
     title: null,
     titleFallback: null,
     parentNotifications: "auto",
