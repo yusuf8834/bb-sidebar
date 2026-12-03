@@ -13,6 +13,7 @@ import { autoArchiveSettingsChanged } from "./server-auto-archive";
 import type { createThreadPullRequests } from "./thread-pull-requests";
 import type { createTitleRegenerator } from "./regenerate-title";
 import { SIDEBAR_SETTINGS_CHANNEL } from "./contract";
+import { PortDiscoveryUnsupportedError } from "./port-scan-contract";
 import { INBOX_ORDER_TAG, SIDEBAR_SETTINGS_TAG } from "./rpc-tags";
 import { runThreadTasks } from "./thread-tasks";
 
@@ -61,7 +62,16 @@ export function createServerHandlers(
 
   const handlers = {
     getOpenPorts,
-    getThreadPorts: threadPortActions.getThreadPorts,
+    // Asked after Settle, to offer closing the thread's ports. A host that
+    // cannot list ports has none to offer, which is not a failed check.
+    async getThreadPorts(input) {
+      try {
+        return await threadPortActions.getThreadPorts(input);
+      } catch (error) {
+        if (error instanceof PortDiscoveryUnsupportedError) return { ports: [] };
+        throw error;
+      }
+    },
     getThreadPullRequests: threadPullRequests.getThreadPullRequests,
     async closeThreadPorts(input) {
       if (readOne(input.threadId)?.settledOverride !== "settled") {

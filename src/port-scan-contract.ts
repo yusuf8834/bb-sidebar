@@ -38,12 +38,33 @@ export const portScanContract = defineRpcContract({
   },
   scan: {
     input: z.object({ roots: z.array(rootSchema).max(10000) }),
+    // `unsupported` is a host whose platform cannot list ports (Windows). It
+    // is an answer, not a failed call; read it through `supportedScan`.
     output: z.object({
       ports: z.array(
         openPortSchema.extend({
           environmentId: z.string(),
         }),
       ),
+      unsupported: z.literal(true).optional(),
     }),
   },
 });
+
+/** A host that cannot list ports, as opposed to a scan that failed. */
+export class PortDiscoveryUnsupportedError extends Error {
+  constructor() {
+    super("Port discovery requires macOS or Linux");
+    this.name = "PortDiscoveryUnsupportedError";
+  }
+}
+
+/**
+ * A scan's answer, or `PortDiscoveryUnsupportedError` for a host that cannot
+ * list ports. No answer is not "no ports": callers that keep a thread alive
+ * while it may serve a port must still treat such a host as a failed scan.
+ */
+export function supportedScan<Result extends { unsupported?: true }>(result: Result): Result {
+  if (result.unsupported) throw new PortDiscoveryUnsupportedError();
+  return result;
+}
