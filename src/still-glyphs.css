@@ -9,7 +9,17 @@
 .bb-sidebar-still,
 .bb-sidebar-still * {
   animation: none !important;
+  will-change: auto !important;
+}
+
+/*
+ * A plugin's own icon ("<pluginId>/<name>") is a currentColor box that bb cuts
+ * to shape with an inline mask, on a [data-plugin-icon-asset] element. That
+ * mask is the icon, so it stays; without it the row shows a filled square. It
+ * is a still image, and being inline it already replaces the shine mask.
+ */
+.bb-sidebar-still,
+.bb-sidebar-still *:not([data-plugin-icon-asset]) {
   -webkit-mask-image: none !important;
   mask-image: none !important;
-  will-change: auto !important;
 }
