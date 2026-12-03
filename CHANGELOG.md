@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A row status from another plugin that uses that plugin’s own icon shows the icon again. It was drawn as a filled square.
+
 ## [0.3.18] - 2026-11-30
 
 ### Added
