@@ -2,11 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- A pinned thread shows a workflow icon while a BB Workflow is queued or running for it, even after the thread’s own turn has ended. Visible child rows show it too. Hover over the row to see the workflow’s phase.
+
 ### Fixed
 
 - A row status from another plugin that uses that plugin’s own icon shows the icon again. It was drawn as a filled square.
 - Settling a thread whose workspace is on Windows no longer ends with “Thread settled, but its ports could not be checked”. Listing ports needs macOS or Linux, so the sidebar skips the offer to close ports on other hosts. A check that fails on macOS or Linux is still reported.
-- Pinned threads and visible child rows show active BB Workflows, even after the thread's own turn ends.
 
 ## [0.3.18] - 2026-11-30
 

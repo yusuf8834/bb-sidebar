@@ -1,14 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { ActiveWorkflowRun } from "./bb-sdk";
+import { useActiveWorkflowRun, type ActiveWorkflowRun } from "./bb-sdk";
 import { Icon } from "./components/Icon";
-import { cn } from "./lib/utils";
-import "./workflow-badge.css";
 
-export function useWorkflowAnnouncement(
-  workflow: ActiveWorkflowRun | null | undefined,
-  title: string,
-  enabled: boolean,
-) {
+function useWorkflowAnnouncement(workflow: ActiveWorkflowRun | null | undefined, title: string, enabled: boolean) {
   const id = useId();
   const wasActive = useRef(false);
   const [finishedTitle, setFinishedTitle] = useState<string | null>(null);
@@ -36,27 +30,32 @@ export function useWorkflowAnnouncement(
   return { id, text, phaseId, describedBy: phaseId ? `${id} ${phaseId}` : text ? id : undefined };
 }
 
+/**
+ * One row's read of its thread's active workflow: `badge` for `WorkflowBadge`,
+ * `card` for the hover card (`ThreadDetailsTooltip`). `enabled` false reads nothing.
+ */
+export function useThreadWorkflow(threadId: string, title: string, enabled: boolean) {
+  const workflow = useActiveWorkflowRun(threadId, enabled);
+  const announcement = useWorkflowAnnouncement(workflow, title, enabled);
+  return { badge: { workflow, announcement }, card: { workflow, workflowDescriptionId: announcement.describedBy } };
+}
+
+/**
+ * The row's sign that a workflow is queued or running: the icon alone. The
+ * phase is in the hover card and in the row's description, not in the row.
+ */
 export function WorkflowBadge({
   workflow,
   announcement,
-  className,
 }: {
   workflow: ActiveWorkflowRun | null | undefined;
   announcement: ReturnType<typeof useWorkflowAnnouncement>;
-  className?: string;
 }) {
   return (
     <span
       aria-live="polite"
       aria-atomic="true"
-      className={
-        workflow
-          ? cn(
-              "inline-flex min-w-5 max-w-24 items-center gap-0.5 rounded bg-muted px-1 text-2xs font-medium text-foreground",
-              className,
-            )
-          : "sr-only"
-      }
+      className={workflow ? "inline-flex shrink-0 items-center rounded bg-muted p-0.5" : "sr-only"}
     >
       <span id={announcement.id} className="sr-only">
         {announcement.text}
@@ -64,11 +63,6 @@ export function WorkflowBadge({
       {announcement.phaseId ? <span id={announcement.phaseId} hidden>{`· ${workflow?.phase}`}</span> : null}
       {workflow ? (
         <Icon name="Workflow" aria-hidden className="size-3 shrink-0 text-[color:var(--bb-sidebar-tone-working)]" />
-      ) : null}
-      {workflow?.phase ? (
-        <span aria-hidden className="min-w-0 truncate">
-          {workflow.phase}
-        </span>
       ) : null}
     </span>
   );

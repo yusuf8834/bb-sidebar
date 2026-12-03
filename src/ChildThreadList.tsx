@@ -1,5 +1,5 @@
 import { useInboxChildList, type InboxChildListInputs } from "./InboxContext";
-import { useActiveWorkflowRun, useSidebarThreadSplit, useSidebarThreads } from "./bb-sdk";
+import { useSidebarThreadSplit, useSidebarThreads } from "./bb-sdk";
 import { useId, useState, type ReactNode } from "react";
 import { useRealtime, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { Icon } from "./components/Icon";
@@ -25,7 +25,7 @@ import { RowContextMenu } from "./RowContextMenu";
 import { InlineThreadTitle } from "./InlineThreadTitle";
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { OpenPortsIndicator } from "./OpenPorts";
-import { useWorkflowAnnouncement, WorkflowBadge } from "./WorkflowBadge";
+import { useThreadWorkflow, WorkflowBadge } from "./WorkflowBadge";
 import {
   childStatusIndicator,
   childStatusKind,
@@ -271,7 +271,8 @@ function ChildThreadRows({
         depth === 1 ? "child" : depth === 2 ? "grandchild" : depth === 3 ? "great-grandchild" : "descendant";
       const descendantRelation = depth === 1 ? "grandchild" : depth === 2 ? "great-grandchild" : "descendant";
       const listLabel = depth === 1 ? "Grandchildren" : depth === 2 ? "Great-grandchildren" : "Descendants";
-      // Children can live in another project than their parent; say so.
+      // Children can live in another project than their parent; say so,
+      // since nothing else in the tree shows a row's project.
       const foreignProject =
         siblingParentProjectId != null && child.projectId !== siblingParentProjectId
           ? {
@@ -356,8 +357,7 @@ function ChildThreadRow({
   disclosure?: GrandchildDisclosure;
 }) {
   const title = threadDisplayTitle(thread);
-  const workflow = useActiveWorkflowRun(thread.id, workflowEnabled);
-  const announcement = useWorkflowAnnouncement(workflow, title, workflowEnabled);
+  const workflow = useThreadWorkflow(thread.id, title, workflowEnabled);
   const needsYou = thread.hasPendingInteraction;
   const effectiveNow = now ?? Date.now();
   const workingSince = useWorkingSinceContext();
@@ -394,13 +394,7 @@ function ChildThreadRow({
           isActive && "bg-sidebar-accent hover:bg-sidebar-accent",
         )}
       >
-        <ThreadDetailsTooltip
-          thread={thread}
-          disabled={isRenaming}
-          isOpen={isActive}
-          workflow={workflow}
-          workflowDescriptionId={announcement.describedBy}
-        >
+        <ThreadDetailsTooltip thread={thread} disabled={isRenaming} isOpen={isActive} {...workflow.card}>
           <RowAction
             data-child-thread-id={thread.id}
             href={isRenaming ? undefined : thread.href}
@@ -435,16 +429,22 @@ function ChildThreadRow({
                 onEditingChange={setIsRenaming}
                 className="min-w-0 flex-1 truncate"
               />
-              <WorkflowBadge
-                workflow={workflow}
-                announcement={announcement}
-                className="bb-sidebar-compact-workflow-badge"
-              />
+              <WorkflowBadge {...workflow.badge} />
             </span>
             {foreignProject ? <ForeignProjectMark project={foreignProject} /> : null}
             <OpenPortsIndicator thread={thread} />
             {!limit ? (
-              // Size to the status or age so the indent and disclosure leave room for the title.
+              // Match parent cards: a recognized status owns the trailing
+              // slot; an idle or future unknown status leaves it to the age.
+              //
+              // Sized to the label rather than fixed at the 112px "Monitoring
+              // · 27m" needs: a child row also pays an indent rail and a
+              // grandchild disclosure, so at a 280px sidebar a fixed slot left
+              // the title about six characters. No floor either: the label is
+              // right-aligned, so a floor under "8h" is only empty space the
+              // title could use. The ceiling keeps the longest status intact;
+              // the cost is that the title's truncation point shifts with the
+              // length of that row's status.
               <span className={cn(STATUS_SLOT_CLASS, "w-auto max-w-28 pr-2")}>
                 <StatusOrTime thread={thread} now={effectiveNow} />
               </span>

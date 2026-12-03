@@ -62,7 +62,9 @@ it.each(["full", "compact-all"])(
       expect(badgeLabel(title, `Workflow running for ${title} · Probe`)).toBeDefined();
       expect(workflowLink(title, `Workflow running for ${title} · Probe`)).toBeDefined();
       const visualBadge = within(badge(title));
-      expect(visualBadge.getByText("Probe", { selector: "[aria-hidden]" })).toBeDefined();
+      // The row shows the icon alone; the phase is in the description and the hover card.
+      expect(visualBadge.queryByText("Probe", { selector: "[aria-hidden]" })).toBeNull();
+      expect(badge(title).querySelector(workflowIcon)).not.toBeNull();
       expect(visualBadge.queryByText(/running/i, { selector: "[aria-hidden]" })).toBeNull();
       expect(within(card(title)).getByText(status)).toBeDefined();
     }
@@ -73,8 +75,8 @@ it.each(["full", "compact-all"])(
     const childName = "Open child thread: Unrelated child";
     const child = screen.getByRole("link", { name: childName });
     const childBadge = workflowBadgeIn(child);
-    expect(await within(childBadge).findByText("Demo", { selector: "[aria-hidden]" })).toBeDefined();
-    expect(workflowLink(childName, "Workflow running for Unrelated child · Demo")).toBe(child);
+    await waitFor(() => expect(workflowLink(childName, "Workflow running for Unrelated child · Demo")).toBe(child));
+    expect(within(childBadge).queryByText("Demo", { selector: "[aria-hidden]" })).toBeNull();
     expect(childBadge.textContent).toContain("Workflow running for Unrelated child · Demo");
     expect(childBadge.querySelector(workflowIcon)).not.toBeNull();
     childRuns.mockReturnValue({ runs: [] });
@@ -139,7 +141,7 @@ it("prefers running over queued, preserves order within a status, and exposes th
     rpc: { listLifecycle: () => ({ rows: [] }), workflowActiveRuns },
   });
   const link = await screen.findByRole("link", { name, description: `Workflow running for ${name} · ${phase}` });
-  expect(within(badge(name)).getByText(phase, { selector: "[aria-hidden]" }).classList.contains("truncate")).toBe(true);
+  expect(within(badge(name)).queryByText(phase, { selector: "[aria-hidden]" })).toBeNull();
   act(() => link.focus());
   const details = await screen.findByRole("dialog", { name: "Thread details" });
   const phaseDetails = within(details).getByText(phase, { exact: false });
@@ -151,7 +153,7 @@ it("prefers running over queued, preserves order within a status, and exposes th
   await view.experimental_invalidateRpc(["runs:release"], "workflows");
   expect(badgeLabel(name, `Workflow queued for ${name}`)).toBeDefined();
   expect(workflowLink(name, `Workflow queued for ${name} · First queued phase`)).toBe(link);
-  expect(within(badge(name)).getByText("First queued phase", { selector: "[aria-hidden]" })).toBeDefined();
+  expect(within(badge(name)).queryByText("First queued phase", { selector: "[aria-hidden]" })).toBeNull();
   expect(within(badge(name)).queryByText("Second queued phase")).toBeNull();
 
   workflowActiveRuns.mockReturnValue({ runs: [{ status: "running", currentPhase: "  \t " }] });

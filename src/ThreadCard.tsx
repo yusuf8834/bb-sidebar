@@ -1,7 +1,7 @@
 import { ThreadLocation, ThreadPullRequest } from "./ThreadMetadata";
 import { CompactRow } from "./CompactRow";
 import { WokeMarker } from "./WokeMarker";
-import { ShortcutHint, useActiveWorkflowRun, useSidebarThreadSplit, useThreadActions } from "./bb-sdk";
+import { ShortcutHint, useSidebarThreadSplit, useThreadActions } from "./bb-sdk";
 import {
   useId,
   useLayoutEffect,
@@ -22,7 +22,7 @@ import { DRAG_LIFT_CLASS } from "./drag-preview";
 import { rowKeyshortcuts } from "./lib/keyshortcuts";
 import { RowContextMenu } from "./RowContextMenu";
 import { ProviderGlyph } from "./ProviderGlyph";
-import { useWorkflowAnnouncement, WorkflowBadge } from "./WorkflowBadge";
+import { useThreadWorkflow, WorkflowBadge } from "./WorkflowBadge";
 import { limitSlotClass, STATUS_SLOT_CLASS, StatusOrTime, useStatusLimit, useWorkingForDisplay } from "./StatusSlot";
 import { CompactStatusOrTime } from "./StatusGlyph";
 import { threadDisplayTitle } from "./inbox";
@@ -36,7 +36,9 @@ import { useRowStatusRuns } from "./useLifecycle";
 import { projectIconUrl as iconUrl } from "./project-icons";
 import "./settle-button.css";
 
+/** How long the settle sweep plays before the thread actually moves. */
 const SETTLE_SWEEP_MS = 520;
+/** A settle that worked has unmounted the card by now; one that failed has not. */
 const SETTLE_RECOVER_MS = 4_000;
 
 function shouldAnimateSettle(): boolean {
@@ -50,7 +52,11 @@ export interface ThreadReorderControls {
   onKeyDown: KeyboardEventHandler<HTMLElement>;
 }
 
-/** A full or compact card with controls above its full-bleed anchor. */
+/**
+ * Three-line card, or one line in compact mode. Project groups omit the project
+ * line. Status follows manual reorders. Controls sit above a full-bleed anchor
+ * for valid markup and keyboard access.
+ */
 export function ThreadCard({
   thread,
   showProject = true,
@@ -108,21 +114,9 @@ export function ThreadCard({
   const onSnooze = (until: number) => snoozeThread(thread, until);
   const onAcknowledgeWake = () => acknowledgeWake(thread.id);
   const onToggleChildren = () => toggleChildExpansion(thread.id);
-  const openThread = () => {
-    if (isWoke) onAcknowledgeWake();
-    onNavigate();
-  };
-  const title = threadDisplayTitle(thread);
-  const workflowEnabled = thread.isPinned && settledThreadIds !== null && !settledThreadIds.has(thread.id);
-  const workflow = useActiveWorkflowRun(thread.id, workflowEnabled);
-  const announcement = useWorkflowAnnouncement(workflow, title, workflowEnabled);
-  const fullWorkflowBadge = thread.isPinned ? (
-    <WorkflowBadge
-      workflow={workflow}
-      announcement={announcement}
-      className={showEnvironment ? undefined : "max-w-12"}
-    />
-  ) : null;
+  // Pinned and live only: a workflow outlasts its thread's turn, and a settled thread is not read.
+  const readsWorkflow = thread.isPinned && settledThreadIds !== null && !settledThreadIds.has(thread.id);
+  const workflow = useThreadWorkflow(thread.id, threadDisplayTitle(thread), readsWorkflow);
   const shortcut = useSidebarThreadShortcut(thread.id);
   const { splitProps, layout } = useSidebarThreadSplit(thread.id);
   const rowRef = useRef<HTMLLIElement>(null);
@@ -134,7 +128,9 @@ export function ThreadCard({
       setIsVisible(true);
       return;
     }
-    const observer = new IntersectionObserver(([entry]) => setIsVisible(entry?.isIntersecting ?? false));
+    const observer = new IntersectionObserver(([entry]) => {
+      setIsVisible(entry?.isIntersecting ?? false);
+    });
     observer.observe(row);
     return () => observer.disconnect();
   }, []);
@@ -195,16 +191,19 @@ export function ThreadCard({
   // it starts from does not disappear when the cursor leaves the row.
   const holdParkActions = isSnoozeOpen || isSettling;
   const childListId = useId();
+  // Keep busy trees compact until a failure, question, or wake needs attention.
   const working = useWorkingForDisplay();
   const naturalCompact =
     compactAlways || (compactWhenWorking && !isWoke && isWorkingTree(thread, childThreads, childrenByParent, working));
   const compact = isRenaming ? compactAtRenameStart.current : naturalCompact;
+  const stripeView = compact ? "collapsed" : "full";
   const projectColor = useProjectColor(thread.projectId);
   const changeRenaming = (editing: boolean) => {
     if (editing) compactAtRenameStart.current = compact;
     setIsRenaming(editing);
     onRenamingChange?.(editing);
   };
+  // Collapsed cards leave their child rows behind the expansion badge.
   const showChildrenWhenCollapsed = showRunningChildrenWhenCollapsed && !compact;
   const emphasis = isWoke ? "woke" : thread.isUnread ? "unread" : thread.indicator === "none" ? "read-idle" : "active";
   const canShelve = !useRowStatusRuns(thread.id) && canPark;
@@ -214,7 +213,7 @@ export function ThreadCard({
     <Tooltip label="Unpin thread">
       <button
         type="button"
-        aria-label={`Unpin ${title}`}
+        aria-label={`Unpin ${threadDisplayTitle(thread)}`}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -259,7 +258,16 @@ export function ThreadCard({
       onSettle={canShelve ? startSettle : undefined}
       onRename={() => changeRenaming(true)}
     >
-      <li ref={rowRef} className={cn("list-none", reorder?.isDragging && "relative z-20")}>
+      <li
+        ref={rowRef}
+        className={cn(
+          "list-none",
+          // The row stays in the flow — the list reorders around it — but it
+          // is drawn over its neighbours rather than under them, so its shadow
+          // and ring are not clipped by the rows it sits between.
+          reorder?.isDragging && "relative z-20",
+        )}
+      >
         <div data-drag-visual="">
           {compact ? (
             <CompactRow
@@ -270,15 +278,17 @@ export function ThreadCard({
               projectName={projectName}
               projectIconUrl={projectIconUrl}
               projectColor={projectColor}
-              label={title}
-              workflow={workflow}
-              workflowAnnouncement={thread.isPinned ? announcement : undefined}
+              label={threadDisplayTitle(thread)}
+              workflow={thread.isPinned ? workflow : undefined}
               isActive={isActive}
               isSplitOpen={layout !== null}
               isDragging={!!reorder?.isDragging}
               isRenaming={isRenaming}
               onRenamingChange={changeRenaming}
-              onOpen={openThread}
+              onOpen={() => {
+                if (isWoke) onAcknowledgeWake();
+                onNavigate();
+              }}
               rowProps={{ "data-parent-card": "", "data-settling": isSettling ? "" : undefined }}
               linkProps={{
                 draggable: false,
@@ -288,6 +298,7 @@ export function ThreadCard({
                   reorder?.onPointerDown(event);
                 },
                 onKeyDown: reorder?.onKeyDown,
+                // Vertical panning stays with the scroller during reordering.
                 className: cn(
                   "absolute inset-0 touch-pan-y rounded-md",
                   reorder && !reorder.disabled ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
@@ -326,25 +337,24 @@ export function ThreadCard({
               data-settling={isSettling ? "" : undefined}
               className={cn(
                 "group/card relative rounded-md px-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none",
-                showEnvironment ? "py-2" : "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 py-1.5",
+                compact ? "flex h-8 items-center gap-2 text-xs" : "py-2",
+                !compact && !showEnvironment && "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 py-1.5",
                 isActive ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60",
+                // A thread open in another pane gets a weaker tint than the active
+                // row, so the two states stay distinguishable.
                 !isActive && layout !== null && "bg-sidebar-accent/30",
                 reorder?.isDragging && DRAG_LIFT_CLASS,
               )}
             >
               {isSettling ? <span aria-hidden="true" className="bb-sidebar-settle-sweep" /> : null}
-              {showProject && projectName ? <ProjectStripe projectId={thread.projectId} view="full" /> : null}
-              <ThreadDetailsTooltip
-                thread={thread}
-                disabled={isRenaming || !!reorder?.isDragging}
-                workflow={workflow}
-                workflowDescriptionId={announcement.describedBy}
-              >
+              {showProject && projectName ? <ProjectStripe projectId={thread.projectId} view={stripeView} /> : null}
+              <ThreadDetailsTooltip thread={thread} disabled={isRenaming || !!reorder?.isDragging} {...workflow.card}>
                 <a
+                  // Both attributes, or bb's nine thread shortcuts stop finding rows.
                   data-sidebar-thread-shortcut-target=""
                   data-sidebar-thread-id={thread.id}
                   href={thread.href}
-                  aria-label={title}
+                  aria-label={threadDisplayTitle(thread)}
                   aria-current={isActive ? "page" : undefined}
                   draggable={false}
                   aria-keyshortcuts={rowKeyshortcuts(shortcut?.ariaKeyshortcuts, !!reorder)}
@@ -358,7 +368,8 @@ export function ThreadCard({
                       event.preventDefault();
                       return;
                     }
-                    openThread();
+                    if (isWoke) onAcknowledgeWake();
+                    onNavigate();
                   }}
                   onDoubleClick={(event) => {
                     event.preventDefault();
@@ -366,6 +377,8 @@ export function ThreadCard({
                     changeRenaming(true);
                   }}
                   className={cn(
+                    // Vertical panning stays with the scroller; this row never
+                    // claims a touch gesture for reordering.
                     "absolute inset-0 touch-pan-y rounded-md",
                     reorder && !reorder.disabled ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
                   )}
@@ -395,6 +408,7 @@ export function ThreadCard({
                 ) : (
                   titleLine
                 )}
+                {/* Show bb's thread shortcut in place of the status while the modifier is held. */}
                 {shortcut ? (
                   <span className={cn(STATUS_SLOT_CLASS, "w-auto")}>
                     <ShortcutHint shortcut={shortcut} />
@@ -464,19 +478,11 @@ export function ThreadCard({
                   showEnvironment ? "mt-0.5 h-4" : "h-5",
                 )}
               >
-                {showEnvironment ? (
-                  <div
-                    className={cn(
-                      "flex min-w-0 flex-1 items-center gap-1.5",
-                      workflow && "bb-sidebar-workflow-location",
-                    )}
-                  >
-                    <ThreadLocation thread={thread} />
-                    {fullWorkflowBadge}
-                  </div>
-                ) : (
-                  fullWorkflowBadge
-                )}
+                {/* A thread without a worktree still runs somewhere, so the
+                  machine takes the branch's place rather than leaving the line
+                  blank. */}
+                {showEnvironment ? <ThreadLocation thread={thread} /> : null}
+                {thread.isPinned ? <WorkflowBadge {...workflow.badge} /> : null}
                 <OpenPortsIndicator thread={thread} />
                 {childThreads.length > 0 ? (
                   <ChildThreadBadge
