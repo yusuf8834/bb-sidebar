@@ -1,5 +1,5 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { portScanContract } from "./port-scan-contract";
+import { portScanContract, supportedScan } from "./port-scan-contract";
 import type { OwnedPortTarget, PortCloseScope } from "./contract";
 
 export function createThreadPortActions(bb: BbPluginApi) {
@@ -66,7 +66,7 @@ export function createThreadPortActions(bb: BbPluginApi) {
     async getThreadPorts({ threadId }: { threadId: string }) {
       const target = await context(threadId);
       if (!target) return { ports: [], workspace: null };
-      const result = await host.call("scan", { roots: [target.root] }, target.options);
+      const result = supportedScan(await host.call("scan", { roots: [target.root] }, target.options));
       return {
         ports: result.ports
           .filter(
@@ -142,13 +142,15 @@ export function createThreadPortActions(bb: BbPluginApi) {
                 ]),
               ).values(),
             ];
-            const { ports } = await host.call(
-              "scan",
-              { roots },
-              {
-                hostId,
-                signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
-              },
+            const { ports } = supportedScan(
+              await host.call(
+                "scan",
+                { roots },
+                {
+                  hostId,
+                  signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+                },
+              ),
             );
             for (const thread of threads) {
               const servesPort = ports.some(

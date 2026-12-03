@@ -1,5 +1,5 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { portScanContract, type PortRoot } from "./port-scan-contract";
+import { portScanContract, supportedScan, type PortRoot } from "./port-scan-contract";
 import type { OpenPort, PortSnapshot } from "./contract";
 
 const CACHE_MS = 30_000;
@@ -68,13 +68,15 @@ export function createPortDiscovery(bb: BbPluginApi) {
       controller.signal.throwIfAborted();
       if (Date.now() < (failures.get(hostId)?.retryAt ?? 0)) return;
       try {
-        const result = await host.call(
-          "scan",
-          { roots },
-          {
-            hostId,
-            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
-          },
+        const result = supportedScan(
+          await host.call(
+            "scan",
+            { roots },
+            {
+              hostId,
+              signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20_000)]),
+            },
+          ),
         );
         failures.delete(hostId);
         for (const { environmentId: owner, ...port } of result.ports) found.get(owner)?.push(port);

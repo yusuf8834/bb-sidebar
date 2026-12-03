@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { createFakePluginHost, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { PortDiscoveryUnsupportedError } from "./port-scan-contract";
 import { createThreadPortActions } from "./thread-ports";
 
 it("routes port actions to the thread's current host and filters ownership", async () => {
@@ -41,6 +42,35 @@ it("routes port actions to the thread's current host and filters ownership", asy
       method: "closeOwnedPorts",
       input: { root: { environmentId: "env_a", path: "/workspace/a" }, threadId: "thr_a", ports: result.ports },
     });
+  } finally {
+    await harness.lifecycle.dispose();
+  }
+});
+
+it("takes a host that cannot list ports as no answer, not as no ports", async () => {
+  const { bb, harness } = createFakePluginHost({
+    experimental_callHostRpc: async () => ({ ports: [], unsupported: true }),
+    sdk: {
+      threads: { get: async () => makeThreadResponse({ id: "thr_a", environmentId: "env_a" }) },
+      environments: {
+        get: async () =>
+          ({ id: "env_a", path: "C:\\work\\a", status: "ready", hostId: "host_win" }) as Awaited<
+            ReturnType<BbPluginApi["sdk"]["environments"]["get"]>
+          >,
+      },
+    },
+  });
+  try {
+    const actions = createThreadPortActions(bb);
+    await expect(actions.getThreadPorts({ threadId: "thr_a" })).rejects.toBeInstanceOf(PortDiscoveryUnsupportedError);
+    // Auto-settle stops a thread's runtime, so it must keep one it cannot check.
+    const thread = {
+      id: "thr_a",
+      environmentId: "env_a",
+      environmentPath: "C:\\work\\a",
+      environmentHostId: "host_win",
+    };
+    expect(await actions.threadsServingPorts([thread], [thread])).toEqual(new Set(["thr_a"]));
   } finally {
     await harness.lifecycle.dispose();
   }

@@ -97,7 +97,7 @@ export function projectThread(overrides: Partial<ProjectThread> & { id: string }
     projectId: "proj_1",
     providerId: "codex",
     queuedWork: "none",
-    runtime: { displayStatus: "idle" },
+    runtime: { displayStatus: "idle", failure: null },
     sectionId: null,
     sourceThreadId: null,
     status: "idle",
