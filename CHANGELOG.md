@@ -5,6 +5,7 @@
 ### Fixed
 
 - A row status from another plugin that uses that plugin’s own icon shows the icon again. It was drawn as a filled square.
+- Settling a thread whose workspace is on Windows no longer ends with “Thread settled, but its ports could not be checked”. Listing ports needs macOS or Linux, so the sidebar skips the offer to close ports on other hosts. A check that fails on macOS or Linux is still reported.
 
 ## [0.3.18] - 2026-11-30
 

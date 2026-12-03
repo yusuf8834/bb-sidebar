@@ -4,7 +4,7 @@ import { platform } from "node:os";
 import { promisify } from "node:util";
 import { experimental_defineHostEntry } from "@get-bb/plugin-sdk/host";
 import { closeOwnedPortProcesses } from "./close-owned-ports";
-import { portScanContract, type PortRoot } from "./port-scan-contract";
+import { PortDiscoveryUnsupportedError, portScanContract, type PortRoot } from "./port-scan-contract";
 import { attribute, parseCwds, parseDockerRows, parseListeners } from "./port-scan";
 import type { OpenPort, ThreadPullRequest } from "./contract";
 import {
@@ -31,11 +31,11 @@ async function run(command: string, args: string[], signal: AbortSignal): Promis
   }
 }
 
+const canListPorts = () => platform() === "darwin" || platform() === "linux";
+
 async function scanPorts(roots: PortRoot[], signal: AbortSignal) {
   if (!roots.length) return { ports: [] };
-  if (platform() !== "darwin" && platform() !== "linux") {
-    throw new Error("Port discovery requires macOS or Linux");
-  }
+  if (!canListPorts()) throw new PortDiscoveryUnsupportedError();
   const canonicalRoots = await Promise.all(
     roots.map(async (root) => ({
       ...root,
@@ -294,6 +294,8 @@ export default experimental_defineHostEntry({
       };
     },
     async scan({ roots }, { signal }) {
+      // Said in the answer, so the server can tell this host from a failed scan.
+      if (roots.length && !canListPorts()) return { ports: [], unsupported: true as const };
       return scanPorts(roots, signal);
     },
     async pullRequests({ urls }, { signal }) {

@@ -118,6 +118,12 @@ describe("host port scan", () => {
     ]);
   });
 
+  it("says a platform cannot list ports instead of failing, and runs no command there", async () => {
+    mocks.platform.mockReturnValue("win32");
+    expect(await harness.experimental_call("scan", { roots })).toEqual({ ports: [], unsupported: true });
+    expect(mocks.run).not.toHaveBeenCalled();
+  });
+
   it("propagates cancellation instead of returning a partial scan", async () => {
     const controller = new AbortController();
     commands(() => {
