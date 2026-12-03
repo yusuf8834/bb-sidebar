@@ -22,6 +22,7 @@ import { DRAG_LIFT_CLASS } from "./drag-preview";
 import { rowKeyshortcuts } from "./lib/keyshortcuts";
 import { RowContextMenu } from "./RowContextMenu";
 import { ProviderGlyph } from "./ProviderGlyph";
+import { useThreadWorkflow, WorkflowBadge } from "./WorkflowBadge";
 import { limitSlotClass, STATUS_SLOT_CLASS, StatusOrTime, useStatusLimit, useWorkingForDisplay } from "./StatusSlot";
 import { CompactStatusOrTime } from "./StatusGlyph";
 import { threadDisplayTitle } from "./inbox";
@@ -99,6 +100,7 @@ export function ThreadCard({
     projectNameById,
     projectIconRevision,
     snoozePresets,
+    settledThreadIds,
     childrenByParentId: childrenByParent,
   } = useInboxEnvironment();
   const { onNavigate, parkThread, settleThread, snoozeThread, acknowledgeWake, toggleChildExpansion } =
@@ -112,6 +114,9 @@ export function ThreadCard({
   const onSnooze = (until: number) => snoozeThread(thread, until);
   const onAcknowledgeWake = () => acknowledgeWake(thread.id);
   const onToggleChildren = () => toggleChildExpansion(thread.id);
+  // Pinned and live only: a workflow outlasts its thread's turn, and a settled thread is not read.
+  const readsWorkflow = thread.isPinned && settledThreadIds !== null && !settledThreadIds.has(thread.id);
+  const workflow = useThreadWorkflow(thread.id, threadDisplayTitle(thread), readsWorkflow);
   const shortcut = useSidebarThreadShortcut(thread.id);
   const { splitProps, layout } = useSidebarThreadSplit(thread.id);
   const rowRef = useRef<HTMLLIElement>(null);
@@ -274,6 +279,7 @@ export function ThreadCard({
               projectIconUrl={projectIconUrl}
               projectColor={projectColor}
               label={threadDisplayTitle(thread)}
+              workflow={thread.isPinned ? workflow : undefined}
               isActive={isActive}
               isSplitOpen={layout !== null}
               isDragging={!!reorder?.isDragging}
@@ -342,7 +348,7 @@ export function ThreadCard({
             >
               {isSettling ? <span aria-hidden="true" className="bb-sidebar-settle-sweep" /> : null}
               {showProject && projectName ? <ProjectStripe projectId={thread.projectId} view={stripeView} /> : null}
-              <ThreadDetailsTooltip thread={thread} disabled={isRenaming || !!reorder?.isDragging}>
+              <ThreadDetailsTooltip thread={thread} disabled={isRenaming || !!reorder?.isDragging} {...workflow.card}>
                 <a
                   // Both attributes, or bb's nine thread shortcuts stop finding rows.
                   data-sidebar-thread-shortcut-target=""
@@ -476,6 +482,7 @@ export function ThreadCard({
                   machine takes the branch's place rather than leaving the line
                   blank. */}
                 {showEnvironment ? <ThreadLocation thread={thread} /> : null}
+                {thread.isPinned ? <WorkflowBadge {...workflow.badge} /> : null}
                 <OpenPortsIndicator thread={thread} />
                 {childThreads.length > 0 ? (
                   <ChildThreadBadge

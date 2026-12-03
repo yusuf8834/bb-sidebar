@@ -25,6 +25,7 @@ import { RowContextMenu } from "./RowContextMenu";
 import { InlineThreadTitle } from "./InlineThreadTitle";
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { OpenPortsIndicator } from "./OpenPorts";
+import { useThreadWorkflow, WorkflowBadge } from "./WorkflowBadge";
 import {
   childStatusIndicator,
   childStatusKind,
@@ -223,6 +224,7 @@ function ChildThreadRows({
   onThreadOpen,
   visibleThreads,
   isWorking,
+  settledThreadIds,
 }: ReturnType<typeof useInboxChildList<ChildThreadListProps>> & {
   visibleThreads: readonly PluginSidebarThread[];
   isWorking: ThreadWorking;
@@ -282,6 +284,7 @@ function ChildThreadRows({
         <li key={child.id} className="list-none">
           <ChildThreadRow
             thread={child}
+            workflowEnabled={settledThreadIds !== null && !settledThreadIds.has(child.id)}
             relation={relation}
             now={now}
             isActive={child.id === activeThreadId}
@@ -334,6 +337,7 @@ interface ForeignProject {
 
 function ChildThreadRow({
   thread,
+  workflowEnabled,
   relation,
   now,
   isActive = false,
@@ -342,6 +346,7 @@ function ChildThreadRow({
   disclosure,
 }: {
   thread: PluginSidebarThread;
+  workflowEnabled: boolean;
   relation: string;
   now?: number;
   isActive?: boolean;
@@ -352,6 +357,7 @@ function ChildThreadRow({
   disclosure?: GrandchildDisclosure;
 }) {
   const title = threadDisplayTitle(thread);
+  const workflow = useThreadWorkflow(thread.id, title, workflowEnabled);
   const needsYou = thread.hasPendingInteraction;
   const effectiveNow = now ?? Date.now();
   const workingSince = useWorkingSinceContext();
@@ -388,7 +394,7 @@ function ChildThreadRow({
           isActive && "bg-sidebar-accent hover:bg-sidebar-accent",
         )}
       >
-        <ThreadDetailsTooltip thread={thread} disabled={isRenaming} isOpen={isActive}>
+        <ThreadDetailsTooltip thread={thread} disabled={isRenaming} isOpen={isActive} {...workflow.card}>
           <RowAction
             data-child-thread-id={thread.id}
             href={isRenaming ? undefined : thread.href}
@@ -411,13 +417,19 @@ function ChildThreadRow({
             <span className="flex size-3.5 shrink-0 items-center justify-center">
               <ChildThreadIcon thread={thread} discClassName="size-2 border-0" />
             </span>
-            <span className={cn("min-w-0 flex-1 truncate text-xs", isActive && "font-medium text-foreground")}>
+            <span
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-1.25 text-xs",
+                isActive && "font-medium text-foreground",
+              )}
+            >
               <InlineThreadTitle
                 thread={thread}
                 editing={isRenaming}
                 onEditingChange={setIsRenaming}
-                className="truncate"
+                className="min-w-0 flex-1 truncate"
               />
+              <WorkflowBadge {...workflow.badge} />
             </span>
             {foreignProject ? <ForeignProjectMark project={foreignProject} /> : null}
             <OpenPortsIndicator thread={thread} />

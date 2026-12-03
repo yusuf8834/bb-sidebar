@@ -5,6 +5,7 @@ import { ProjectFavicon, ProjectStripe } from "./ProjectFavicon";
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { cn } from "./lib/utils";
 import { DRAG_LIFT_CLASS } from "./drag-preview";
+import { WorkflowBadge, type useThreadWorkflow } from "./WorkflowBadge";
 
 /** Shared one-line layout; callers own navigation, menus, and trailing actions. */
 export function CompactRow({
@@ -16,6 +17,7 @@ export function CompactRow({
   projectIconUrl,
   projectColor,
   label,
+  workflow,
   isActive,
   isSplitOpen = false,
   isDragging = false,
@@ -36,6 +38,8 @@ export function CompactRow({
   projectIconUrl: string;
   projectColor?: CSSProperties;
   label: string;
+  /** Given for a row that shows its thread's active workflow. */
+  workflow?: ReturnType<typeof useThreadWorkflow>;
   isActive: boolean;
   isSplitOpen?: boolean;
   isDragging?: boolean;
@@ -68,7 +72,7 @@ export function CompactRow({
     >
       {beforeContent}
       {showProject && projectName ? <ProjectStripe projectId={thread.projectId} view="collapsed" /> : null}
-      <ThreadDetailsTooltip thread={thread} disabled={isRenaming || isDragging} isOpen={isActive}>
+      <ThreadDetailsTooltip thread={thread} disabled={isRenaming || isDragging} isOpen={isActive} {...workflow?.card}>
         <a
           // Both attributes, or bb's nine thread shortcuts stop finding rows.
           data-sidebar-thread-shortcut-target=""
@@ -97,6 +101,7 @@ export function CompactRow({
         data-settle-fade={fadeContent ? "" : undefined}
         className={cn(
           "pointer-events-none relative flex min-w-0 flex-1 items-center gap-1",
+          workflow?.badge.workflow && "bb-sidebar-compact-workflow-title",
           isRenaming && "pointer-events-auto",
           muted && (isActive ? "text-foreground" : "text-muted-foreground/70"),
           muted && "group-hover/slim:text-foreground",
@@ -111,7 +116,7 @@ export function CompactRow({
                 projectIconOnly
                   ? "sr-only"
                   : cn(
-                      "max-w-[40%] shrink truncate",
+                      "bb-sidebar-compact-project-label max-w-[40%] shrink truncate",
                       projectColor
                         ? "bb-sidebar-project-name"
                         : !muted || isActive
@@ -126,7 +131,7 @@ export function CompactRow({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "shrink-0 text-sm leading-none",
+                  "bb-sidebar-compact-project-label shrink-0 text-sm leading-none",
                   !muted || isActive
                     ? "text-muted-foreground/60"
                     : "text-muted-foreground/45 group-hover/slim:text-muted-foreground/60",
@@ -150,6 +155,7 @@ export function CompactRow({
               : cn("min-w-0 flex-1 truncate text-foreground", thread.isUnread && "font-medium")
           }
         />
+        {workflow ? <WorkflowBadge {...workflow.badge} /> : null}
       </span>
       {trailing}
     </div>

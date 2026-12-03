@@ -1,4 +1,4 @@
-import { useProviders, useSidebarThreadSplit, useSidebarThreads } from "./bb-sdk";
+import { useProviders, useSidebarThreadSplit, useSidebarThreads, type ActiveWorkflowRun } from "./bb-sdk";
 import { useInboxChildrenByParent } from "./InboxContext";
 import { useCallback, useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { useRpc, useRealtime, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
@@ -24,12 +24,16 @@ export function ThreadDetailsTooltip({
   thread,
   disabled,
   isOpen = false,
+  workflow,
+  workflowDescriptionId,
   children,
 }: {
   thread: PluginSidebarThread;
   disabled: boolean;
   /** The thread is open in bb. That also looks it up: touch screens never open the card. */
   isOpen?: boolean;
+  workflow?: ActiveWorkflowRun | null;
+  workflowDescriptionId?: string;
   children: ReactElement;
 }) {
   const { providers } = useProviders();
@@ -232,7 +236,22 @@ export function ThreadDetailsTooltip({
   );
 
   return (
-    <ThreadHoverCard content={label} open={visible} onOpenChange={setOpen}>
+    <ThreadHoverCard
+      content={label}
+      descriptionId={workflowDescriptionId}
+      footer={
+        workflow ? (
+          <div className="mt-1.5 flex items-start gap-2 text-xs leading-4 text-popover-foreground">
+            <Icon name="Workflow" className="mt-px size-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 break-words">
+              {`Workflow ${workflow.status}${workflow.phase ? ` · ${workflow.phase}` : ""}`}
+            </span>
+          </div>
+        ) : null
+      }
+      open={visible}
+      onOpenChange={setOpen}
+    >
       {children}
     </ThreadHoverCard>
   );

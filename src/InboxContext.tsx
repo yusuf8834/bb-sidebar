@@ -31,6 +31,7 @@ interface InboxContextInputs {
   sidebarSettings: SidebarSettingsValues | null;
   snoozePresets: readonly ConfiguredSnoozePreset[];
   lifecycle: LifecycleApi;
+  settledThreadIds: ReadonlySet<string> | null;
   childrenByParentId: ReadonlyMap<string, readonly PluginSidebarThread[]>;
   activeThreadId: string | null;
   now: number;
@@ -56,6 +57,7 @@ export function useInboxContextValues({
   sidebarSettings,
   snoozePresets,
   lifecycle,
+  settledThreadIds,
   childrenByParentId,
   activeThreadId,
   now,
@@ -80,6 +82,7 @@ export function useInboxContextValues({
       sidebarSettings,
       snoozePresets,
       lifecycle,
+      settledThreadIds,
       childrenByParentId,
     }),
     [
@@ -90,6 +93,7 @@ export function useInboxContextValues({
       sidebarSettings,
       snoozePresets,
       lifecycle,
+      settledThreadIds,
       childrenByParentId,
     ],
   );
@@ -219,6 +223,7 @@ export function useInboxChildList<T extends InboxChildListInputs>(props: T) {
   return {
     ...props,
     childrenByParent,
+    settledThreadIds: environment?.settledThreadIds ?? null,
     onThreadOpen,
     now: props.now ?? activity?.now,
     activeThreadId: props.activeThreadId !== undefined ? props.activeThreadId : activity?.activeThreadId,

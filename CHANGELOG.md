@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- A pinned thread shows a workflow icon while a BB Workflow is queued or running for it, even after the thread’s own turn has ended. Visible child rows show it too. Hover over the row to see the workflow’s phase.
+
 ### Fixed
 
 - A row status from another plugin that uses that plugin’s own icon shows the icon again. It was drawn as a filled square.

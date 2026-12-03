@@ -4,7 +4,7 @@ import {
   experimental_useThreadActions,
   type useSdk,
 } from "@get-bb/plugin-sdk/app";
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import type {
   PluginRpcContract,
   PluginRpcResult,
@@ -98,6 +98,58 @@ export function useEnvironmentPullRequest(environmentId: string | null): Environ
   });
   const row = environmentId ? data?.[environmentId] : undefined;
   return row?.outcome === "available" ? row.pullRequest : null;
+}
+
+function hasWorkflowRuns(value: unknown): value is { runs: unknown[] } {
+  return typeof value === "object" && value !== null && "runs" in value && Array.isArray(value.runs);
+}
+
+const workflowReads = {
+  workflowActiveRuns: {
+    input: schema(
+      (value): value is { threadId: string } =>
+        typeof value === "object" && value !== null && "threadId" in value && typeof value.threadId === "string",
+    ),
+    output: schema(hasWorkflowRuns),
+    tags: ({ threadId }: { threadId: string }) => [`runs:${threadId}`],
+  },
+} satisfies PluginRpcContract;
+
+export interface ActiveWorkflowRun {
+  status: "queued" | "running";
+  phase: string | null;
+}
+
+export function useActiveWorkflowRun(threadId: string, enabled = true): ActiveWorkflowRun | null | undefined {
+  const { data, error, isFetching, refetch } = experimental_useRpcQuery({
+    pluginId: "workflows",
+    contract: workflowReads,
+    method: "workflowActiveRuns",
+    input: { threadId },
+    enabled,
+  });
+  const recovery = useRef({ threadId, attempted: false });
+  useEffect(() => {
+    if (recovery.current.threadId !== threadId) recovery.current = { threadId, attempted: false };
+    if (!enabled || isFetching || data !== undefined || recovery.current.attempted) return;
+    if (error?.code !== "handler_error" || error.status !== 500) return;
+
+    // bb can drop a runs tag invalidation while the first read fails, before its tags are cached.
+    recovery.current.attempted = true;
+    void refetch();
+  }, [data, enabled, error, isFetching, refetch, threadId]);
+
+  if (!enabled || error || !hasWorkflowRuns(data)) return;
+
+  let queued: ActiveWorkflowRun | undefined;
+  for (const run of data.runs) {
+    if (typeof run !== "object" || run === null || !("status" in run)) continue;
+    if (run.status !== "running" && run.status !== "queued") continue;
+    const phase = "currentPhase" in run && typeof run.currentPhase === "string" ? run.currentPhase.trim() : null;
+    if (run.status === "running") return { status: run.status, phase };
+    queued ??= { status: run.status, phase };
+  }
+  return queued ?? null;
 }
 
 type SidebarRpc = typeof bbSidebarRpcContract;
