@@ -323,9 +323,8 @@ export function ThreadCard({
                     <ShortcutHint shortcut={shortcut} />
                   ) : (
                     <>
-                      {unpinButton}
                       {isWoke ? <WokeMarker onDismiss={onAcknowledgeWake} /> : null}
-                      <CompactStatusOrTime thread={thread} now={now} />
+                      <CompactStatusOrTime thread={thread} now={now} hoverAction={unpinButton} />
                     </>
                   )}
                   <ProviderGlyph providerId={thread.providerId} provider={provider} />

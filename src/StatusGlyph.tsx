@@ -1,5 +1,5 @@
 import type { PluginSidebarThreadIndicator } from "@get-bb/plugin-sdk";
-import type { AnimationEvent } from "react";
+import type { AnimationEvent, ReactNode } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { Icon } from "./components/Icon";
 import { unhandledIndicator } from "./child-status";
@@ -157,29 +157,63 @@ function ActivityIcon({
  * assistive tech; the duration is left off under a minute, as on the card.
  * Threads with no live status show their usual status or age, including
  * parents whose children are still running.
+ *
+ * `hoverAction` is a control that only shows on hover or keyboard focus, such
+ * as Unpin. It is drawn over the status while it shows instead of holding an
+ * empty slot beside it, so the title keeps that width. Two cases keep it
+ * beside the status, where it always was: a touch screen, which has no hover
+ * and shows the control all the time, and a provider limit, whose own control
+ * already takes the status's place on hover.
  */
 export function CompactStatusOrTime({
   thread: listedThread,
   now,
+  hoverAction,
 }: {
   thread: PluginSidebarThread;
   /** Quantized clock, shared by every row in one render. */
   now: number;
+  hoverAction?: ReactNode;
 }) {
   const thread = useThreadWithDraft(listedThread);
   const workingSince = useWorkingSinceContext();
   const limit = useStatusLimit(listedThread);
   const status = threadShortStatus(thread);
-  if (limit || status === null || !status.showsDuration) return <StatusOrTime thread={listedThread} now={now} />;
   const startedAt = workingSince.get(thread.id);
   const elapsed = startedAt === undefined ? "now" : relativeTimeLabel(startedAt, now);
-  return (
-    <span className={cn("flex shrink-0 items-center gap-1 tabular-nums text-2xs font-medium", status.className)}>
-      <span aria-hidden="true" className="flex items-center">
-        <StatusGlyph indicator={thread.indicator} label={null} className="size-3" />
+  const content =
+    limit || status === null || !status.showsDuration ? (
+      <StatusOrTime thread={listedThread} now={now} />
+    ) : (
+      <span className={cn("flex shrink-0 items-center gap-1 tabular-nums text-2xs font-medium", status.className)}>
+        <span aria-hidden="true" className="flex items-center">
+          <StatusGlyph indicator={thread.indicator} label={null} className="size-3" />
+        </span>
+        {elapsed === "now" ? null : <span aria-hidden="true">{elapsed}</span>}
+        <span className="sr-only">{shortStatusLabel(status, startedAt, now)}</span>
       </span>
-      {elapsed === "now" ? null : <span aria-hidden="true">{elapsed}</span>}
-      <span className="sr-only">{shortStatusLabel(status, startedAt, now)}</span>
+    );
+  if (!hoverAction) return content;
+  if (limit) {
+    return (
+      <>
+        {hoverAction}
+        {content}
+      </>
+    );
+  }
+  return (
+    <span
+      data-status-swap=""
+      className="group/status-swap relative flex shrink-0 items-center [@media(hover:none)]:gap-1.5"
+    >
+      {/* Out of flow, so the slot is only as wide as the status. The 2px
+        nudge puts the control's icon, not its padding, on the status's edge. */}
+      <span className="absolute inset-y-0 -right-0.5 flex items-center [@media(hover:none)]:static">{hoverAction}</span>
+      {/* Faded, not removed: assistive tech still reads the status. */}
+      <span className="flex items-center transition-opacity duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover/card:opacity-0 [@media(hover:hover)]:group-has-[:focus-visible]/status-swap:opacity-0">
+        {content}
+      </span>
     </span>
   );
 }
