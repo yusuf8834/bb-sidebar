@@ -417,21 +417,16 @@ function ChildThreadRow({
             <span className="flex size-3.5 shrink-0 items-center justify-center">
               <ChildThreadIcon thread={thread} discClassName="size-2 border-0" />
             </span>
-            <span
-              className={cn(
-                "flex min-w-0 flex-1 items-center gap-1.25 text-xs",
-                isActive && "font-medium text-foreground",
-              )}
-            >
+            <span className={cn("min-w-0 flex-1 truncate text-xs", isActive && "font-medium text-foreground")}>
               <InlineThreadTitle
                 thread={thread}
                 editing={isRenaming}
                 onEditingChange={setIsRenaming}
-                className="min-w-0 flex-1 truncate"
+                className="truncate"
               />
-              <WorkflowBadge {...workflow.badge} />
             </span>
             {foreignProject ? <ForeignProjectMark project={foreignProject} /> : null}
+            <WorkflowBadge {...workflow.badge} />
             <OpenPortsIndicator thread={thread} />
             {!limit ? (
               // Match parent cards: a recognized status owns the trailing

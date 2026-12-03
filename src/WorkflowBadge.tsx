@@ -42,8 +42,9 @@ export function useThreadWorkflow(threadId: string, title: string, enabled: bool
 }
 
 /**
- * The row's sign that a workflow is queued or running: the icon alone. The
- * phase is in the hover card and in the row's description, not in the row.
+ * The row's sign that a workflow is queued or running: the icon alone, drawn
+ * like the open-ports plug it sits beside. The phase is in the hover card and
+ * in the row's description, not in the row.
  */
 export function WorkflowBadge({
   workflow,
@@ -56,15 +57,15 @@ export function WorkflowBadge({
     <span
       aria-live="polite"
       aria-atomic="true"
-      className={workflow ? "inline-flex shrink-0 items-center rounded bg-muted p-0.5" : "sr-only"}
+      className={
+        workflow ? "pointer-events-none relative flex shrink-0 items-center text-muted-foreground/60" : "sr-only"
+      }
     >
       <span id={announcement.id} className="sr-only">
         {announcement.text}
       </span>
       {announcement.phaseId ? <span id={announcement.phaseId} hidden>{`· ${workflow?.phase}`}</span> : null}
-      {workflow ? (
-        <Icon name="Workflow" aria-hidden className="size-3 shrink-0 text-[color:var(--bb-sidebar-tone-working)]" />
-      ) : null}
+      {workflow ? <Icon name="Workflow" aria-hidden className="size-3" /> : null}
     </span>
   );
 }

@@ -279,7 +279,7 @@ export function ThreadCard({
               projectIconUrl={projectIconUrl}
               projectColor={projectColor}
               label={threadDisplayTitle(thread)}
-              workflow={thread.isPinned ? workflow : undefined}
+              workflowCard={workflow.card}
               isActive={isActive}
               isSplitOpen={layout !== null}
               isDragging={!!reorder?.isDragging}
@@ -308,6 +308,7 @@ export function ThreadCard({
               fadeContent
               trailing={
                 <span className="pointer-events-none relative flex shrink-0 items-center gap-1.5">
+                  {thread.isPinned ? <WorkflowBadge {...workflow.badge} /> : null}
                   <OpenPortsIndicator thread={thread} />
                   {childThreads.length > 0 ? (
                     <ChildThreadBadge
