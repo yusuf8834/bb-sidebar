@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.19] - 2026-12-03
+
 ### Added
 
 - A pinned thread shows a workflow icon while a BB Workflow is queued or running for it, even after the thread’s own turn has ended. Visible child rows show it too. Hover over the row to see the workflow’s phase.
