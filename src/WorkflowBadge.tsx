@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useActiveWorkflowRun, type ActiveWorkflowRun } from "./bb-sdk";
 import { Icon } from "./components/Icon";
+import "./workflow-badge.css";
 
 function useWorkflowAnnouncement(workflow: ActiveWorkflowRun | null | undefined, title: string, enabled: boolean) {
   const id = useId();

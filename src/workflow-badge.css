@@ -1,0 +1,13 @@
+/*
+ * A compact row whose title has little room, such as a parent with a child
+ * badge, gives it to the title and the workflow icon: the project label goes.
+ */
+.bb-sidebar-compact-workflow-title {
+  container-type: inline-size;
+}
+
+@container (width <= 8.5rem) {
+  .bb-sidebar-compact-workflow-title .bb-sidebar-compact-project-label {
+    display: none;
+  }
+}

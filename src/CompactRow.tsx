@@ -101,6 +101,7 @@ export function CompactRow({
         data-settle-fade={fadeContent ? "" : undefined}
         className={cn(
           "pointer-events-none relative flex min-w-0 flex-1 items-center gap-1",
+          workflow?.badge.workflow && "bb-sidebar-compact-workflow-title",
           isRenaming && "pointer-events-auto",
           muted && (isActive ? "text-foreground" : "text-muted-foreground/70"),
           muted && "group-hover/slim:text-foreground",
@@ -115,7 +116,7 @@ export function CompactRow({
                 projectIconOnly
                   ? "sr-only"
                   : cn(
-                      "max-w-[40%] shrink truncate",
+                      "bb-sidebar-compact-project-label max-w-[40%] shrink truncate",
                       projectColor
                         ? "bb-sidebar-project-name"
                         : !muted || isActive
@@ -130,7 +131,7 @@ export function CompactRow({
               <span
                 aria-hidden="true"
                 className={cn(
-                  "shrink-0 text-sm leading-none",
+                  "bb-sidebar-compact-project-label shrink-0 text-sm leading-none",
                   !muted || isActive
                     ? "text-muted-foreground/60"
                     : "text-muted-foreground/45 group-hover/slim:text-muted-foreground/60",
