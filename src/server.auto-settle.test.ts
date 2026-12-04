@@ -10,7 +10,7 @@ import {
   pullRequestStatus,
   loadPlugin,
   deferred,
-  settleQuietThreads,
+  settleQuietThreadsWithPr,
   type LifecycleListResult,
 } from "./test-server";
 
@@ -132,7 +132,7 @@ describe("automatic settle evaluation", () => {
               await release.promise;
               return { outcome: "absent" };
             }),
-            getSettings: settleQuietThreads,
+            getSettings: settleQuietThreadsWithPr,
           },
         },
       });
@@ -176,7 +176,7 @@ describe("automatic settle evaluation", () => {
         threads: { get: async ({ threadId }) => makeThreadResponse({ id: threadId }), list: async () => threads },
         plugins: {
           callRpc: pullRequestStatus(() => availablePullRequest(prOpen ? "open" : "merged"), batches),
-          getSettings: settleQuietThreads,
+          getSettings: settleQuietThreadsWithPr,
         },
       },
     });
@@ -219,7 +219,7 @@ describe("automatic settle evaluation", () => {
             await held?.promise;
             return availablePullRequest(prOpen ? "open" : "merged");
           }),
-          getSettings: settleQuietThreads,
+          getSettings: settleQuietThreadsWithPr,
         },
       },
     });
@@ -250,7 +250,7 @@ describe("automatic settle evaluation", () => {
       pluginId: "bb-sidebar",
       sdk: {
         projects: { list: async () => projectsWith([projectThread({ id: "parent", ...quiet }), child]) },
-        plugins: { getSettings: settleQuietThreads },
+        plugins: { getSettings: settleQuietThreadsWithPr },
       },
     });
     await plugin(bb);
@@ -286,7 +286,7 @@ describe("automatic settle evaluation", () => {
               }),
             ]),
         },
-        plugins: { getSettings: settleQuietThreads },
+        plugins: { getSettings: settleQuietThreadsWithPr },
       },
     });
     await plugin(bb);
@@ -338,7 +338,7 @@ describe("automatic settle evaluation", () => {
               projectThread({ id: "thr_hidden", ...quiet, visibility: "hidden" }),
             ]),
         },
-        plugins: { getSettings: settleQuietThreads },
+        plugins: { getSettings: settleQuietThreadsWithPr },
       },
     });
     await plugin(bb);
@@ -402,7 +402,7 @@ describe("automatic settle evaluation", () => {
               }),
             ]),
         },
-        plugins: { callRpc: pullRequestStatus(() => ({ outcome: "absent" })), getSettings: settleQuietThreads },
+        plugins: { callRpc: pullRequestStatus(() => ({ outcome: "absent" })), getSettings: settleQuietThreadsWithPr },
       },
     });
     await plugin(bb);
@@ -535,7 +535,7 @@ describe("automatic settle evaluation", () => {
             pullRequestCalls += 1;
             return pullRequestCalls === 1 ? firstPullRequest : availablePullRequest("merged");
           }),
-          getSettings: settleQuietThreads,
+          getSettings: settleQuietThreadsWithPr,
         },
       },
     });
@@ -685,7 +685,7 @@ describe("automatic settle evaluation", () => {
               }),
             ]),
         },
-        plugins: { getSettings: settleQuietThreads },
+        plugins: { getSettings: settleQuietThreadsWithPr },
       },
     });
     await plugin(bb);

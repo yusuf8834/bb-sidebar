@@ -5,8 +5,10 @@ import {
   disposers,
   projectThread,
   projectsWith,
+  availablePullRequest,
   pullRequestStatus,
   settleQuietThreads,
+  settleQuietThreadsWithPr,
   type LifecycleListResult,
 } from "./test-server";
 
@@ -14,6 +16,32 @@ const old = Date.now() - 4 * 24 * 60 * 60 * 1_000;
 const quiet = { createdAt: old, updatedAt: old, latestAttentionAt: old, status: "idle" as const };
 
 describe("automatic settle with GitHub PR Status", () => {
+  it.each([
+    ["without a Git remote", () => ({ outcome: "unavailable" as const, message: "no git remotes found" })],
+    ["with an open pull request", () => availablePullRequest("open")],
+  ])("settles a quiet workspace %s without looking up pull requests when the PR rule is off", async (_, row) => {
+    const batches: string[][] = [];
+    const { bb, harness } = createFakePluginHost({
+      pluginId: "bb-sidebar",
+      sdk: {
+        projects: {
+          list: async () => projectsWith([projectThread({ id: "thr_local", environmentId: "env_local", ...quiet })]),
+        },
+        plugins: {
+          callRpc: pullRequestStatus(row, batches),
+          getSettings: settleQuietThreads,
+        },
+      },
+    });
+    await plugin(bb);
+    disposers.push(() => harness.lifecycle.dispose());
+
+    await expect(harness.behavior.callRpc("evaluateAutoSettle", {})).resolves.toEqual({
+      changedThreadIds: ["thr_local"],
+    });
+    expect(batches).toEqual([]);
+  });
+
   it.each([
     ["the machine is unavailable", () => ({ outcome: "unavailable" as const, message: "host_1 is offline" })],
     [
@@ -34,7 +62,7 @@ describe("automatic settle with GitHub PR Status", () => {
               projectThread({ id: "thr_plain", ...quiet }),
             ]),
         },
-        plugins: { callRpc: pullRequestStatus(row), getSettings: settleQuietThreads },
+        plugins: { callRpc: pullRequestStatus(row), getSettings: settleQuietThreadsWithPr },
       },
     });
     await plugin(bb);
@@ -60,7 +88,7 @@ describe("automatic settle with GitHub PR Status", () => {
         projects: { list: async () => projectsWith(threads) },
         plugins: {
           callRpc: pullRequestStatus(() => ({ outcome: "absent" }), batches),
-          getSettings: settleQuietThreads,
+          getSettings: settleQuietThreadsWithPr,
         },
       },
     });

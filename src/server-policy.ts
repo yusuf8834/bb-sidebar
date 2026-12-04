@@ -176,14 +176,14 @@ export function createServerPolicy(
         afterDays: parseAutoSettleAfterDays(configured.autoSettleInactive, String(configured.autoSettleAfterDays)),
         onMerge: configured.autoSettleOnMerge,
       };
-      // With both rules off, every known PR outcome leads to the same decision,
-      // so skip GitHub entirely and treat each environment as having no PR.
-      const readsPullRequests = policySettings.onMerge || policySettings.afterDays !== null;
+      // Quiet-thread settling is independent of pull requests when the PR rule is off.
+      const readsPullRequests = policySettings.onMerge;
       // With both rules off, only a policy-settled row can change: every other
       // thread is kept. Without one, and once a full re-check (which also runs
       // the one-time backfill) has completed, this pass cannot change anything,
       // so skip listing every thread.
-      if (!readsPullRequests && !fullRecheck && !readAll().some(isAutoSettled)) return [];
+      if (!readsPullRequests && policySettings.afterDays === null && !fullRecheck && !readAll().some(isAutoSettled))
+        return [];
       let threads = await loadPolicyThreads(true);
       // Repair older trees before any decision reads their children's rows.
       const backfilled = backfillSettledChildRows(threads);
@@ -301,7 +301,7 @@ export function createServerPolicy(
                 lifecycle: null,
                 now: Date.now(),
                 pullRequest:
-                  thread.environmentId === null
+                  thread.environmentId === null || !current.autoSettleOnMerge
                     ? { outcome: "absent" }
                     : (pullRequests.get(thread.environmentId) ?? { outcome: "unknown" }),
                 settings: {

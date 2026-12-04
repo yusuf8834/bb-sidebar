@@ -8,7 +8,7 @@ import {
   projectThread,
   projectsWith,
   pullRequestStatus,
-  settleQuietThreads,
+  settleQuietThreadsWithPr,
   type LifecycleListResult,
   type ProjectThread,
 } from "./test-server";
@@ -47,7 +47,7 @@ async function load(threads: ProjectThread[], row: (environmentId: string) => Ro
           return callRpc(input);
         },
         // Quiet-thread settling is off for new installs; these passes use it.
-        getSettings: settleQuietThreads,
+        getSettings: settleQuietThreadsWithPr,
       },
     },
   });

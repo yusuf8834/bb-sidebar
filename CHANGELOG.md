@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Quiet threads can settle without a Git remote or GitHub PR Status when the finished-pull-request rule is off. This also applies to workspaces with an open pull request.
+
 ## [0.3.20] - 2026-12-03
 
 ### Changed
