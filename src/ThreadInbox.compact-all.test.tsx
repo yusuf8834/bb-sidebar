@@ -61,6 +61,23 @@ describe("Compact all threads", () => {
     const unpin = within(card("Pinned work")).getByRole("button", { name: "Unpin Pinned work" });
     expect(unpin.className).toContain("opacity-0");
     expect(unpin.className).toContain("group-hover/card:opacity-100");
+    // It is drawn over the age instead of holding an empty slot beside it:
+    // out of flow, with hover or keyboard focus fading the age under it.
+    const swap = unpin.closest("[data-status-swap]") as HTMLElement;
+    const [action, age] = Array.from(swap.children) as HTMLElement[];
+    expect(action.contains(unpin)).toBe(true);
+    expect(action.className).toContain("absolute");
+    expect(age.textContent).not.toBe("");
+    expect(age.className).toContain("[@media(hover:hover)]:group-hover/card:opacity-0");
+    expect(age.className).toContain("[@media(hover:hover)]:group-has-[:focus-visible]/status-swap:opacity-0");
+    // Faded only, so assistive tech still reads the age.
+    expect(age.hasAttribute("hidden")).toBe(false);
+    expect(age.getAttribute("aria-hidden")).toBeNull();
+    // Touch has no hover: the control returns to the flow, beside the age.
+    expect(action.className).toContain("[@media(hover:none)]:static");
+    expect(swap.className).toContain("[@media(hover:none)]:gap-1.5");
+    // An unpinned row has no control, so its age gets no wrapper.
+    expect(card("Idle work").querySelector("[data-status-swap]")).toBeNull();
     expect(screen.queryByText("Child work")).toBeNull();
   });
 

@@ -5,6 +5,7 @@
 ### Changed
 
 - The workflow icon is drawn like the open-ports plug: grey, with no background. In compact and child rows it sits beside the plug instead of after the title.
+- A pinned one-line row no longer keeps an empty slot for its Unpin button. The button shows in place of the status or age while you hover over the row or reach it with the keyboard, so the title gets that width back. Touch screens and rows that show a provider limit keep the button beside the status.
 
 ## [0.3.19] - 2026-12-03
 

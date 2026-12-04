@@ -234,6 +234,17 @@ describe("sidebar rate-limit recovery", () => {
     },
   );
 
+  // The limit's own control already takes the label's place on hover, so Unpin
+  // stays beside it instead of sharing its cell.
+  it("keeps Unpin beside the limit control on a pinned one-line row", async () => {
+    mount({ display: "compact-all", overrides: { isPinned: true, pinnedAt: 1, pinSortKey: "a" } });
+    expect(await screen.findByText("Limit reached")).toBeDefined();
+    const unpin = screen.getByRole("button", { name: "Unpin Limited work" });
+    const control = screen.getByRole("button", { name: "Continue at 5pm for Limited work" });
+    expect(unpin.closest("[data-status-swap]")).toBeNull();
+    expect(control.closest("[data-limit-control]")!.parentElement).toBe(unpin.parentElement);
+  });
+
   it("shows a durable scheduled state on mount, with a cancel option", async () => {
     mount({ initial: scheduled });
     expect(await screen.findByText("Scheduled · 5pm")).toBeDefined();
