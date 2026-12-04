@@ -78,11 +78,12 @@ are recorded with `lsof`; outbound connections do not fail the credential guard.
 The scratch homes contain no developer credentials or copied provider state.
 
 The suite seeds four fixed-title threads using CLI `thread spawn --prompt ''`
-with Codex and the scratch checkout, immediately followed by `thread stop`.
+with Codex and the scratch checkout. The launcher and per-test seeds wait for
+`turn/started` before sending `thread stop`. The scratch Codex model endpoint
+holds its response stream open on loopback until the turn is cancelled.
 Each must reach `idle`, have an environment, have no queued messages, and have
-no item/output/tool events or provider errors. Metadata warnings and account
-announcements are allowed. An empty initial turn can start before stop arrives;
-this is a create-and-cancel fixture, not a guarantee that no turn ever starts.
+no item/output/tool events or provider errors. Metadata warnings, account
+announcements, and rate-limit updates are allowed.
 It supplies idle rows without completed agent output. The quick smoke keeps
 the original seven-day scheduled fixture.
 
@@ -96,7 +97,8 @@ Seeding investigation: scheduled threads stayed `pending` even after queue
 deletion and stop; unknown providers were rejected; idle forks required an
 active provider session to clone. Empty-prompt creation and cancellation worked
 without completed agent output. The fixtures exercise idle threads.
-Working/attention/woke states stay outside this suite. Those stay in the wired tests.
+The project-fold test observes a running turn before cancellation to check the
+blue dot and its reduced-motion behavior. Attention and woke states stay in the wired tests.
 There is no direct database mutation or mocked browser RPC response.
 
 The shelf-motion flow creates 60 additional idle threads and settles them through
