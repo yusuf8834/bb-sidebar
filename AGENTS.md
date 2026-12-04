@@ -105,7 +105,9 @@ host is `engines.bb` with `engines.bbPluginSdk`, now bb 0.49.0 with SDK 0.6.132.
 Pull request data comes from the bundled GitHub PR Status plugin
 (`src/github-pr-status.ts`): rows through `useEnvironmentPullRequest` in
 `src/bb-sdk.ts`, and `plugins.callRpc` in `server-policy`. A failed or
-`unavailable` lookup is `unknown` and never settles a thread.
+`unavailable` lookup is `unknown` and never settles a thread. One exception:
+an `unavailable` row whose message says the workspace has no Git remote
+(`unavailableForNoGitRemote`) is `absent`, since no PR can exist there.
 
 Keep the sidebar's own menus and named delete confirmation. Bound core actions
 own unpin, read state, rename requests, split, copy link, and thread-tree

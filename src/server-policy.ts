@@ -15,7 +15,7 @@ import {
 import { threadTreeIds } from "./thread-tree";
 import { resolveShelf } from "./lifecycle";
 import { runThreadTasks } from "./thread-tasks";
-import { GITHUB_PR_STATUS_PLUGIN_ID, MAX_PULL_REQUEST_KEYS } from "./github-pr-status";
+import { GITHUB_PR_STATUS_PLUGIN_ID, MAX_PULL_REQUEST_KEYS, unavailableForNoGitRemote } from "./github-pr-status";
 
 // Reads wait for overdue PR data, so a batch can take a while; the next
 // five-minute pass retries.
@@ -31,7 +31,7 @@ const pullRequestRowSchema = z.discriminatedUnion("outcome", [
     }),
   }),
   z.object({ outcome: z.literal("absent") }),
-  z.object({ outcome: z.literal("unavailable") }),
+  z.object({ outcome: z.literal("unavailable"), message: z.string().optional() }),
 ]);
 
 export function createServerPolicy(
@@ -55,7 +55,9 @@ export function createServerPolicy(
   } = lifecycle;
   // A missing row, a lookup error, or `unavailable` (machine offline, `gh`
   // failed, PR Status disabled) is not evidence that no open PR exists. Each
-  // becomes `unknown`, which keeps the thread where it is.
+  // becomes `unknown`, which keeps the thread where it is. The exception is a
+  // workspace without a Git remote: it cannot have a PR, so it counts as
+  // `absent` and its threads still reach the inactivity rule.
   let pullRequestLookupFailing = false;
   const loadPullRequests = async (environmentIds: readonly string[]) => {
     const results = new Map<string, AutoSettlePullRequest>();
@@ -83,8 +85,11 @@ export function createServerPolicy(
       }
       for (const environmentId of keys) {
         const row = pullRequestRowSchema.safeParse(rows[environmentId]);
-        if (!row.success || row.data.outcome === "unavailable") {
+        if (!row.success) {
           results.set(environmentId, { outcome: "unknown" });
+        } else if (row.data.outcome === "unavailable") {
+          const noRemote = unavailableForNoGitRemote(row.data.message ?? "");
+          results.set(environmentId, { outcome: noRemote ? "absent" : "unknown" });
         } else if (row.data.outcome === "absent") {
           results.set(environmentId, { outcome: "absent" });
         } else {
