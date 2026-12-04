@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.21] - 2026-12-04
+
 ### Fixed
 
 - Quiet threads in a Git workspace without a remote now settle. Their pull request lookup can never succeed, so the sidebar kept waiting for it and left them in place. A workspace without a remote now counts as having no pull request. Threads with an open pull request, or whose lookup failed for any other reason, still stay where they are.
