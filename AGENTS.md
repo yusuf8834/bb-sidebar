@@ -40,9 +40,7 @@ live again). Snoozed, Parked and Inactive-shelf threads stay live.
   settings change until a pass completes; unanswered lookups retry each pass.
   With both rules off, no re-check pending and no policy-settled row, a pass
   returns before listing threads.
-  PR lookups run only with the finished-pull-request rule on; otherwise quiet
-  threads settle even when they have an open PR. New server jobs decide
-  "settled" with `resolveRowShelf` or `resolveShelf`
+  New server jobs decide "settled" with `resolveRowShelf` or `resolveShelf`
   from shared `src/lifecycle.ts`.
 - Exception: `server-auto-archive` (daily `auto-archive` schedule) is the one
   recurring job that targets settled threads, because archiving them is its
@@ -106,8 +104,10 @@ does it); migrate experimental_* breaks through `src/bb-sdk.ts`. The minimum
 host is `engines.bb` with `engines.bbPluginSdk`, now bb 0.49.0 with SDK 0.6.132.
 Pull request data comes from the bundled GitHub PR Status plugin
 (`src/github-pr-status.ts`): rows through `useEnvironmentPullRequest` in
-`src/bb-sdk.ts`, and `plugins.callRpc` in `server-policy`. With the PR rule on,
-a failed or `unavailable` lookup is `unknown` and never settles a thread.
+`src/bb-sdk.ts`, and `plugins.callRpc` in `server-policy`. A failed or
+`unavailable` lookup is `unknown` and never settles a thread. One exception:
+an `unavailable` row whose message says the workspace has no Git remote
+(`unavailableForNoGitRemote`) is `absent`, since no PR can exist there.
 
 Keep the sidebar's own menus and named delete confirmation. Bound core actions
 own unpin, read state, rename requests, split, copy link, and thread-tree

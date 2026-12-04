@@ -69,7 +69,7 @@ export function ThreadBehaviorSettings({
       <SettingsGroup title="Automatic settle">
         <SwitchRow
           title="Settle quiet threads"
-          description="Move threads to Settled after a longer quiet period. When the finished pull requests rule is off, this includes threads with open pull requests."
+          description="Move threads to Settled after a longer quiet period."
           checked={draft.autoSettleInactive}
           onChange={(checked) => update("autoSettleInactive", checked)}
         >
@@ -89,7 +89,7 @@ export function ThreadBehaviorSettings({
         </SwitchRow>
         <SwitchRow
           title="Settle finished pull requests"
-          description="Settles a thread when its pull request is merged or closed after the thread's last activity. Pull request status comes from the GitHub PR Status plugin; while this rule is on, threads with an unavailable pull request status are not settled automatically."
+          description="Settles a thread when its pull request is merged or closed after the thread's last activity. Pull request status comes from the GitHub PR Status plugin; while it is off, threads with a workspace are not settled automatically."
           checked={draft.autoSettleOnMerge}
           onChange={(checked) => update("autoSettleOnMerge", checked)}
         />

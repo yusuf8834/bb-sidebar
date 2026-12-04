@@ -6,9 +6,9 @@ import {
   projectThread,
   projectsWith,
   availablePullRequest,
+  legacySettings,
   pullRequestStatus,
   settleQuietThreads,
-  settleQuietThreadsWithPr,
   type LifecycleListResult,
 } from "./test-server";
 
@@ -17,33 +17,15 @@ const quiet = { createdAt: old, updatedAt: old, latestAttentionAt: old, status: 
 
 describe("automatic settle with GitHub PR Status", () => {
   it.each([
-    ["without a Git remote", () => ({ outcome: "unavailable" as const, message: "no git remotes found" })],
-    ["with an open pull request", () => availablePullRequest("open")],
-  ])("settles a quiet workspace %s without looking up pull requests when the PR rule is off", async (_, row) => {
-    const batches: string[][] = [];
-    const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
-      sdk: {
-        projects: {
-          list: async () => projectsWith([projectThread({ id: "thr_local", environmentId: "env_local", ...quiet })]),
-        },
-        plugins: {
-          callRpc: pullRequestStatus(row, batches),
-          getSettings: settleQuietThreads,
-        },
-      },
-    });
-    await plugin(bb);
-    disposers.push(() => harness.lifecycle.dispose());
-
-    await expect(harness.behavior.callRpc("evaluateAutoSettle", {})).resolves.toEqual({
-      changedThreadIds: ["thr_local"],
-    });
-    expect(batches).toEqual([]);
-  });
-
-  it.each([
     ["the machine is unavailable", () => ({ outcome: "unavailable" as const, message: "host_1 is offline" })],
+    [
+      "the remote is not one gh can read",
+      () => ({
+        outcome: "unavailable" as const,
+        message:
+          "gh pr view failed: none of the git remotes configured for this repository point to a known GitHub host",
+      }),
+    ],
     [
       "the plugin is disabled",
       () => {
@@ -62,7 +44,7 @@ describe("automatic settle with GitHub PR Status", () => {
               projectThread({ id: "thr_plain", ...quiet }),
             ]),
         },
-        plugins: { callRpc: pullRequestStatus(row), getSettings: settleQuietThreadsWithPr },
+        plugins: { callRpc: pullRequestStatus(row), getSettings: settleQuietThreads },
       },
     });
     await plugin(bb);
@@ -77,6 +59,64 @@ describe("automatic settle with GitHub PR Status", () => {
     expect(rows.map((lifecycle) => lifecycle.threadId)).toEqual(["thr_plain"]);
   });
 
+  // What GitHub PR Status answers for a Git workspace without a remote.
+  const noGitRemote = () => ({
+    outcome: "unavailable" as const,
+    message: "gh pr view failed: no git remotes found",
+  });
+
+  it.each([
+    ["only the quiet rule on", settleQuietThreads],
+    ["both rules on", legacySettings({ autoSettleInactive: true, autoSettleOnMerge: true })],
+  ])("settles a quiet thread whose workspace has no Git remote, with %s", async (_, getSettings) => {
+    const batches: string[][] = [];
+    const { bb, harness } = createFakePluginHost({
+      pluginId: "bb-sidebar",
+      sdk: {
+        projects: {
+          list: async () => projectsWith([projectThread({ id: "thr_local", environmentId: "env_local", ...quiet })]),
+        },
+        plugins: { callRpc: pullRequestStatus(noGitRemote, batches), getSettings },
+      },
+    });
+    await plugin(bb);
+    disposers.push(() => harness.lifecycle.dispose());
+
+    // No remote means no pull request can exist, so the thread reaches the
+    // inactivity rule. The lookup is still what says so.
+    await expect(harness.behavior.callRpc("evaluateAutoSettle", {})).resolves.toEqual({
+      changedThreadIds: ["thr_local"],
+    });
+    expect(batches).toEqual([["env_local"]]);
+  });
+
+  it("keeps a quiet thread with an open pull request while only the quiet rule is on", async () => {
+    const { bb, harness } = createFakePluginHost({
+      pluginId: "bb-sidebar",
+      sdk: {
+        projects: {
+          list: async () =>
+            projectsWith([
+              projectThread({ id: "thr_open", environmentId: "env_open", ...quiet }),
+              projectThread({ id: "thr_local", environmentId: "env_local", ...quiet }),
+            ]),
+        },
+        plugins: {
+          callRpc: pullRequestStatus((environmentId) =>
+            environmentId === "env_open" ? availablePullRequest("open") : noGitRemote(),
+          ),
+          getSettings: settleQuietThreads,
+        },
+      },
+    });
+    await plugin(bb);
+    disposers.push(() => harness.lifecycle.dispose());
+
+    await expect(harness.behavior.callRpc("evaluateAutoSettle", {})).resolves.toEqual({
+      changedThreadIds: ["thr_local"],
+    });
+  });
+
   it("reads at most 200 environments per call", async () => {
     const batches: string[][] = [];
     const threads = Array.from({ length: 201 }, (_, index) =>
@@ -88,7 +128,7 @@ describe("automatic settle with GitHub PR Status", () => {
         projects: { list: async () => projectsWith(threads) },
         plugins: {
           callRpc: pullRequestStatus(() => ({ outcome: "absent" }), batches),
-          getSettings: settleQuietThreadsWithPr,
+          getSettings: settleQuietThreads,
         },
       },
     });

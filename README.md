@@ -41,7 +41,7 @@ Use **Parent** in a thread's context menu to search threads in the same project,
 bb plugin install git:https://github.com/yusuf8834/bb-sidebar.git
 ```
 
-Requires bb 0.49.0 or later. Pull request badges and the finished-pull-request settling rule read pull request status from bb's bundled GitHub PR Status plugin. When that rule is off, quiet threads settle without checking pull requests, including when a pull request is open. While the rule is on, threads with a workspace are not settled automatically if their pull request status is unavailable.
+Requires bb 0.49.0 or later. Pull request badges and automatic settling read pull request status from bb's bundled GitHub PR Status plugin. While it is disabled, badges are hidden and threads with a workspace are not settled automatically.
 
 Then choose **BB Sidebar** under **Settings > Appearance > Sidebar**.
 

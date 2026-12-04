@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Quiet threads can settle without a Git remote or GitHub PR Status when the finished-pull-request rule is off. This also applies to workspaces with an open pull request.
+- Quiet threads in a Git workspace without a remote now settle. Their pull request lookup can never succeed, so the sidebar kept waiting for it and left them in place. A workspace without a remote now counts as having no pull request. Threads with an open pull request, or whose lookup failed for any other reason, still stay where they are.
 
 ## [0.3.20] - 2026-12-03
 

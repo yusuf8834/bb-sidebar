@@ -42,3 +42,14 @@ export type EnvironmentPullRequestRow =
   | { outcome: "available"; pullRequest: EnvironmentPullRequest }
   | { outcome: "absent" }
   | { outcome: "unavailable"; message: string };
+
+/**
+ * GitHub PR Status has no outcome for a Git workspace without a remote: its
+ * `gh pr view` fails, and the row is `unavailable` with `gh`'s own words
+ * ("gh pr view failed: no git remotes found"). Such a workspace cannot have a
+ * pull request, so this one message means `absent`. It is the only one: `gh`
+ * says other things for a remote it cannot read, where a PR may exist.
+ */
+export function unavailableForNoGitRemote(message: string): boolean {
+  return /\bno git remotes found\b/i.test(message);
+}

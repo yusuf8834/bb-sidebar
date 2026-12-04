@@ -184,7 +184,6 @@ export function legacySettings(
 
 // Test hosts start as new installs, which no longer settle quiet threads.
 export const settleQuietThreads = legacySettings({ autoSettleInactive: true });
-export const settleQuietThreadsWithPr = legacySettings({ autoSettleInactive: true, autoSettleOnMerge: true });
 
 type PullRequestStatusRow =
   | ReturnType<typeof availablePullRequest>
