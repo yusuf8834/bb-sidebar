@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.20] - 2026-12-03
+
 ### Changed
 
 - The workflow icon is drawn like the open-ports plug: grey, with no background. In compact and child rows it sits beside the plug instead of after the title.
