@@ -14,6 +14,7 @@ import { isInactiveThread } from "./inactive";
 import { isWorkingTree } from "./working-tree";
 import { threadNeedsAttention, threadsWithAskingDescendants } from "./child-status";
 import { useWorkingForDisplay } from "./StatusSlot";
+import { countByTopic, filterByTopic } from "./topics";
 
 interface InboxShelfThreadsOptions {
   activeThreadId: string | null;
@@ -25,6 +26,9 @@ interface InboxShelfThreadsOptions {
   renamingShelfLocks: ReadonlyMap<string, "active" | "working" | "inactive">;
   scope: readonly string[];
   threads: readonly PluginSidebarThread[];
+  /** The topics the list is filtered to; an empty list shows every topic. */
+  topic: readonly string[];
+  topicKeys: ReadonlyMap<string, string>;
   workingShelfEnabled: boolean;
 }
 
@@ -38,6 +42,8 @@ export function useInboxShelfThreads({
   renamingShelfLocks,
   scope,
   threads,
+  topic,
+  topicKeys,
   workingShelfEnabled,
 }: InboxShelfThreadsOptions) {
   const isWorking = useWorkingForDisplay();
@@ -99,24 +105,28 @@ export function useInboxShelfThreads({
       }
     }
     const allSplit = partitionPinned(allVisible);
+    // Shelves are placed before the topic filter, so the topic filter can
+    // count every topic's rows. A child's topic is its root's, so trees stay whole.
+    const inTopic = <T extends PluginSidebarThread>(list: readonly T[]) => filterByTopic(list, topicKeys, topic);
     return {
+      topicCounts: countByTopic([...split.pinned, ...activeUnpinned, ...working, ...inactive], topicKeys),
       activeListThreadId: activeRepresentativeThreadId(threads, activeThreadId, visible),
       // BB supplies pinned rows in the user's persisted pin order.
-      pinnedBase: split.pinned,
-      inboxBase: sortByCreatedAtDescending(activeUnpinned),
-      workingBase: sortByCreatedAtDescending(working),
-      inactiveBase: sortByCreatedAtDescending(inactive),
+      pinnedBase: inTopic(split.pinned),
+      inboxBase: inTopic(sortByCreatedAtDescending(activeUnpinned)),
+      workingBase: inTopic(sortByCreatedAtDescending(working)),
+      inactiveBase: inTopic(sortByCreatedAtDescending(inactive)),
       // Keep a global order behind project-scoped and parked views. Child and
       // parked rows are included because they can become visible later; a
       // reorder elsewhere must not silently discard their old slot.
       allPinnedBase: allSplit.pinned,
       allInboxBase: sortByCreatedAtDescending(allSplit.inbox),
-      parked: sortSettledThreads(onParkedShelf, lifecycle.parkedAtFor),
+      parked: inTopic(sortSettledThreads(onParkedShelf, lifecycle.parkedAtFor)),
       // Soonest wake first: "what comes back next" is the shelf's question.
-      snoozed: [...onSnoozeShelf].sort(
+      snoozed: inTopic(onSnoozeShelf).sort(
         (left, right) => (lifecycle.wakeAtFor(left) ?? 0) - (lifecycle.wakeAtFor(right) ?? 0),
       ),
-      settled: sortSettledThreads(onSettledShelf, lifecycle.settledAtFor),
+      settled: inTopic(sortSettledThreads(onSettledShelf, lifecycle.settledAtFor)),
     };
   }, [
     activeThreadId,
@@ -129,6 +139,8 @@ export function useInboxShelfThreads({
     renamingShelfLocks,
     scope,
     threads,
+    topic,
+    topicKeys,
     workingShelfEnabled,
   ]);
 }

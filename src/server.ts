@@ -20,6 +20,7 @@ import { createServerHandlers } from "./server-handlers";
 import { createServerRateLimits } from "./server-rate-limits";
 import { createServerSideChats } from "./server-side-chats";
 import { createServerCli } from "./server-cli";
+import { createTopicHandlers } from "./server-topics";
 import { AUTO_ARCHIVE_MIGRATION, AUTO_ARCHIVE_RULE_MIGRATION, createServerAutoArchive } from "./server-auto-archive";
 
 export type { StoredLifecycleRow } from "./server-lifecycle";
@@ -189,8 +190,11 @@ export default async function plugin(bb: BbPluginApi) {
   });
   const rateLimits = createServerRateLimits(ctx, lifecycle);
   const sideChats = createServerSideChats(ctx, lifecycle);
-  ctx.bb.rpc.register(bbSidebarRpcContract, { ...handlers, ...rateLimits, ...sideChats });
-  ctx.bb.cli.register(createServerCli(lifecycle, handlers, rateLimits.getThreadLimits));
+  const topics = createTopicHandlers(ctx);
+  ctx.bb.rpc.register(bbSidebarRpcContract, { ...handlers, ...rateLimits, ...sideChats, ...topics.handlers });
+  ctx.bb.cli.register(
+    createServerCli(lifecycle, { ...handlers, ...topics.handlers }, rateLimits.getThreadLimits, topics.listTopics),
+  );
   // New or resumed child work reopens the ancestor path, keeping its existing
   // sidebar nesting reachable. Siblings retain their own settled state.
   ctx.bb.events.on("thread.created", async ({ thread }) => {

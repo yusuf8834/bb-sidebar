@@ -28,6 +28,12 @@ export const STORAGE_KEYS = {
   settings: { key: "bb-sidebar:settings-cache:v1", evictionPriority: 80 },
   // Read-only legacy project grouping migration.
   activeGrouping: { key: "bb-sidebar:active-grouping:v1", evictionPriority: 65 },
+  // Topic (bb section id, or "none") the list is filtered to; missing means all.
+  topicScope: { key: "bb-sidebar:topic-scope:v1", evictionPriority: 84 },
+  // Topic headers the user opened or closed in the Active shelf's topic view.
+  topicExpansion: { key: "bb-sidebar:topic-expansion:v1", evictionPriority: 56 },
+  // Topic groups whose quiet threads are shown.
+  topicQuietExpansion: { key: "bb-sidebar:topic-quiet-expansion:v1", evictionPriority: 54 },
   // Machine selected for port links on this device.
   portLinkHost: { key: "bb-sidebar:port-link-host:v1", evictionPriority: 75 },
 } as const;

@@ -48,7 +48,9 @@ import { useWorkingForDisplay } from "./StatusSlot";
 import { useScrollFade } from "./useScrollFade";
 import { useShelveActions } from "./useShelveActions";
 import { usePersistedPreference } from "./lib/use-persisted-preference";
-import { activeSortCodec, childExpansionCodec, shelfExpansionCodec } from "./lib/inbox-preference-codecs";
+import { activeSortCodec, shelfExpansionCodec } from "./lib/inbox-preference-codecs";
+import { useChildExpansion } from "./useChildExpansion";
+import { useTopics } from "./useTopics";
 const SETTLED_INITIAL_LIMIT = 10;
 
 type ActiveShelfKind = "pinned" | "inbox";
@@ -117,10 +119,6 @@ function ThreadInboxContent({
   const [scope, setScope] = useProjectScope({ projects, status });
   const now = useQuantizedNow();
   const projectNameById = useMemo(() => new Map(projects.map((project) => [project.id, project.name])), [projects]);
-  const [expandedChildParentIds, setExpandedChildParentIds] = usePersistedPreference(
-    STORAGE_KEYS.childExpansion.key,
-    childExpansionCodec,
-  );
   const [expandedShelves, setExpandedShelves] = usePersistedPreference(
     STORAGE_KEYS.shelfExpansion.key,
     shelfExpansionCodec,
@@ -134,20 +132,9 @@ function ThreadInboxContent({
     () => childThreadsByParent(threads, childDisplay.sort),
     [threads, childDisplay.sort],
   );
-  useEffect(() => {
-    setExpandedChildParentIds((current) => {
-      const next = new Set([...current].filter((threadId) => childrenByParentId.has(threadId)));
-      return next.size === current.size ? current : next;
-    });
-  }, [childrenByParentId]);
-  const toggleChildExpansion = useCallback((parentThreadId: string) => {
-    setExpandedChildParentIds((current) => {
-      const next = new Set(current);
-      if (next.has(parentThreadId)) next.delete(parentThreadId);
-      else next.add(parentThreadId);
-      return next;
-    });
-  }, []);
+  const [expandedChildParentIds, setExpandedChildParentIds, toggleChildExpansion] =
+    useChildExpansion(childrenByParentId);
+  const topics = useTopics({ threads, sections: snapshot.sections, status });
 
   const {
     activeListThreadId,
@@ -160,6 +147,7 @@ function ThreadInboxContent({
     parked,
     snoozed,
     settled,
+    topicCounts,
   } = useInboxShelfThreads({
     activeThreadId,
     childrenByParentId,
@@ -171,6 +159,8 @@ function ThreadInboxContent({
     renamingShelfLocks,
     scope,
     threads,
+    topic: topics.scope,
+    topicKeys: topics.keys,
     workingShelfEnabled,
   });
   useCollapseChildrenOnSettle(settled, lifecycle, setExpandedChildParentIds);
@@ -489,6 +479,8 @@ function ThreadInboxContent({
         reorderControls={reorderControls}
         sortedVisibleInbox={sortedVisibleInbox}
         settledLimit={settledLimit}
+        topics={topics}
+        topicCounts={topicCounts}
       />
     </InboxProvider>
   );

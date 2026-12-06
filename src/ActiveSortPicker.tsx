@@ -10,6 +10,7 @@ const SORT_LABELS: Record<ActiveSortMode, string> = {
   waiting: "Waiting longest",
   created: "Date created",
   project: "Project",
+  topic: "Topic",
 };
 
 export function ActiveSortPicker({

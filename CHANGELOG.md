@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Topics.** A topic is a bb section. Use **Topic** in a thread's context menu to choose one or create one. The topic goes on the thread's root, so child threads and side chats follow their parent.
+- A topic filter under the project filter. It works like the project filter: pick one or more topics to show only their threads on every shelf.
+- A **Topic** sort mode for Active. It groups threads under topic headers. A topic with nothing new folds to its header, and read, idle threads wait behind an "N quiet" line.
+- `bb sidebar topic <name>`, `--clear`, and `--list`, so agents can set the topic of their thread.
+
 ## [0.3.22] - 2026-12-05
 
 ### Added
