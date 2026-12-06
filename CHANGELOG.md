@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.22] - 2026-12-05
+
 ### Added
 
 - **Keep unread threads in Active** under **Sidebar layout → Inactive shelf** (on by default) keeps an unread thread in Active even after the inactivity hours have passed. Once the thread is marked read, it follows the usual inactivity rule using its existing activity timestamp.
