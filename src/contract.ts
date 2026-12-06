@@ -277,6 +277,27 @@ export const bbSidebarRpcContract = defineRpcContract({
     input: threadIdSchema.extend({ parentThreadId: z.string().trim().min(1).nullable() }).strict(),
     output: z.object({ ok: z.boolean(), unpinFailed: z.literal(true).optional() }),
   },
+  setThreadTopic: {
+    // A topic is a bb section, given by id or by name (created when missing);
+    // null clears it. bb sets it on the thread's root, so the tree moves together.
+    input: threadIdSchema
+      .extend({
+        topic: z
+          .union([
+            z.object({ sectionId: z.string().trim().min(1) }).strict(),
+            z.object({ name: z.string().trim().min(1).max(120) }).strict(),
+          ])
+          .nullable(),
+      })
+      .strict(),
+    output: z
+      .object({
+        rootThreadId: z.string(),
+        topic: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
+        created: z.boolean(),
+      })
+      .strict(),
+  },
   deleteThread: {
     input: threadIdSchema.extend({ childThreadsConfirmed: z.boolean() }).strict(),
     output: z.object({ ok: z.boolean() }),

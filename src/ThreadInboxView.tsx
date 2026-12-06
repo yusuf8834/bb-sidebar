@@ -19,6 +19,9 @@ import type { createInboxThreadRenderer } from "./InboxThreadRenderer";
 import { useInboxActions, useInboxEnvironment } from "./InboxContext";
 import { SCROLL_FADE_CLASS } from "./useScrollFade";
 import type { useInboxProjectGroups } from "./useInboxProjectGroups";
+import type { TopicsState } from "./useTopics";
+import { TopicScopeSelect } from "./TopicScopeSelect";
+import { TopicGroups } from "./TopicGroups";
 
 export interface ShelfExpansionState {
   active: boolean;
@@ -60,6 +63,8 @@ interface ThreadInboxViewProps {
   reorderControls: (key: string, shelf: "pinned" | "inbox", title: string) => ThreadReorderControls;
   sortedVisibleInbox: readonly PluginSidebarThread[];
   settledLimit: number;
+  topics: TopicsState;
+  topicCounts: ReadonlyMap<string, number>;
 }
 
 export function ThreadInboxView({
@@ -80,6 +85,8 @@ export function ThreadInboxView({
   reorderControls,
   sortedVisibleInbox,
   settledLimit,
+  topics,
+  topicCounts,
 }: ThreadInboxViewProps) {
   const { setExpandedShelves, setActiveSortMode, setSettledLimit, setScope } = useInboxActions();
   const { projects } = useInboxEnvironment();
@@ -93,6 +100,12 @@ export function ThreadInboxView({
     <div data-bb-sidebar-root="" className="flex min-h-0 flex-1 flex-col">
       {/* Project scope is plugin-owned; New thread lives in bb's chrome. */}
       <ProjectScopeControls scope={scope} pins={pins} onToggleScope={toggleScope} />
+      {/* Hidden until bb has a section, unless a stale filter still needs a reset. */}
+      {topics.topics.length > 0 || topics.scope.length > 0 ? (
+        <div className="shrink-0 px-2 pb-1">
+          <TopicScopeSelect topics={topics} counts={topicCounts} />
+        </div>
+      ) : null}
 
       <p role="status" aria-live="polite" className="sr-only">
         {reorderAnnouncement}
@@ -173,6 +186,12 @@ export function ThreadInboxView({
                         reorderControls={(unit, name) =>
                           reorderControls(unit.key, "inbox", `${name} ${unit.environment ? "environment" : "project"}`)
                         }
+                        renderThread={(thread, options) => renderActiveThread(thread, "inbox", options)}
+                      />
+                    ) : activeSortMode === "topic" && expandedShelves.active ? (
+                      <TopicGroups
+                        threads={sortedVisibleInbox}
+                        topics={topics}
                         renderThread={(thread, options) => renderActiveThread(thread, "inbox", options)}
                       />
                     ) : inbox.visibleThreads.length > 0 ? (

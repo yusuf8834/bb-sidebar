@@ -18,7 +18,7 @@ import { ancestorsOfAskingThreads } from "./child-status";
 
 type CliHandlers = Pick<
   ServerHandlers,
-  "pin" | "park" | "resume" | "settle" | "unsettle" | "snooze" | "unsnooze" | "setThreadParent"
+  "pin" | "park" | "resume" | "settle" | "unsettle" | "snooze" | "unsnooze" | "setThreadParent" | "setThreadTopic"
 >;
 
 const SHELVES = ["active", "snoozed", "settled", "parked"] as const;
@@ -80,6 +80,7 @@ export function createServerCli(
   lifecycle: ReturnType<typeof createServerLifecycle>,
   handlers: CliHandlers,
   threadLimits: ThreadLimits,
+  listTopics: () => Promise<{ id: string; name: string }[]>,
 ) {
   const { loadPolicyThreads, readOne, threadSignals } = lifecycle;
 
@@ -113,7 +114,7 @@ export function createServerCli(
 
   return defineCli({
     name: "sidebar",
-    summary: "Snooze, settle, park, pin, and re-parent threads in the BB Sidebar",
+    summary: "Snooze, settle, park, pin, re-parent, and set the topic of threads in the BB Sidebar",
     commands: {
       list: cliCommand({
         summary: "List threads with their sidebar shelf",
@@ -279,6 +280,37 @@ export function createServerCli(
             const result = await handlers.setThreadParent({ threadId, parentThreadId });
             const moved = parentThreadId ? `moved ${threadId} under ${parentThreadId}` : `made ${threadId} top-level`;
             return "unpinFailed" in result && result.unpinFailed ? `${moved}; it is still pinned` : moved;
+          });
+        },
+      }),
+      topic: cliCommand({
+        summary: "Put a thread's tree under a topic (a bb section), --clear it, or --list topics",
+        positionals: [{ name: "name", description: "Topic name; a new one is created" }],
+        options: {
+          ...threadOption,
+          clear: { type: "boolean", description: "Remove the topic" },
+          list: { type: "boolean", description: "List topics" },
+        },
+        run: ({ positionals, options }, ctx) => {
+          const name = positionals.name?.trim() ?? "";
+          if (options.list) {
+            return act(async () => {
+              const topics = await listTopics();
+              return topics.length === 0 ? "no topics" : topics.map((topic) => topic.name).join("\n");
+            });
+          }
+          if (Boolean(name) === Boolean(options.clear)) {
+            throw new PluginCliError("Give a topic name or --clear, not both", {
+              code: "invalid_value",
+              hint: 'bb sidebar topic "Billing" or bb sidebar topic --clear',
+            });
+          }
+          const threadId = targetThread(options.thread, ctx);
+          return act(async () => {
+            const result = await handlers.setThreadTopic({ threadId, topic: name ? { name } : null });
+            const root = result.rootThreadId === threadId ? threadId : `${threadId}'s root ${result.rootThreadId}`;
+            if (!result.topic) return `cleared the topic of ${root}`;
+            return `put ${root} under topic "${result.topic.name}"${result.created ? " (new topic)" : ""}`;
           });
         },
       }),

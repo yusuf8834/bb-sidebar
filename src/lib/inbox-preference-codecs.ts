@@ -99,3 +99,21 @@ export const activeSortCodec: PreferenceCodec<ActiveSortMode> = {
   },
   encode: (value) => value,
 };
+
+export const topicScopeCodec: PreferenceCodec<string[]> = {
+  ...projectScopeCodec,
+  storage: "local",
+};
+
+export const topicExpansionCodec: PreferenceCodec<ReadonlyMap<string, boolean>> = {
+  fallback: () => new Map(),
+  decode: (stored) => {
+    if (!stored) return null;
+    const parsed: unknown = JSON.parse(stored);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+    return new Map(Object.entries(parsed).filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean"));
+  },
+  encode: (value) => JSON.stringify(Object.fromEntries(value)),
+};
+
+export const topicQuietExpansionCodec: PreferenceCodec<Set<string>> = { ...projectCollapseCodec };

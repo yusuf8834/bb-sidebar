@@ -5,6 +5,7 @@ import { useBbNavigate, useRpc, type PluginSidebarThread } from "@get-bb/plugin-
 import { errorDetail, toast } from "./lib/toast";
 import type { bbSidebarRpcContract } from "./contract";
 import { ParentThreadMenu } from "./ParentThreadMenu";
+import { TopicMenu } from "./TopicMenu";
 import { notifiesParent, ParentNotificationsMenu } from "./ParentNotificationsMenu";
 import { DeleteThreadDialog } from "./DeleteThreadDialog";
 import { SnoozePickerDialog } from "./SnoozePickerDialog";
@@ -162,6 +163,7 @@ function RowMenuContents({
             >
               <Item onSelect={() => void run("split")}>Open in split</Item>
               <ParentThreadMenu thread={thread} />
+              <TopicMenu thread={thread} />
               {notifiesParent(thread) ? (
                 <ParentNotificationsMenu thread={thread} pendingSave={pendingNotificationSave} />
               ) : null}
