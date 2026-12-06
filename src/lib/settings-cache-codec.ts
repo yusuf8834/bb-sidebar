@@ -57,6 +57,7 @@ export function decodeSettingsCache(input: unknown): SidebarSettingsValues | nul
     keepPinnedThreadsFull: value.keepPinnedThreadsFull === true,
     keepWokeThreadsFull: value.keepWokeThreadsFull === true,
     // On by default, so a cache from before the setting keeps it on.
+    keepUnreadThreadsActive: value.keepUnreadThreadsActive !== false,
     showSideChatsAsChildren: value.showSideChatsAsChildren !== false,
     compactWorkingThreads: threadDisplayOf(value) !== "full",
     workingShelf: value.workingShelf === true,

@@ -25,6 +25,8 @@ export interface SidebarSettingsValues {
   snoozePresets: string;
   inactiveThreadsEnabled: boolean;
   inactiveAfterHours: number;
+  /** Keep unread threads in Active even after the inactivity threshold elapses. */
+  keepUnreadThreadsActive: boolean;
   showRunningChildrenWhenCollapsed: boolean;
   /** Show bb side chats under the thread they came from; off leaves them out. */
   showSideChatsAsChildren: boolean;
@@ -65,6 +67,7 @@ export const DEFAULT_SIDEBAR_SETTINGS: SidebarSettingsValues = {
   snoozePresets: DEFAULT_SNOOZE_PRESET_CONFIG,
   inactiveThreadsEnabled: true,
   inactiveAfterHours: DEFAULT_INACTIVE_AFTER_HOURS,
+  keepUnreadThreadsActive: true,
   showRunningChildrenWhenCollapsed: true,
   showSideChatsAsChildren: true,
   autoSettleInactive: false,

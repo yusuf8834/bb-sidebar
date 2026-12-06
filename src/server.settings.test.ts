@@ -335,3 +335,25 @@ it("shows side chats as children unless the user turned it off", async () => {
     showSideChatsAsChildren: false,
   });
 });
+
+it("keeps unread threads in Active unless the user turned it off", async () => {
+  expect(DEFAULT_SIDEBAR_SETTINGS.keepUnreadThreadsActive).toBe(true);
+  const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar" });
+  await plugin(bb);
+  disposers.push(() => harness.lifecycle.dispose());
+  const store = bb.storage.database().prepare("UPDATE sidebar_settings SET settings_json = ? WHERE id = 1");
+  // Settings saved before the switch existed, and a value it cannot read.
+  for (const stored of [{ dockShelves: true }, { dockShelves: true, keepUnreadThreadsActive: "no" }]) {
+    store.run(JSON.stringify(stored));
+    await expect(harness.behavior.callRpc("getSidebarSettings", {})).resolves.toMatchObject({
+      dockShelves: true,
+      keepUnreadThreadsActive: true,
+    });
+  }
+  await expect(
+    harness.behavior.callRpc("updateSidebarSettings", { ...DEFAULT_SIDEBAR_SETTINGS, keepUnreadThreadsActive: false }),
+  ).resolves.toMatchObject({ keepUnreadThreadsActive: false });
+  await expect(harness.behavior.callRpc("getSidebarSettings", {})).resolves.toMatchObject({
+    keepUnreadThreadsActive: false,
+  });
+});

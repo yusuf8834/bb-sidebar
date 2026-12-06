@@ -30,6 +30,7 @@ const SAVED_VISIBLE_MS = 2_000;
 const SECTION_BY_SETTING: Record<keyof SidebarSettingsValues, string> = {
   inactiveThreadsEnabled: "Sidebar layout",
   inactiveAfterHours: "Sidebar layout",
+  keepUnreadThreadsActive: "Sidebar layout",
   snoozePresets: "Thread behavior",
   autoSettleInactive: "Thread behavior",
   autoSettleAfterDays: "Thread behavior",

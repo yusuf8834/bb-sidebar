@@ -6,6 +6,7 @@ const HOUR_MS = 60 * 60 * 1_000;
 
 interface InactiveThread {
   createdAt: number;
+  isUnread?: boolean;
   latestAttentionAt: number;
   updatedAt: number;
 }
@@ -21,8 +22,14 @@ export function parseInactiveAfterHours(enabled: boolean, rawHours: string): num
   return isValidInactiveAfterHours(hours) ? hours : null;
 }
 
-export function isInactiveThread(thread: InactiveThread, now: number, afterHours: number | null): boolean {
+export function isInactiveThread(
+  thread: InactiveThread,
+  now: number,
+  afterHours: number | null,
+  keepUnreadActive = false,
+): boolean {
   if (afterHours === null) return false;
+  if (keepUnreadActive && thread.isUnread) return false;
   const lastActivityAt = Math.max(thread.createdAt, thread.updatedAt, thread.latestAttentionAt);
   return lastActivityAt <= now - afterHours * HOUR_MS;
 }

@@ -45,4 +45,16 @@ describe("isInactiveThread", () => {
       ),
     ).toBe(false);
   });
+
+  it("keeps unread threads active only while keepUnreadActive is enabled", () => {
+    const staleUnread = {
+      createdAt: 0,
+      isUnread: true,
+      updatedAt: now - 8 * 60 * 60 * 1_000,
+      latestAttentionAt: now - 8 * 60 * 60 * 1_000,
+    };
+    expect(isInactiveThread(staleUnread, now, 6, true)).toBe(false);
+    expect(isInactiveThread(staleUnread, now, 6, false)).toBe(true);
+    expect(isInactiveThread({ ...staleUnread, isUnread: false }, now, 6, true)).toBe(true);
+  });
 });

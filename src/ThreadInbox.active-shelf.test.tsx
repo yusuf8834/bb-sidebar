@@ -155,6 +155,54 @@ describe("ThreadInbox", () => {
     expect(within(screen.getByRole("region", { name: "Inactive" })).getByText("Inactive (1)")).toBeDefined();
   });
 
+  it("keeps stale unread threads in Active by default until marked read or disabled", async () => {
+    let storedSettings = {
+      ...DEFAULT_SIDEBAR_SETTINGS,
+      inactiveThreadsEnabled: true,
+      inactiveAfterHours: 6,
+    };
+
+    const now = Date.now();
+    const staleAt = now - 7 * 60 * 60 * 1_000;
+    const rendered = renderSlot(inbox, listProps, {
+      sidebarThreads: {
+        status: "ready",
+        threads: [
+          thread({ id: "stale-unread", title: "Unread work", isUnread: true, updatedAt: staleAt }),
+          thread({ id: "stale-read", title: "Read work", isUnread: false, updatedAt: staleAt }),
+        ],
+        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
+      },
+      rpc: { getSidebarSettings: () => storedSettings, listLifecycle: () => ({ rows: [] }) },
+    });
+
+    const inactive = await screen.findByRole("region", { name: "Inactive" });
+    const active = screen.getByRole("region", { name: "Active" });
+    expect(within(active).getByText("Unread work")).toBeDefined();
+    expect(within(inactive).getByText("Inactive (1)")).toBeDefined();
+
+    // Turning the option off moves the stale unread thread straight to Inactive.
+    storedSettings = { ...storedSettings, keepUnreadThreadsActive: false };
+    await rendered.experimental_invalidateRpc(["sidebar-settings"]);
+    await waitFor(() => expect(within(inactive).getByText("Inactive (2)")).toBeDefined());
+    expect(screen.queryByRole("region", { name: "Active" })).toBeNull();
+
+    // With the option enabled again, a stale thread marked read moves to Inactive using its existing timestamp.
+    rendered.lifecycle.unmount();
+    storedSettings = { ...storedSettings, keepUnreadThreadsActive: true };
+    localStorage.setItem("bb-sidebar:settings-cache:v1", JSON.stringify(storedSettings));
+    renderSlot(inbox, listProps, {
+      sidebarThreads: {
+        status: "ready",
+        threads: [thread({ id: "stale-unread", title: "Now read work", isUnread: false, updatedAt: staleAt })],
+        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
+      },
+      rpc: { getSidebarSettings: () => storedSettings, listLifecycle: () => ({ rows: [] }) },
+    });
+    expect(screen.queryByRole("region", { name: "Active" })).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Inactive" })).getByText("Inactive (1)")).toBeDefined();
+  });
+
   it("sorts active threads from the subtle header menu", async () => {
     render(
       [

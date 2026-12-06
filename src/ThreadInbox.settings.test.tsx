@@ -316,6 +316,9 @@ describe("sidebar settings", () => {
     expect(screen.getByRole("switch", { name: "Inactive shelf" }).querySelector("span")?.className).toContain(
       "left-0.5",
     );
+    expect(screen.getByRole("switch", { name: "Keep unread threads in Active" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
     expect(screen.getByRole("switch", { name: "Show children that need attention" }).getAttribute("aria-checked")).toBe(
       "true",
     );
@@ -400,9 +403,10 @@ describe("sidebar settings", () => {
     await act(async () => vi.advanceTimersByTimeAsync(700));
     expect(saves).toEqual([]);
 
-    // Turning the rule off hides the value it no longer uses.
+    // Turning the rule off hides the values it no longer uses.
     fireEvent.click(screen.getByRole("switch", { name: "Inactive shelf" }));
     expect(screen.queryByLabelText("Hours before inactive")).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Keep unread threads in Active" })).toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(500));
     expect(saves).toHaveLength(1);
     expect(saves[0]).toMatchObject({
@@ -620,5 +624,31 @@ describe("sidebar settings", () => {
     expect(await within(management).findByText("No projects to remove.")).toBeDefined();
     expect(within(appearance).getByRole("combobox", { name: "Project" })).toHaveProperty("value", "personal");
     expect(toastMocks.success).toHaveBeenCalledWith("Sidebar removed from BB", { className: "bb-sidebar-toast" });
+  });
+
+  it("saves the Keep unread threads in Active toggle under Inactive shelf", async () => {
+    let saved: typeof defaultSidebarSettings | null = null;
+    renderSlot(
+      sidebarSettings,
+      {},
+      {
+        rpc: {
+          getSidebarSettings: () => defaultSidebarSettings,
+          updateSidebarSettings: (input) => {
+            saved = { ...defaultSidebarSettings, ...(input as Partial<typeof defaultSidebarSettings>) };
+            return saved;
+          },
+          listProjectIconSettings: () => ({ projects: [] }),
+        },
+      },
+    );
+
+    const keepUnread = await screen.findByRole("switch", { name: "Keep unread threads in Active" });
+    expect(keepUnread.getAttribute("aria-checked")).toBe("true");
+    vi.useFakeTimers();
+    fireEvent.click(keepUnread);
+    expect(keepUnread.getAttribute("aria-checked")).toBe("false");
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(saved).toMatchObject({ keepUnreadThreadsActive: false });
   });
 });

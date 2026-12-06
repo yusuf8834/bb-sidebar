@@ -79,17 +79,27 @@ export function SidebarLayoutSettings({
         onChange={(checked) => update("inactiveThreadsEnabled", checked)}
       >
         {draft.inactiveThreadsEnabled ? (
-          <InlineNumber
-            label="Hours before inactive"
-            prefix="After"
-            suffix="hours without activity"
-            value={draft.inactiveAfterHours}
-            min={MIN_INACTIVE_AFTER_HOURS}
-            max={MAX_INACTIVE_AFTER_HOURS}
-            valid={inactiveHoursValid}
-            errorId="inactive-hours-error"
-            onChange={(value) => update("inactiveAfterHours", value)}
-          />
+          <>
+            <InlineNumber
+              label="Hours before inactive"
+              prefix="After"
+              suffix="hours without activity"
+              value={draft.inactiveAfterHours}
+              min={MIN_INACTIVE_AFTER_HOURS}
+              max={MAX_INACTIVE_AFTER_HOURS}
+              valid={inactiveHoursValid}
+              errorId="inactive-hours-error"
+              onChange={(value) => update("inactiveAfterHours", value)}
+            />
+            <div className="mt-2 border-l-2 border-border">
+              <SwitchRow
+                title="Keep unread threads in Active"
+                description="Wait until an unread thread is marked read before moving it to Inactive."
+                checked={draft.keepUnreadThreadsActive}
+                onChange={(checked) => update("keepUnreadThreadsActive", checked)}
+              />
+            </div>
+          </>
         ) : null}
       </SwitchRow>
 

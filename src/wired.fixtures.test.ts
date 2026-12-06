@@ -227,6 +227,11 @@ function assertSettingsControls(container: HTMLElement, settings: (typeof snapsh
     const control = ui.getByRole("switch", { name: toggle });
     fireEvent.click(control);
     expect(ui.getByRole("spinbutton", { name: label })).toHaveProperty("value", String(settings[field]));
+    if (toggle === "Inactive shelf") {
+      expect(ui.getByRole("switch", { name: "Keep unread threads in Active" }).getAttribute("aria-checked")).toBe(
+        String(settings.keepUnreadThreadsActive),
+      );
+    }
     fireEvent.click(control);
   }
   const colors = ui.getByRole("switch", { name: "Project colors" });

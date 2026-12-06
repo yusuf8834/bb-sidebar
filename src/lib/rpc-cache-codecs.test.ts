@@ -91,6 +91,15 @@ describe("settings cache codec", () => {
       false,
     );
   });
+  it("keeps unread threads in Active on for a cache saved before the switch", () => {
+    expect(decodeSettingsCache(oldSettings)?.keepUnreadThreadsActive).toBe(true);
+    expect(decodeSettingsCache({ ...oldSettings, keepUnreadThreadsActive: "false" })?.keepUnreadThreadsActive).toBe(
+      true,
+    );
+    expect(decodeSettingsCache({ ...oldSettings, keepUnreadThreadsActive: false })?.keepUnreadThreadsActive).toBe(
+      false,
+    );
+  });
   it("retains the icon-only project preference", () => {
     expect(decodeSettingsCache({ ...oldSettings, compactProjectIconOnly: true })).toEqual({
       ...oldDecoded,

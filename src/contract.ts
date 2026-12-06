@@ -177,6 +177,7 @@ export const sidebarSettingsSchema = z
       }),
     inactiveThreadsEnabled: z.boolean(),
     inactiveAfterHours: z.number().int().min(MIN_INACTIVE_AFTER_HOURS).max(MAX_INACTIVE_AFTER_HOURS),
+    keepUnreadThreadsActive: z.boolean(),
     showRunningChildrenWhenCollapsed: z.boolean(),
     showSideChatsAsChildren: z.boolean(),
     autoSettleInactive: z.boolean(),

@@ -164,6 +164,8 @@ function ThreadInboxContent({
     activeThreadId,
     childrenByParentId,
     inactiveAfterHours,
+    keepUnreadThreadsActive:
+      sidebarSettings?.keepUnreadThreadsActive ?? DEFAULT_SIDEBAR_SETTINGS.keepUnreadThreadsActive,
     lifecycle,
     now,
     renamingShelfLocks,

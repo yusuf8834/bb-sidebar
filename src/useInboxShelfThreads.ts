@@ -19,6 +19,7 @@ interface InboxShelfThreadsOptions {
   activeThreadId: string | null;
   childrenByParentId: ReadonlyMap<string, readonly PluginSidebarThread[]>;
   inactiveAfterHours: number | null;
+  keepUnreadThreadsActive: boolean;
   lifecycle: LifecycleApi;
   now: number;
   renamingShelfLocks: ReadonlyMap<string, "active" | "working" | "inactive">;
@@ -31,6 +32,7 @@ export function useInboxShelfThreads({
   activeThreadId,
   childrenByParentId,
   inactiveAfterHours,
+  keepUnreadThreadsActive,
   lifecycle,
   now,
   renamingShelfLocks,
@@ -87,7 +89,10 @@ export function useInboxShelfThreads({
         isWorkingTree(thread, childrenByParentId.get(thread.id) ?? [], childrenByParentId, isWorking)
       ) {
         working.push(thread);
-      } else if (!askingParentIds.has(thread.id) && isInactiveThread(thread, now, inactiveAfterHours)) {
+      } else if (
+        !askingParentIds.has(thread.id) &&
+        isInactiveThread(thread, now, inactiveAfterHours, keepUnreadThreadsActive)
+      ) {
         inactive.push(thread);
       } else {
         activeUnpinned.push(thread);
@@ -118,6 +123,7 @@ export function useInboxShelfThreads({
     childrenByParentId,
     inactiveAfterHours,
     isWorking,
+    keepUnreadThreadsActive,
     lifecycle,
     now,
     renamingShelfLocks,
