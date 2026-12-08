@@ -455,9 +455,11 @@ function ThreadInboxContent({
     activeSortMode,
   });
 
+  const hostIds = useMemo(() => [...new Set(threads.flatMap((t) => (t.host ? [t.host.id] : [])))], [threads]);
   return (
     <InboxProvider
       value={inboxContext}
+      hostIds={hostIds}
       listAnimationController={listAnimationController}
       workingSince={workingSince}
       childDisplay={childDisplay}

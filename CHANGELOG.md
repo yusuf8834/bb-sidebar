@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Machine appearance** under plugin settings distinguishes threads across machines with deterministic per-machine icons and light/dark card background tints, optional machine names on thread cards, and per-machine icon/color overrides.
+
 ## [0.3.22] - 2026-12-05
 
 ### Added

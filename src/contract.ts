@@ -1,5 +1,6 @@
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { machineAppearanceRpcContract } from "./contract-machine";
 import { normalizeProjectIconPath } from "./project-icons";
 import {
   CHILD_THREAD_SORT_FIELDS,
@@ -198,6 +199,9 @@ export const sidebarSettingsSchema = z
     dockShelves: z.boolean(),
     projectColorsEnabled: z.boolean(),
     projectColorDisplay: z.enum(PROJECT_COLOR_DISPLAYS),
+    machineAppearanceEnabled: z.boolean(),
+    machineBackgroundEnabled: z.boolean(),
+    showMachineName: z.boolean(),
   })
   .strict();
 const uploadFilenameSchema = z
@@ -302,6 +306,7 @@ export const bbSidebarRpcContract = defineRpcContract({
       .strict(),
     output: z.object({ ok: z.boolean() }),
   },
+  ...machineAppearanceRpcContract,
   getSidebarSettings: {
     input: z.object({}).strict(),
     output: sidebarSettingsSchema,

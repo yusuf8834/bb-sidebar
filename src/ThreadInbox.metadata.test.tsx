@@ -84,7 +84,7 @@ describe("card metadata", () => {
     expect(await screen.findByText("Dev MacBook")).toBeDefined();
   });
 
-  it("prefers the branch over the machine when both exist", async () => {
+  it("shows the branch and machine badge when both exist", async () => {
     render([
       thread({
         id: "thr_b",
@@ -101,7 +101,7 @@ describe("card metadata", () => {
       }),
     ]);
     expect(await screen.findByText("bb/feature")).toBeDefined();
-    expect(screen.queryByText("Dev MacBook")).toBeNull();
+    expect(await screen.findByText("Dev MacBook")).toBeDefined();
     expect(await screen.findByLabelText("Worktree branch")).toBeDefined();
     expect(screen.getByLabelText("Machine: Dev MacBook")).toBeDefined();
   });

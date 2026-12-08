@@ -3,6 +3,7 @@ import type { createServerLifecycle } from "./server-lifecycle";
 import type { createThreadPortActions } from "./thread-ports";
 import type { createServerProjectIcons } from "./server-project-icons";
 import type { createServerProjectColors } from "./server-project-colors";
+import type { createServerMachineAppearance } from "./server-machine-appearance";
 import type { createServerProjectManagement } from "./server-project-management";
 import type { createServerSettleActions } from "./server-settle-actions";
 import type { createServerSettings } from "./server-settings";
@@ -32,6 +33,7 @@ export function createServerHandlers(
   modules: {
     icons: ReturnType<typeof createServerProjectIcons>;
     colors: ReturnType<typeof createServerProjectColors>;
+    machines: ReturnType<typeof createServerMachineAppearance>;
     projects: ReturnType<typeof createServerProjectManagement>;
     settle: ReturnType<typeof createServerSettleActions>;
   },
@@ -307,6 +309,7 @@ export function createServerHandlers(
     ...cleanup.handlers,
     ...modules.settle.handlers,
     ...modules.colors.handlers,
+    ...modules.machines.handlers,
     ...modules.icons.handlers,
     ...modules.projects.handlers,
     ...handlers,

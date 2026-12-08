@@ -272,6 +272,57 @@
   background-color: color-mix(in oklab, var(--bb-sidebar-project) 20%, transparent);
 }
 
+/* Per-machine card backgrounds, badges, and icons across light and dark themes. */
+.bb-sidebar-machine-fg {
+  color: var(--bb-sidebar-machine-fg-light);
+}
+
+.dark .bb-sidebar-machine-fg {
+  color: var(--bb-sidebar-machine-fg-dark);
+}
+
+.bb-sidebar-machine-pill {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 14%, transparent);
+}
+
+.dark .bb-sidebar-machine-pill {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 22%, transparent);
+}
+
+.bb-sidebar-machine-card {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 9%, transparent);
+}
+
+.bb-sidebar-machine-card:hover {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 15%, transparent);
+}
+
+.bb-sidebar-machine-card[data-split-open] {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 14%, transparent);
+}
+
+.bb-sidebar-machine-card[data-active] {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 19%, var(--sidebar-accent));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bb-sidebar-machine) 35%, transparent);
+}
+
+.dark .bb-sidebar-machine-card {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 13%, transparent);
+}
+
+.dark .bb-sidebar-machine-card:hover {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 20%, transparent);
+}
+
+.dark .bb-sidebar-machine-card[data-split-open] {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 18%, transparent);
+}
+
+.dark .bb-sidebar-machine-card[data-active] {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 24%, var(--sidebar-accent));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--bb-sidebar-machine) 42%, transparent);
+}
+
 /* Only our marked toasts use BB's surfaces; the host owns the Toaster. */
 [data-sonner-toast][data-styled="true"].bb-sidebar-toast {
   background: var(--popover);

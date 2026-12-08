@@ -12,6 +12,7 @@ import { StatusGlyph } from "./StatusGlyph";
 import { retryingStatus, useStatusLimit, useThreadRowStatus, useThreadWithDraft } from "./StatusSlot";
 import { StillThreadStatusGlyph } from "./StillThreadStatusGlyph";
 import { ProjectFavicon } from "./ProjectFavicon";
+import { useMachineAppearance } from "./MachineAppearance";
 import { projectIconUrl } from "./project-icons";
 import { OpenPortDetails, useLookUpOpenPorts } from "./OpenPorts";
 import { ThreadPullRequestDetails } from "./ThreadPullRequests";
@@ -114,6 +115,7 @@ export function ThreadDetailsTooltip({
   const rowStatus = useThreadRowStatus(thread);
   const limit = useThreadLimit(thread);
   const project = projects.find((entry) => entry.id === thread.projectId);
+  const machine = useMachineAppearance(thread.host?.id);
   const isWorktree = thread.environment?.isWorktree === true;
   const inboxChildren = useInboxChildrenByParent();
   const subthreads = !visible
@@ -138,7 +140,7 @@ export function ThreadDetailsTooltip({
             </span>
           </div>
         ) : null}
-        {thread.host ? <DetailRow icon="Computer" label="Machine" value={thread.host.name} /> : null}
+        {thread.host ? <DetailRow icon={machine?.icon ?? "Computer"} label="Machine" value={thread.host.name} /> : null}
         {thread.environment?.branchName ? (
           <DetailRow
             icon={isWorktree ? "FolderGit" : "GitBranch"}

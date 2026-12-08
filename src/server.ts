@@ -12,6 +12,7 @@ import { createServerLifecycle, LIFECYCLE_BACKFILLS_MIGRATION } from "./server-l
 import { createServerProjectIcons } from "./server-project-icons";
 import { PROJECT_ICON_MISSING_HEADER } from "./project-icons";
 import { createServerProjectColors } from "./server-project-colors";
+import { createServerMachineAppearance, MACHINE_APPEARANCE_MIGRATION } from "./server-machine-appearance";
 import { createServerProjectManagement } from "./server-project-management";
 import { createServerSettleCleanup } from "./server-settle-cleanup";
 import { createServerSettleActions } from "./server-settle-actions";
@@ -118,6 +119,7 @@ const migrations = [
   ...INSTALL_DEFAULTS_MIGRATIONS,
   AUTO_ARCHIVE_MIGRATION,
   AUTO_ARCHIVE_RULE_MIGRATION,
+  MACHINE_APPEARANCE_MIGRATION,
 ];
 
 export default async function plugin(bb: BbPluginApi) {
@@ -134,6 +136,7 @@ export default async function plugin(bb: BbPluginApi) {
   const settings = await createServerSettings(ctx);
   const icons = createServerProjectIcons(ctx);
   const colors = createServerProjectColors(ctx);
+  const machines = createServerMachineAppearance(ctx);
   const projects = createServerProjectManagement(ctx, icons);
   const lifecycle = createServerLifecycle(ctx);
   const cleanup = createServerSettleCleanup(ctx, lifecycle, threadPortActions, getOpenPorts);
@@ -149,7 +152,7 @@ export default async function plugin(bb: BbPluginApi) {
     getOpenPorts,
     threadPullRequests,
     regenerateTitle,
-    { icons, colors, projects, settle },
+    { icons, colors, machines, projects, settle },
   );
   const { resolveProjectIcon } = icons;
   const { wakeAncestors, clearSettlingState, clear, settleUnarchivedTree } = lifecycle;

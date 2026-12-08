@@ -294,6 +294,7 @@ describe("sidebar settings", () => {
     expect((await screen.findAllByRole("heading", { level: 2 })).map((heading) => heading.textContent)).toEqual([
       "Sidebar layout",
       "Project appearance",
+      "Machine appearance",
       "Thread behavior",
       "Child threads",
       "This device",

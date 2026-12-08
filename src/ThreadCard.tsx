@@ -30,6 +30,7 @@ import { InlineThreadTitle } from "./InlineThreadTitle";
 import { isWorkingTree } from "./working-tree";
 import { ProjectFavicon, ProjectStripe } from "./ProjectFavicon";
 import { useProjectColor } from "./ProjectColors";
+import { MachineBadge, useMachineCardProps } from "./MachineAppearance";
 import { OpenPortsIndicator } from "./OpenPorts";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { useRowStatusRuns } from "./useLifecycle";
@@ -165,6 +166,7 @@ export function ThreadCard({
   }, [thread.id]);
   const compactAtRenameStart = useRef(false);
   const [isSnoozeOpen, setIsSnoozeOpen] = useState(false);
+  const machineCard = useMachineCardProps(thread.host?.id);
   const [isSettling, setIsSettling] = useState(false);
   const settleTimer = useRef<number | null>(null);
   useEffect(
@@ -310,6 +312,7 @@ export function ThreadCard({
                 <span className="pointer-events-none relative flex shrink-0 items-center gap-1.5">
                   {thread.isPinned ? <WorkflowBadge {...workflow.badge} /> : null}
                   <OpenPortsIndicator thread={thread} />
+                  {thread.host ? <MachineBadge host={thread.host} compact /> : null}
                   {childThreads.length > 0 ? (
                     <ChildThreadBadge
                       threads={childThreads}
@@ -335,6 +338,9 @@ export function ThreadCard({
             <div
               data-parent-card=""
               data-settling={isSettling ? "" : undefined}
+              data-active={isActive ? "" : undefined}
+              data-split-open={!isActive && layout !== null ? "" : undefined}
+              style={machineCard.style}
               className={cn(
                 "group/card relative rounded-md px-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none",
                 compact ? "flex h-8 items-center gap-2 text-xs" : "py-2",
@@ -343,6 +349,7 @@ export function ThreadCard({
                 // A thread open in another pane gets a weaker tint than the active
                 // row, so the two states stay distinguishable.
                 !isActive && layout !== null && "bg-sidebar-accent/30",
+                machineCard.className,
                 reorder?.isDragging && DRAG_LIFT_CLASS,
               )}
             >
@@ -493,13 +500,7 @@ export function ThreadCard({
                     onToggle={onToggleChildren}
                   />
                 ) : null}
-                {thread.environment?.branchName && thread.host ? (
-                  <Icon
-                    name="Computer"
-                    aria-label={`Machine: ${thread.host.name}`}
-                    className="size-3 shrink-0 text-muted-foreground/60"
-                  />
-                ) : null}
+                {thread.environment?.branchName && thread.host ? <MachineBadge host={thread.host} /> : null}
                 {thread.activity.workflows > 0 ? (
                   <ActivityCount label="workflows" count={thread.activity.workflows} />
                 ) : null}
