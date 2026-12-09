@@ -95,7 +95,7 @@ export const DEFAULT_SIDEBAR_SETTINGS: SidebarSettingsValues = {
   projectColorsEnabled: true,
   projectColorDisplay: "none",
   machineAppearanceEnabled: true,
-  machineBackgroundEnabled: true,
+  machineBackgroundEnabled: false,
   showMachineName: true,
 };
 

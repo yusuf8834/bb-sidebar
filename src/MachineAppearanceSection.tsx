@@ -78,7 +78,7 @@ function MachineCustomizationList() {
               <div className="flex min-w-0 items-center gap-2.5">
                 <span
                   style={style}
-                  className="bb-sidebar-machine-card inline-flex items-center gap-1.5 rounded-md border border-border/60 px-2 py-1"
+                  className="bb-sidebar-machine-pill inline-flex items-center gap-1.5 rounded-md border border-border/50 px-2 py-1"
                 >
                   <span className="bb-sidebar-machine-fg inline-flex items-center gap-1.5">
                     <Icon name={current.icon} aria-hidden className="size-3.5 shrink-0" />
@@ -197,16 +197,16 @@ export function MachineAppearanceSection({ draft, update, status }: SettingsDraf
   return (
     <SettingsSection title="Machine appearance" status={status}>
       <SwitchRow
-        title="Machine highlighting"
-        description="Assign a distinct icon and color to each machine so conversations on different machines stand apart."
+        title="Machine icons & colors"
+        description="Assign a distinct icon and color to each machine for pills, filter tabs, and icons."
         checked={draft.machineAppearanceEnabled}
         onChange={(checked) => update("machineAppearanceEnabled", checked)}
       >
         {draft.machineAppearanceEnabled ? (
           <div className="border-l-2 border-border">
             <SwitchRow
-              title="Card background color"
-              description="Tint each thread card's background with its machine's color in light and dark mode."
+              title="Tint card backgrounds"
+              description="Also tint each thread card's entire background with its machine's color in light and dark mode."
               checked={draft.machineBackgroundEnabled}
               onChange={(checked) => update("machineBackgroundEnabled", checked)}
             />
@@ -215,7 +215,7 @@ export function MachineAppearanceSection({ draft, update, status }: SettingsDraf
       </SwitchRow>
       <SwitchRow
         title="Show machine name on cards"
-        description="Display the machine's name beside its icon on thread cards."
+        description="Display the machine's name beside its icon in a colored pill on thread cards."
         checked={draft.showMachineName}
         onChange={(checked) => update("showMachineName", checked)}
       />
