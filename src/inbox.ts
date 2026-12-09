@@ -93,6 +93,22 @@ export function filterByProjects(
   return threads.filter((thread) => selected.has(thread.projectId));
 }
 
+export function filterByMachines(
+  threads: readonly PluginSidebarThread[],
+  hostIds: readonly string[],
+): PluginSidebarThread[] {
+  if (hostIds.length === 0) return [...threads];
+  const selected = new Set(hostIds);
+  return threads.filter((thread) => thread.host !== null && selected.has(thread.host.id));
+}
+
+export function reconcileMachineScope(scope: readonly string[], machines: readonly { id: string }[]): string[] {
+  if (scope.length === 0 || machines.length < 2) return scope.length === 0 ? (scope as string[]) : [];
+  const valid = new Set(machines.map((machine) => machine.id));
+  const next = scope.filter((id) => valid.has(id));
+  return next.length === scope.length ? (scope as string[]) : next;
+}
+
 /** Archived threads never belong in the inbox. */
 export function visibleInboxThreads(threads: readonly PluginSidebarThread[]): PluginSidebarThread[] {
   return threads.filter((thread) => !thread.isArchived);

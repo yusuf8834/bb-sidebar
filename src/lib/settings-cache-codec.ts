@@ -71,6 +71,9 @@ export function decodeSettingsCache(input: unknown): SidebarSettingsValues | nul
     dockShelves: filled.dockShelves === true,
     projectColorsEnabled: filled.projectColorsEnabled === true,
     projectColorDisplay: projectColorDisplayOf(filled.projectColorDisplay),
+    machineAppearanceEnabled: value.machineAppearanceEnabled !== false,
+    machineBackgroundEnabled: value.machineBackgroundEnabled === true,
+    showMachineName: value.showMachineName !== false,
   } as SidebarSettingsValues);
 }
 

@@ -14,6 +14,7 @@ import { cn } from "./lib/utils";
 import { ActiveSortPicker } from "./ActiveSortPicker";
 import { usePinnedProjects } from "./usePinnedProjects";
 import { ProjectHeaderActions, ProjectScopeControls } from "./ProjectScopeControls";
+import type { useMachineScope } from "./useMachineScope";
 import type { ThreadReorderControls } from "./ThreadCard";
 import type { createInboxThreadRenderer } from "./InboxThreadRenderer";
 import { useInboxActions, useInboxEnvironment } from "./InboxContext";
@@ -38,6 +39,7 @@ interface ShelfThreads {
 interface ThreadInboxViewProps {
   shelves: Record<"pinned" | "inbox" | "working" | "inactive" | "snoozed" | "parked" | "settled", ShelfThreads>;
   scope: readonly string[];
+  machineFilter: ReturnType<typeof useMachineScope>;
   reorderAnnouncement: string;
   attachScrollFadeRef: (node: HTMLDivElement | null) => void;
   status: ReturnType<typeof useSidebarThreads>["status"];
@@ -65,6 +67,7 @@ interface ThreadInboxViewProps {
 export function ThreadInboxView({
   shelves,
   scope,
+  machineFilter,
   reorderAnnouncement,
   attachScrollFadeRef,
   status,
@@ -88,11 +91,20 @@ export function ThreadInboxView({
     setScope((current) =>
       current.includes(projectId) ? current.filter((id) => id !== projectId) : [...current, projectId],
     );
+  const selectMachineScope = (hostId: string) => machineFilter.setMachineScope([hostId]);
   const { pinned, inbox, working, inactive, snoozed, parked, settled } = shelves;
   return (
     <div data-bb-sidebar-root="" className="flex min-h-0 flex-1 flex-col">
       {/* Project scope is plugin-owned; New thread lives in bb's chrome. */}
-      <ProjectScopeControls scope={scope} pins={pins} onToggleScope={toggleScope} />
+      <ProjectScopeControls
+        scope={scope}
+        pins={pins}
+        onToggleScope={toggleScope}
+        machines={machineFilter.machines}
+        machineScope={machineFilter.machineScope}
+        onResetMachineScope={() => machineFilter.setMachineScope([])}
+        onSelectMachineScope={selectMachineScope}
+      />
 
       <p role="status" aria-live="polite" className="sr-only">
         {reorderAnnouncement}

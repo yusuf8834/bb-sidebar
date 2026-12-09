@@ -61,6 +61,12 @@ export interface SidebarSettingsValues {
   projectColorsEnabled: boolean;
   /** Where project stripes appear; enabled project names are always colored. */
   projectColorDisplay: ProjectColorDisplay;
+  /** Distinguish threads by machine with per-machine icons and colors. */
+  machineAppearanceEnabled: boolean;
+  /** Tint each thread card's background with its machine's color. */
+  machineBackgroundEnabled: boolean;
+  /** Show the machine's name beside its icon on thread cards. */
+  showMachineName: boolean;
 }
 
 export const DEFAULT_SIDEBAR_SETTINGS: SidebarSettingsValues = {
@@ -88,6 +94,9 @@ export const DEFAULT_SIDEBAR_SETTINGS: SidebarSettingsValues = {
   dockShelves: true,
   projectColorsEnabled: true,
   projectColorDisplay: "none",
+  machineAppearanceEnabled: true,
+  machineBackgroundEnabled: false,
+  showMachineName: true,
 };
 
 export function childThreadSortOf(settings: SidebarSettingsValues | null): ChildThreadSort {

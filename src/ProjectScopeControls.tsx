@@ -1,6 +1,8 @@
 import { Icon } from "./components/Icon";
 import { useInboxActions, useInboxEnvironment } from "./InboxContext";
 import { ProjectScopeSelect } from "./ProjectScopeSelect";
+import { MachineScopeSelect } from "./MachineScopeSelect";
+import type { SidebarMachineOption } from "./useMachineScope";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { projectIconUrl } from "./project-icons";
 import type { usePinnedProjects } from "./usePinnedProjects";
@@ -16,10 +18,18 @@ export function ProjectScopeControls({
   scope,
   pins,
   onToggleScope,
+  machines = [],
+  machineScope = [],
+  onResetMachineScope,
+  onSelectMachineScope,
 }: {
   scope: readonly string[];
   pins: ReturnType<typeof usePinnedProjects>;
   onToggleScope: (id: string) => void;
+  machines?: readonly SidebarMachineOption[];
+  machineScope?: readonly string[];
+  onResetMachineScope?: () => void;
+  onSelectMachineScope?: (id: string) => void;
 }) {
   const { projects, projectIconRevision } = useInboxEnvironment();
   const { setScope } = useInboxActions();
@@ -45,6 +55,14 @@ export function ProjectScopeControls({
         pinnedProjects={pinnedProjects}
         onToggleProjectPin={toggleProjectPin}
       />
+      {machines.length >= 2 && onResetMachineScope && onSelectMachineScope ? (
+        <MachineScopeSelect
+          scope={machineScope}
+          machines={machines}
+          onResetScope={onResetMachineScope}
+          onSelectMachine={onSelectMachineScope}
+        />
+      ) : null}
       {shortcuts.length > 0 ? (
         <div role="group" aria-label="Pinned projects" className="flex flex-wrap gap-1 pt-1">
           {shortcuts.map((project) => {

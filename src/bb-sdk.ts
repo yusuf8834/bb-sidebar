@@ -22,6 +22,7 @@ import {
 import {
   INBOX_ORDER_TAG,
   LIFECYCLE_TAG,
+  MACHINE_APPEARANCE_TAG,
   PROJECT_COLORS_TAG,
   PROJECTS_TAG,
   SIDE_CHATS_TAG,
@@ -172,6 +173,8 @@ function taggedRead<Method extends keyof SidebarRpc>(tags: readonly string[]) {
 
 const sidebarReads = {
   getProjectColors: taggedRead<"getProjectColors">([PROJECT_COLORS_TAG]),
+  getMachineAppearances: taggedRead<"getMachineAppearances">([MACHINE_APPEARANCE_TAG]),
+  listMachines: taggedRead<"listMachines">([MACHINE_APPEARANCE_TAG]),
   getSidebarSettings: taggedRead<"getSidebarSettings">([SIDEBAR_SETTINGS_TAG]),
   listProjects: taggedRead<"listProjects">([PROJECTS_TAG]),
   listInboxOrder: taggedRead<"listInboxOrder">([INBOX_ORDER_TAG]),

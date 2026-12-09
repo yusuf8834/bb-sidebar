@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Machine appearance** under plugin settings distinguishes threads across machines with deterministic per-machine icons and colored pills, optional machine names on thread cards, optional light/dark card background tints, and per-machine icon/color overrides.
+- **Machine filter tab bar** below the project filter (shown when threads span multiple machines) lets you filter all shelves by machine with a unified Priority+ tab tray, stable priority ordering (current device → current server → alphabetical), and a trailing `+N` overflow menu.
+
 ## [0.3.22] - 2026-12-05
 
 ### Added

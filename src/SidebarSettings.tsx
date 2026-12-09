@@ -11,6 +11,7 @@ import {
 } from "./sidebar-settings";
 import { SidebarLayoutSettings } from "./SidebarLayoutSettings";
 import { ProjectAppearanceSection } from "./ProjectAppearanceSection";
+import { MachineAppearanceSection } from "./MachineAppearanceSection";
 import { ThreadBehaviorSettings } from "./ThreadBehaviorSettings";
 import { ChildThreadSettings } from "./ChildThreadSettings";
 import { DeviceSettings } from "./DeviceSettings";
@@ -52,6 +53,9 @@ const SECTION_BY_SETTING: Record<keyof SidebarSettingsValues, string> = {
   dockShelves: "Sidebar layout",
   projectColorsEnabled: "Project appearance",
   projectColorDisplay: "Project appearance",
+  machineAppearanceEnabled: "Machine appearance",
+  machineBackgroundEnabled: "Machine appearance",
+  showMachineName: "Machine appearance",
 };
 
 const validDraft = (value: SidebarSettingsValues) =>
@@ -234,6 +238,8 @@ export function SidebarSettings() {
       />
 
       <ProjectAppearanceSection draft={draft} update={update} status={statusFor("Project appearance")} />
+
+      <MachineAppearanceSection draft={draft} update={update} status={statusFor("Machine appearance")} />
 
       <ThreadBehaviorSettings
         draft={draft}

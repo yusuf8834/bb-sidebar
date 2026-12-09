@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { LifecycleApi } from "./useLifecycle";
 import {
+  filterByMachines,
   filterByProjects,
   hideChildrenOfVisibleParents,
   partitionPinned,
@@ -24,6 +25,7 @@ interface InboxShelfThreadsOptions {
   now: number;
   renamingShelfLocks: ReadonlyMap<string, "active" | "working" | "inactive">;
   scope: readonly string[];
+  machineScope?: readonly string[];
   threads: readonly PluginSidebarThread[];
   workingShelfEnabled: boolean;
 }
@@ -37,13 +39,14 @@ export function useInboxShelfThreads({
   now,
   renamingShelfLocks,
   scope,
+  machineScope = [],
   threads,
   workingShelfEnabled,
 }: InboxShelfThreadsOptions) {
   const isWorking = useWorkingForDisplay();
   return useMemo(() => {
     const allVisible = visibleInboxThreads(threads);
-    const scoped = filterByProjects(allVisible, scope);
+    const scoped = filterByMachines(filterByProjects(allVisible, scope), machineScope);
     // Children are listed inside their parent's row instead of the flat list;
     // an orphan whose parent is not on screen stays here.
     const visible = hideChildrenOfVisibleParents(scoped);
@@ -128,6 +131,7 @@ export function useInboxShelfThreads({
     now,
     renamingShelfLocks,
     scope,
+    machineScope,
     threads,
     workingShelfEnabled,
   ]);

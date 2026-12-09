@@ -2,6 +2,7 @@ import type { ComponentProps, CSSProperties, HTMLAttributes, ReactNode } from "r
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { InlineThreadTitle } from "./InlineThreadTitle";
 import { ProjectFavicon, ProjectStripe } from "./ProjectFavicon";
+import { useMachineCardProps } from "./MachineAppearance";
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { cn } from "./lib/utils";
 import { DRAG_LIFT_CLASS } from "./drag-preview";
@@ -57,9 +58,13 @@ export function CompactRow({
   trailing: ReactNode;
 }) {
   const muted = tone === "muted";
+  const machineCard = useMachineCardProps(thread.host?.id);
   return (
     <div
       {...rowProps}
+      data-active={isActive ? "" : undefined}
+      data-split-open={!isActive && isSplitOpen ? "" : undefined}
+      style={rowProps?.style ? { ...machineCard.style, ...rowProps.style } : machineCard.style}
       className={cn(
         muted
           ? "group/slim relative flex h-8 items-center gap-2 rounded-md px-2.5 text-xs transition-colors duration-150 ease-out motion-reduce:transition-none"
@@ -67,6 +72,7 @@ export function CompactRow({
         !muted && "flex h-8 items-center gap-2 text-xs",
         isActive ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60",
         !isActive && isSplitOpen && "bg-sidebar-accent/30",
+        machineCard.className,
         isDragging && DRAG_LIFT_CLASS,
       )}
     >
