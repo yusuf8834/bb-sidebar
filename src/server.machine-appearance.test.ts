@@ -13,7 +13,7 @@ describe("server machine appearance", () => {
     ]);
 
     const result = await harness.behavior.callRpc("listMachines", {});
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       hosts: [
         { id: "host_k", name: "kitchen" },
         { id: "host_z", name: "zangetsu" },

@@ -38,6 +38,7 @@ export { default as GameController01Icon } from "@hugeicons/core-free-icons/Game
 export { default as GitBranchIcon } from "@hugeicons/core-free-icons/GitBranchIcon";
 export { default as GitPullRequestIcon } from "@hugeicons/core-free-icons/GitPullRequestIcon";
 export { default as Globe02Icon } from "@hugeicons/core-free-icons/Globe02Icon";
+export { default as GridViewIcon } from "@hugeicons/core-free-icons/GridViewIcon";
 export { default as HardDriveIcon } from "@hugeicons/core-free-icons/HardDriveIcon";
 export { default as HelpCircleIcon } from "@hugeicons/core-free-icons/HelpCircleIcon";
 export { default as Home01Icon } from "@hugeicons/core-free-icons/Home01Icon";

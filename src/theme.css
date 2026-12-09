@@ -289,6 +289,34 @@
   background-color: color-mix(in oklab, var(--bb-sidebar-machine) 22%, transparent);
 }
 
+.bb-sidebar-machine-tray {
+  background-color: color-mix(in oklab, var(--foreground) 4%, transparent);
+}
+
+.dark .bb-sidebar-machine-tray {
+  background-color: color-mix(in oklab, white 4%, transparent);
+}
+
+.bb-sidebar-machine-all[data-active] {
+  background-color: var(--background);
+  border-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+
+.dark .bb-sidebar-machine-all[data-active] {
+  background-color: color-mix(in oklab, white 11%, transparent);
+  border-color: color-mix(in oklab, white 18%, transparent);
+}
+
+.bb-sidebar-machine-tab[data-active] {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 16%, transparent);
+  border-color: color-mix(in oklab, var(--bb-sidebar-machine) 38%, transparent);
+}
+
+.dark .bb-sidebar-machine-tab[data-active] {
+  background-color: color-mix(in oklab, var(--bb-sidebar-machine) 22%, transparent);
+  border-color: color-mix(in oklab, var(--bb-sidebar-machine) 44%, transparent);
+}
+
 .bb-sidebar-machine-card {
   background-color: color-mix(in oklab, var(--bb-sidebar-machine) 9%, transparent);
 }

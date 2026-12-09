@@ -12,7 +12,12 @@ const nullableMachineIconSchema = z.enum(MACHINE_ICON_NAMES).nullable();
 export const machineAppearanceRpcContract = {
   listMachines: {
     input: z.object({}).strict(),
-    output: z.object({ hosts: z.array(z.object({ id: z.string(), name: z.string() }).strict()) }).strict(),
+    output: z
+      .object({
+        hosts: z.array(z.object({ id: z.string(), name: z.string() }).strict()),
+        serverHostId: z.string().nullable().optional(),
+      })
+      .strict(),
   },
   getMachineAppearances: {
     input: z.object({}).strict(),
