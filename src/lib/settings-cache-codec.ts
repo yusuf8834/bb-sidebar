@@ -59,11 +59,13 @@ export function decodeSettingsCache(input: unknown): SidebarSettingsValues | nul
     // On by default, so a cache from before the setting keeps it on.
     keepUnreadThreadsActive: value.keepUnreadThreadsActive !== false,
     showSideChatsAsChildren: value.showSideChatsAsChildren !== false,
+    newThreadInMenus: value.newThreadInMenus !== false,
     compactWorkingThreads: threadDisplayOf(value) !== "full",
     workingShelf: value.workingShelf === true,
     // Off by default, so a cache from before the setting keeps it off.
     autoArchiveSettled: value.autoArchiveSettled === true,
     autoArchiveIncludeSettled: value.autoArchiveIncludeSettled === true,
+    newThreadHeaderButton: value.newThreadHeaderButton === true,
     autoArchiveAfterDays:
       typeof value.autoArchiveAfterDays === "number"
         ? value.autoArchiveAfterDays

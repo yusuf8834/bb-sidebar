@@ -58,6 +58,10 @@ export interface SidebarSettingsValues {
   workingShelf: boolean;
   /** Keep the shelves below Active docked to the bottom. */
   dockShelves: boolean;
+  /** Offer New thread in the right-click menus of threads, project headings, and pinned projects. */
+  newThreadInMenus: boolean;
+  /** Show a New thread button on a project heading while it is hovered. */
+  newThreadHeaderButton: boolean;
   projectColorsEnabled: boolean;
   /** Where project stripes appear; enabled project names are always colored. */
   projectColorDisplay: ProjectColorDisplay;
@@ -86,6 +90,8 @@ export const DEFAULT_SIDEBAR_SETTINGS: SidebarSettingsValues = {
   compactWorkingThreads: false,
   workingShelf: false,
   dockShelves: true,
+  newThreadInMenus: true,
+  newThreadHeaderButton: false,
   projectColorsEnabled: true,
   projectColorDisplay: "none",
 };
