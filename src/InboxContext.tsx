@@ -194,6 +194,11 @@ export function useInboxChildrenByParent() {
   return useContext(InboxEnvironmentContext)?.childrenByParentId ?? null;
 }
 
+/** The saved sidebar settings; the defaults until they load and outside the inbox. */
+export function useInboxSidebarSettings() {
+  return useContext(InboxEnvironmentContext)?.sidebarSettings ?? DEFAULT_SIDEBAR_SETTINGS;
+}
+
 export function useInboxActions() {
   return useRequiredContext(InboxActionsContext);
 }

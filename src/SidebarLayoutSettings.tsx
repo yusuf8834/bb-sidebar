@@ -109,6 +109,18 @@ export function SidebarLayoutSettings({
         checked={draft.dockShelves}
         onChange={(checked) => update("dockShelves", checked)}
       />
+      <SwitchRow
+        title="New thread in menus"
+        description="Add New thread to the right-click menus of threads, project headings, and pinned projects. It opens New thread with that project selected."
+        checked={draft.newThreadInMenus}
+        onChange={(checked) => update("newThreadInMenus", checked)}
+      />
+      <SwitchRow
+        title="New thread button on project headings"
+        description="With Active sorted by project, hovering a project heading shows a + button that starts a thread in that project."
+        checked={draft.newThreadHeaderButton}
+        onChange={(checked) => update("newThreadHeaderButton", checked)}
+      />
     </SettingsSection>
   );
 }

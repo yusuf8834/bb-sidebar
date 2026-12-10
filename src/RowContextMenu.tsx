@@ -12,6 +12,7 @@ import { Icon, type IconName } from "./components/Icon";
 import { cn } from "./lib/utils";
 import { usePortalScopeProps } from "./lib/portal-scope";
 import { ProjectActions } from "./ProjectContextMenu";
+import { useInboxSidebarSettings } from "./InboxContext";
 import {
   canParkThread,
   formatSnoozeWakeTime,
@@ -85,10 +86,12 @@ function RowMenuContents({
   };
   const { projects, threads } = useSidebarThreads();
   const project = projects.find((project) => project.id === thread.projectId);
+  const { newThreadInMenus } = useInboxSidebarSettings();
   const portalScope = usePortalScopeProps();
   const rpc = useRpc<typeof bbSidebarRpcContract>();
   const regenerating = useTitleGenerating(thread.id);
   const renameAfterClose = useRef(false);
+  const newThreadAfterClose = useRef(false);
   // Outlives the portaled submenu, which unmounts when a choice closes the menu.
   const pendingNotificationSave = useRef<Promise<void> | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -152,6 +155,13 @@ function RowMenuContents({
                 onCloseAutoFocus?.(event);
                 // A dialog takes focus next; do not pull it back to the row.
                 if (confirmingDelete || pickingSnooze) event.preventDefault();
+                if (newThreadAfterClose.current) {
+                  newThreadAfterClose.current = false;
+                  // Leave focus to the New thread prompt instead of the row.
+                  event.preventDefault();
+                  navigate.toCompose({ projectId: thread.projectId, focusPrompt: true });
+                  return;
+                }
                 if (!renameAfterClose.current) return;
                 renameAfterClose.current = false;
                 // Hand focus to the editor after the menu releases its focus scope.
@@ -161,6 +171,15 @@ function RowMenuContents({
               className="z-50 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
             >
               <Item onSelect={() => void run("split")}>Open in split</Item>
+              {newThreadInMenus ? (
+                <Item
+                  onSelect={() => {
+                    newThreadAfterClose.current = true;
+                  }}
+                >
+                  New thread in {project?.name ?? "project"}
+                </Item>
+              ) : null}
               <ParentThreadMenu thread={thread} />
               {notifiesParent(thread) ? (
                 <ParentNotificationsMenu thread={thread} pendingSave={pendingNotificationSave} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import * as Dialog from "@radix-ui/react-dialog";
 import { destructiveButtonClass, primaryButtonClass, secondaryButtonClass } from "./settings-ui";
@@ -6,6 +6,7 @@ import { useBbContext, useBbNavigate, useRpc, type PluginSidebarProject } from "
 import { errorDetail, toast } from "./lib/toast";
 import type { bbSidebarRpcContract } from "./contract";
 import { usePortalScopeProps } from "./lib/portal-scope";
+import { useInboxSidebarSettings } from "./InboxContext";
 
 const itemClass =
   "cursor-pointer rounded-md px-2 py-[0.3125rem] text-xs outline-none data-[highlighted]:bg-accent data-[disabled]:opacity-50";
@@ -33,6 +34,62 @@ export function ProjectActions({
     <ProjectMenu key={project.id} project={project}>
       {children}
     </ProjectMenu>
+  );
+}
+
+export function ProjectContextMenu({
+  project,
+  children,
+}: {
+  project: PluginSidebarProject | undefined;
+  children: ReactElement;
+}) {
+  const navigate = useBbNavigate();
+  const portalScope = usePortalScopeProps();
+  const newThreadAfterClose = useRef(false);
+  const { newThreadInMenus } = useInboxSidebarSettings();
+  if (!project || !newThreadInMenus) return children;
+  return (
+    <ProjectActions project={project}>
+      {({ items, onOpenChange, onCloseAutoFocus }) => (
+        <ContextMenu.Root onOpenChange={onOpenChange}>
+          <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Content
+              {...portalScope}
+              aria-label={`${project.name} project actions`}
+              onCloseAutoFocus={(event) => {
+                onCloseAutoFocus(event);
+                if (!newThreadAfterClose.current) return;
+                newThreadAfterClose.current = false;
+                // Leave focus to the New thread prompt instead of the trigger.
+                event.preventDefault();
+                navigate.toCompose({ projectId: project.id, focusPrompt: true });
+              }}
+              className="z-50 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
+            >
+              <ContextMenu.Label className="max-w-64 truncate px-2 py-1 text-xs text-muted-foreground">
+                {project.name}
+              </ContextMenu.Label>
+              <ContextMenu.Item
+                className={itemClass}
+                onSelect={() => {
+                  newThreadAfterClose.current = true;
+                }}
+              >
+                New thread
+              </ContextMenu.Item>
+              {items ? (
+                <>
+                  <ContextMenu.Separator className="my-1 h-px bg-border" />
+                  {items}
+                </>
+              ) : null}
+            </ContextMenu.Content>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
+      )}
+    </ProjectActions>
   );
 }
 
