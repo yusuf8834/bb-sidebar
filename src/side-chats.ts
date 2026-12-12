@@ -56,6 +56,7 @@ function sideChatThread(row: SideChatRow): PluginSidebarThread {
     href: row.projectId === "proj_personal" ? `/threads/${row.id}` : `/projects/${row.projectId}/threads/${row.id}`,
     isHidden: true,
     environment: null,
+    experimental_workEnvironmentIds: [],
     host: null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

@@ -61,6 +61,7 @@ export function sidebarThread(overrides: Partial<PluginSidebarThread> = {}): Plu
     isPinned: false,
     isArchived: false,
     environment: null,
+    experimental_workEnvironmentIds: [],
     host: null,
     createdAt: 100,
     updatedAt: 100,
