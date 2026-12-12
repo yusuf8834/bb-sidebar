@@ -16,6 +16,7 @@ export interface AutoSettleLifecycleState {
 /** The fields of a bb project-thread row that the policy reads. */
 export interface AutoSettleThread extends ThreadRowWork {
   createdAt: number;
+  lastReadAt?: number | null;
   latestAttentionAt: number;
   pinnedAt: number | null;
   updatedAt: number;
@@ -112,7 +113,17 @@ export function decideAutoSettle({
   // state until the next evaluation can make a safe decision.
   if (pullRequest.outcome === "unknown") return "keep";
 
-  const activityAt = Math.max(thread.createdAt, thread.updatedAt, thread.latestAttentionAt);
+  // Marking a settled thread read updates bb's `updatedAt` to `lastReadAt`
+  // without new attention. Do not treat that read timestamp as fresh activity
+  // when re-checking an already auto-settled thread.
+  const readOnlyUpdate =
+    isAutomaticallySettled &&
+    thread.lastReadAt != null &&
+    thread.updatedAt === thread.lastReadAt &&
+    thread.updatedAt >= lifecycle.settledAt!;
+  const activityAt = readOnlyUpdate
+    ? Math.max(thread.createdAt, thread.latestAttentionAt)
+    : Math.max(thread.createdAt, thread.updatedAt, thread.latestAttentionAt);
   let shouldSettle = false;
 
   if (pullRequest.outcome === "available") {

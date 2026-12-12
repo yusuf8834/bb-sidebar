@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Settling a thread now marks the thread and its subthreads read in bb, both on manual Settle and automatic settle, and clears already-settled unread threads once on startup so bb’s unread dock badge no longer stays lit for settled work. Undoing a manual Settle restores unread state for threads that the settle marked read.
+
 ## [0.3.22] - 2026-12-05
 
 ### Added

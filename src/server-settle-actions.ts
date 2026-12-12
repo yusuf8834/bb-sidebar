@@ -16,6 +16,7 @@ export function createServerSettleActions(
 ) {
   const {
     loadPolicyThreads,
+    isThreadUnread,
     threadSignals,
     readOne,
     sameLifecycle,
@@ -36,6 +37,7 @@ export function createServerSettleActions(
       threadId: string;
       settledAt: number;
       expiresAt: number;
+      markedRead: ReadonlySet<string>;
       previous: Array<{ threadId: string; parentThreadId: string | null; row: StoredLifecycleRow | null }>;
     }
   >();
@@ -139,15 +141,16 @@ export function createServerSettleActions(
       // The shelf move is durable before anything is released, so a slow or
       // unreachable host delays the reminder without holding up the settle.
       const reclaim = { ...EMPTY_RECLAIM };
+      const markedRead = new Set<string>();
       await runThreadTasks(
         currentTree.map((thread) => thread.id),
         async (id) => {
-          const released = await reclaimThreadResources(
-            id,
-            currentTree.find((thread) => thread.id === id),
-            cleanupRows.get(id),
-            cleanupOwner,
-          );
+          const snapshot = currentTree.find((thread) => thread.id === id);
+          const expectedRow = cleanupRows.get(id) ?? null;
+          const released = await reclaimThreadResources(id, snapshot, expectedRow, cleanupOwner, undefined, {
+            markRead: true,
+            onMarkedRead: () => markedRead.add(id),
+          });
           reclaim.closedTerminals += released.closedTerminals;
           reclaim.keptTerminals += released.keptTerminals;
           reclaim.stoppedRuntime ||= released.stoppedRuntime;
@@ -158,7 +161,13 @@ export function createServerSettleActions(
         if (undo.expiresAt <= Date.now()) settleUndos.delete(token);
       }
       while (settleUndos.size >= 50) settleUndos.delete(settleUndos.keys().next().value!);
-      settleUndos.set(undoToken, { threadId, settledAt: now, expiresAt: Date.now() + 5 * 60_000, previous });
+      settleUndos.set(undoToken, {
+        threadId,
+        settledAt: now,
+        expiresAt: Date.now() + 5 * 60_000,
+        markedRead,
+        previous,
+      });
       return { ok: true, reclaim, undoToken };
     },
     async unsettle({ threadId, undoToken }) {
@@ -189,6 +198,22 @@ export function createServerSettleActions(
         })();
         settleUndos.delete(undoToken);
         publishLifecycleChanges(restored);
+        const unreadIds = restored.filter((id) => {
+          if (!undo.markedRead.has(id)) return false;
+          const thread = tree.get(id);
+          return thread !== undefined && !isThreadUnread(thread);
+        });
+        await runThreadTasks(
+          unreadIds,
+          async (id) => {
+            try {
+              await ctx.bb.sdk.threads.markUnread({ threadId: id });
+            } catch {
+              // Best effort: the shelf restore already succeeded.
+            }
+          },
+          4,
+        );
         return { ok: true };
       }
       const threads = await loadPolicyThreads(true);
