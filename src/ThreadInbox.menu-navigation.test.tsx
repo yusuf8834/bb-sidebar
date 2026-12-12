@@ -49,6 +49,7 @@ describe("row context menu", () => {
         .map((item) => item.textContent),
     ).toEqual([
       "Open in split",
+      "New thread in bb",
       "Parent",
       "Project",
       "Pin",

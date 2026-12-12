@@ -1,10 +1,11 @@
 import { useListMotion } from "./useListMotion";
 import { useMemo } from "react";
-import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import type { PluginSidebarProject, PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { InboxThreadOptions } from "./InboxThreadRenderer";
 import { Icon, type IconName } from "./components/Icon";
 import { cn } from "./lib/utils";
 import { ProjectFavicon, ProjectStripe } from "./ProjectFavicon";
+import { ProjectContextMenu } from "./ProjectContextMenu";
 import { useProjectColor } from "./ProjectColors";
 import type { ThreadReorderControls } from "./ThreadCard";
 import { SlimRow } from "./SlimRow";
@@ -201,6 +202,7 @@ function HeaderChevron({ expanded, className }: { expanded: boolean; className: 
 function ActiveProjectGroup({
   unitKey,
   projectId,
+  project,
   projectName,
   projectIconUrl,
   actions,
@@ -213,6 +215,7 @@ function ActiveProjectGroup({
 }: {
   unitKey: string;
   projectId: string;
+  project: PluginSidebarProject | undefined;
   projectName: string;
   projectIconUrl: string | null;
   actions: React.ReactNode;
@@ -236,38 +239,40 @@ function ActiveProjectGroup({
       <section data-drag-visual="" className="relative" aria-label={`${projectName} project`}>
         <ProjectStripe projectId={projectId} view={stripeView} className="z-10" />
         <div className="group/heading relative [&>*]:py-1.5">
-          <button
-            type="button"
-            data-reorder-key={unitKey}
-            onClick={onToggle}
-            onPointerDown={reorder.onPointerDown}
-            onKeyDown={reorder.onKeyDown}
-            aria-expanded={expanded}
-            aria-label={`${projectName} (${threadCount})${groupAlertPhrase(alerts)}`}
-            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-            // Padded like a card, so the name lines up with every row's title and
-            // the chevron with every row's trailing glyph. Vertical panning stays
-            // with the scroller, as on a row.
-            className={cn(
-              "flex w-full touch-pan-y items-center gap-1.5 px-2.5 text-left",
-              !reorder.disabled && "cursor-grab active:cursor-grabbing",
-            )}
-          >
-            <ProjectFavicon projectId={projectId} src={projectIconUrl} name={projectName} className="size-3" />
-            <span
-              style={projectColor}
+          <ProjectContextMenu project={project}>
+            <button
+              type="button"
+              data-reorder-key={unitKey}
+              onClick={onToggle}
+              onPointerDown={reorder.onPointerDown}
+              onKeyDown={reorder.onKeyDown}
+              aria-expanded={expanded}
+              aria-label={`${projectName} (${threadCount})${groupAlertPhrase(alerts)}`}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              // Padded like a card, so the name lines up with every row's title and
+              // the chevron with every row's trailing glyph. Vertical panning stays
+              // with the scroller, as on a row.
               className={cn(
-                "min-w-0 truncate text-2xs font-medium",
-                projectColor ? "bb-sidebar-project-name" : "text-muted-foreground",
+                "flex w-full touch-pan-y items-center gap-1.5 px-2.5 text-left",
+                !reorder.disabled && "cursor-grab active:cursor-grabbing",
               )}
             >
-              {projectName}
-            </span>
-            <span className="shrink-0 text-2xs text-muted-foreground/50">{threadCount}</span>
-            <GroupAlertDots alerts={alerts} />
-            <span className="h-px flex-1 bg-sidebar-border/50 group-hover/heading:mr-10 group-focus-within/heading:mr-10 [@media(hover:none)]:mr-10" />
-            <HeaderChevron expanded={expanded} className="text-muted-foreground/50" />
-          </button>
+              <ProjectFavicon projectId={projectId} src={projectIconUrl} name={projectName} className="size-3" />
+              <span
+                style={projectColor}
+                className={cn(
+                  "min-w-0 truncate text-2xs font-medium",
+                  projectColor ? "bb-sidebar-project-name" : "text-muted-foreground",
+                )}
+              >
+                {projectName}
+              </span>
+              <span className="shrink-0 text-2xs text-muted-foreground/50">{threadCount}</span>
+              <GroupAlertDots alerts={alerts} />
+              <span className="h-px flex-1 bg-sidebar-border/50 group-hover/heading:mr-[3.75rem] group-focus-within/heading:mr-[3.75rem] [@media(hover:none)]:mr-[3.75rem]" />
+              <HeaderChevron expanded={expanded} className="text-muted-foreground/50" />
+            </button>
+          </ProjectContextMenu>
           {actions}
         </div>
         <ul ref={attachListMotionRef} aria-label={`${projectName} active threads`} className="flex flex-col gap-px">
@@ -347,7 +352,7 @@ export function ProjectGroups({
   renderThread: (thread: PluginSidebarThread, options?: InboxThreadOptions) => React.ReactNode;
   onToggleEnvironment: (key: string) => void;
 }) {
-  const { projectNameById, projectIconRevision } = useInboxEnvironment();
+  const { projects, projectNameById, projectIconRevision } = useInboxEnvironment();
   const { toggleProjectCollapse: onToggle } = useInboxActions();
   const attachListMotionRef = useListMotion<HTMLUListElement>();
   if (units.length === 0) return null;
@@ -361,6 +366,7 @@ export function ProjectGroups({
             key={unit.key}
             unitKey={unit.key}
             projectId={unit.projectId}
+            project={projects.find((project) => project.id === unit.projectId)}
             projectName={projectName}
             actions={renderActions(unit.projectId, projectName)}
             projectIconUrl={projectIconUrl(unit.projectId, projectIconRevision)}
