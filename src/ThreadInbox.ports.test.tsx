@@ -18,7 +18,7 @@ it("shows port details in the thread hover card", async () => {
       threads: [
         thread({
           title: "Port details",
-          host: { id: "host_local", name: "Local" },
+          host: { id: "host_local", name: "Local", experimental_icon: "machine:laptop:apple" },
           environment: {
             id: "env_ports",
             name: null,

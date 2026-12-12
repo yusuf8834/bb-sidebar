@@ -7,6 +7,10 @@
 - **New thread** in the right-click menus of threads, project headings, and pinned projects opens New thread with that project already selected. Project headings and pinned projects get a right-click menu for this, which also holds the project's actions. Turn it off under **Sidebar layout → New thread in menus**.
 - **New thread button on project headings** under **Sidebar layout** (off by default): with Active sorted by project, hovering a project heading shows a **+** button that starts a thread in that project.
 
+### Changed
+
+- Settling a thread now marks the thread and its subthreads read in bb, both on manual Settle and automatic settle, and clears already-settled unread threads once on startup so bb’s unread dock badge no longer stays lit for settled work. Undoing a manual Settle restores unread state for threads that the settle marked read.
+
 ## [0.3.22] - 2026-12-05
 
 ### Added
