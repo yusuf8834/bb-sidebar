@@ -16,7 +16,7 @@ import { usePinnedProjects } from "./usePinnedProjects";
 import { ProjectHeaderActions, ProjectScopeControls } from "./ProjectScopeControls";
 import type { ThreadReorderControls } from "./ThreadCard";
 import type { createInboxThreadRenderer } from "./InboxThreadRenderer";
-import { useInboxActions, useInboxEnvironment, useInboxSidebarSettings } from "./InboxContext";
+import { useInboxActions, useInboxEnvironment } from "./InboxContext";
 import { SCROLL_FADE_CLASS } from "./useScrollFade";
 import type { useInboxProjectGroups } from "./useInboxProjectGroups";
 
@@ -83,7 +83,6 @@ export function ThreadInboxView({
 }: ThreadInboxViewProps) {
   const { setExpandedShelves, setActiveSortMode, setSettledLimit, setScope } = useInboxActions();
   const { projects } = useInboxEnvironment();
-  const { newThreadHeaderButton } = useInboxSidebarSettings();
   const navigate = useBbNavigate();
   const pins = usePinnedProjects({ projects, status });
   const toggleScope = (projectId: string) =>
@@ -167,11 +166,7 @@ export function ThreadInboxView({
                             name={name}
                             selected={scope.includes(id)}
                             pinned={pins.pinnedProjects.includes(id)}
-                            onNewThread={
-                              newThreadHeaderButton
-                                ? () => navigate.toCompose({ projectId: id, focusPrompt: true })
-                                : undefined
-                            }
+                            onNewThread={() => navigate.toCompose({ projectId: id, focusPrompt: true })}
                             onFilter={() => toggleScope(id)}
                             onPin={() => pins.toggleProjectPin(id)}
                           />

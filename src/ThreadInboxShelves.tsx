@@ -16,7 +16,7 @@ import type { GroupAlert, ProjectViewUnit } from "./inbox-layout";
 import { DRAG_LIFT_CLASS } from "./drag-preview";
 import { GroupAlertDots, groupAlertPhrase } from "./GroupAlertDots";
 import { environmentLabel } from "./environment-groups";
-import { useInboxEnvironment, useInboxActions, useInboxActivity, useInboxSidebarSettings } from "./InboxContext";
+import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 
 export const SETTLED_PAGE_SIZE = 25;
 
@@ -228,7 +228,6 @@ function ActiveProjectGroup({
 }) {
   const stripeView = expanded ? "group-full" : "group-collapsed";
   const projectColor = useProjectColor(projectId);
-  const { newThreadHeaderButton } = useInboxSidebarSettings();
   const attachListMotionRef = useListMotion<HTMLUListElement>();
   return (
     // One item of the top-level list, so the whole project is a single drop
@@ -270,14 +269,7 @@ function ActiveProjectGroup({
               </span>
               <span className="shrink-0 text-2xs text-muted-foreground/50">{threadCount}</span>
               <GroupAlertDots alerts={alerts} />
-              <span
-                className={cn(
-                  "h-px flex-1 bg-sidebar-border/50",
-                  newThreadHeaderButton
-                    ? "group-hover/heading:mr-[3.75rem] group-focus-within/heading:mr-[3.75rem] [@media(hover:none)]:mr-[3.75rem]"
-                    : "group-hover/heading:mr-10 group-focus-within/heading:mr-10 [@media(hover:none)]:mr-10",
-                )}
-              />
+              <span className="h-px flex-1 bg-sidebar-border/50 group-hover/heading:mr-[3.75rem] group-focus-within/heading:mr-[3.75rem] [@media(hover:none)]:mr-[3.75rem]" />
               <HeaderChevron expanded={expanded} className="text-muted-foreground/50" />
             </button>
           </ProjectContextMenu>

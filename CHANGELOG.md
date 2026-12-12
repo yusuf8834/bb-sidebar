@@ -4,8 +4,7 @@
 
 ### Added
 
-- **New thread** in the right-click menus of threads, project headings, and pinned projects opens New thread with that project already selected. Project headings and pinned projects get a right-click menu for this, which also holds the project's actions. Turn it off under **Sidebar layout → New thread in menus**.
-- **New thread button on project headings** under **Sidebar layout** (off by default): with Active sorted by project, hovering a project heading shows a **+** button that starts a thread in that project.
+- **New thread** in the right-click menus of threads, project headings, and pinned projects opens New thread with that project already selected. Project headings and pinned projects gain a right-click menu for this alongside the project's actions, and hovering a project heading in Project sort shows a **+** button to start a thread in that project ([#68](https://github.com/yusuf8834/bb-sidebar/pull/68) by [@ArkTarusov](https://github.com/ArkTarusov)).
 
 ### Changed
 

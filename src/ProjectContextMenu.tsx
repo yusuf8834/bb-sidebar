@@ -6,7 +6,6 @@ import { useBbContext, useBbNavigate, useRpc, type PluginSidebarProject } from "
 import { errorDetail, toast } from "./lib/toast";
 import type { bbSidebarRpcContract } from "./contract";
 import { usePortalScopeProps } from "./lib/portal-scope";
-import { useInboxSidebarSettings } from "./InboxContext";
 
 const itemClass =
   "cursor-pointer rounded-md px-2 py-[0.3125rem] text-xs outline-none data-[highlighted]:bg-accent data-[disabled]:opacity-50";
@@ -47,8 +46,7 @@ export function ProjectContextMenu({
   const navigate = useBbNavigate();
   const portalScope = usePortalScopeProps();
   const newThreadAfterClose = useRef(false);
-  const { newThreadInMenus } = useInboxSidebarSettings();
-  if (!project || !newThreadInMenus) return children;
+  if (!project) return children;
   return (
     <ProjectActions project={project}>
       {({ items, onOpenChange, onCloseAutoFocus }) => (

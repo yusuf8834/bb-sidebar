@@ -196,8 +196,6 @@ export const sidebarSettingsSchema = z
     compactWorkingThreads: z.boolean(),
     workingShelf: z.boolean(),
     dockShelves: z.boolean(),
-    newThreadInMenus: z.boolean(),
-    newThreadHeaderButton: z.boolean(),
     projectColorsEnabled: z.boolean(),
     projectColorDisplay: z.enum(PROJECT_COLOR_DISPLAYS),
   })

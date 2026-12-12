@@ -138,7 +138,7 @@ export function ProjectHeaderActions({
   name: string;
   selected: boolean;
   pinned: boolean;
-  onNewThread?: () => void;
+  onNewThread: () => void;
   onFilter: () => void;
   onPin: () => void;
 }) {
@@ -146,17 +146,15 @@ export function ProjectHeaderActions({
     "flex size-5 items-center justify-center rounded-sm text-muted-foreground/60 hover:bg-sidebar-accent hover:text-foreground aria-pressed:text-primary focus-visible:ring-1 focus-visible:ring-ring";
   return (
     <div className="pointer-events-none absolute inset-y-0 right-7 flex items-center opacity-0 group-hover/heading:pointer-events-auto group-hover/heading:opacity-100 group-focus-within/heading:pointer-events-auto group-focus-within/heading:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
-      {onNewThread ? (
-        <button
-          type="button"
-          className={buttonClass}
-          aria-label={`New thread in ${name}`}
-          title={`New thread in ${name}`}
-          onClick={onNewThread}
-        >
-          <Icon name="Plus" className="size-2.5" aria-hidden />
-        </button>
-      ) : null}
+      <button
+        type="button"
+        className={buttonClass}
+        aria-label={`New thread in ${name}`}
+        title={`New thread in ${name}`}
+        onClick={onNewThread}
+      >
+        <Icon name="Plus" className="size-2.5" aria-hidden />
+      </button>
       <button
         type="button"
         className={buttonClass}

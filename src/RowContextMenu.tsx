@@ -12,7 +12,6 @@ import { Icon, type IconName } from "./components/Icon";
 import { cn } from "./lib/utils";
 import { usePortalScopeProps } from "./lib/portal-scope";
 import { ProjectActions } from "./ProjectContextMenu";
-import { useInboxSidebarSettings } from "./InboxContext";
 import {
   canParkThread,
   formatSnoozeWakeTime,
@@ -86,7 +85,6 @@ function RowMenuContents({
   };
   const { projects, threads } = useSidebarThreads();
   const project = projects.find((project) => project.id === thread.projectId);
-  const { newThreadInMenus } = useInboxSidebarSettings();
   const portalScope = usePortalScopeProps();
   const rpc = useRpc<typeof bbSidebarRpcContract>();
   const regenerating = useTitleGenerating(thread.id);
@@ -171,15 +169,13 @@ function RowMenuContents({
               className="z-50 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
             >
               <Item onSelect={() => void run("split")}>Open in split</Item>
-              {newThreadInMenus ? (
-                <Item
-                  onSelect={() => {
-                    newThreadAfterClose.current = true;
-                  }}
-                >
-                  New thread in {project?.name ?? "project"}
-                </Item>
-              ) : null}
+              <Item
+                onSelect={() => {
+                  newThreadAfterClose.current = true;
+                }}
+              >
+                New thread in {project?.name ?? "project"}
+              </Item>
               <ParentThreadMenu thread={thread} />
               {notifiesParent(thread) ? (
                 <ParentNotificationsMenu thread={thread} pendingSave={pendingNotificationSave} />
