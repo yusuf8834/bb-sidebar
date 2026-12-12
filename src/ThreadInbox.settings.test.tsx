@@ -255,7 +255,9 @@ describe("sidebar settings", () => {
         sidebarThreads: {
           status: "ready",
           projects: [],
-          threads: [thread({ host: { id: "host_local", name: "Local Mac" } })],
+          threads: [
+            thread({ host: { id: "host_local", name: "Local Mac", experimental_icon: "machine:laptop:apple" } }),
+          ],
         },
         rpc: { getSidebarSettings: () => defaultSidebarSettings, listProjectIconSettings: () => ({ projects: [] }) },
       },
