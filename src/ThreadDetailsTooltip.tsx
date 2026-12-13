@@ -12,6 +12,7 @@ import { StatusGlyph } from "./StatusGlyph";
 import { retryingStatus, useStatusLimit, useThreadRowStatus, useThreadWithDraft } from "./StatusSlot";
 import { StillThreadStatusGlyph } from "./StillThreadStatusGlyph";
 import { ProjectFavicon } from "./ProjectFavicon";
+import { MachineIcon } from "./MachineIcon";
 import { projectIconUrl } from "./project-icons";
 import { OpenPortDetails, useLookUpOpenPorts } from "./OpenPorts";
 import { ThreadPullRequestDetails } from "./ThreadPullRequests";
@@ -138,7 +139,15 @@ export function ThreadDetailsTooltip({
             </span>
           </div>
         ) : null}
-        {thread.host ? <DetailRow icon="Computer" label="Machine" value={thread.host.name} /> : null}
+        {thread.host ? (
+          <div className="flex items-center gap-2">
+            <MachineIcon icon={thread.host.experimental_icon} className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate" title={thread.host.name}>
+              <span className="sr-only">Machine: </span>
+              {thread.host.name}
+            </span>
+          </div>
+        ) : null}
         {thread.environment?.branchName ? (
           <DetailRow
             icon={isWorktree ? "FolderGit" : "GitBranch"}

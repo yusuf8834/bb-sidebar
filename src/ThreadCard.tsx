@@ -31,6 +31,7 @@ import { isWorkingTree } from "./working-tree";
 import { ProjectFavicon, ProjectStripe } from "./ProjectFavicon";
 import { useProjectColor } from "./ProjectColors";
 import { OpenPortsIndicator } from "./OpenPorts";
+import { MachineIcon } from "./MachineIcon";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { useRowStatusRuns } from "./useLifecycle";
 import { projectIconUrl as iconUrl } from "./project-icons";
@@ -494,11 +495,7 @@ export function ThreadCard({
                   />
                 ) : null}
                 {thread.environment?.branchName && thread.host ? (
-                  <Icon
-                    name="Computer"
-                    aria-label={`Machine: ${thread.host.name}`}
-                    className="size-3 shrink-0 text-muted-foreground/60"
-                  />
+                  <MachineIcon host={thread.host} className="size-3 shrink-0 text-muted-foreground/60" />
                 ) : null}
                 {thread.activity.workflows > 0 ? (
                   <ActivityCount label="workflows" count={thread.activity.workflows} />

@@ -3,9 +3,11 @@ import type { PluginSidebarProject } from "@get-bb/plugin-sdk/app";
 import { Icon } from "./components/Icon";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./components/Popover";
 import { ProjectFavicon } from "./ProjectFavicon";
+import { MachineIcon } from "./MachineIcon";
 import { projectIconUrl } from "./project-icons";
 import { filterProjectsByName } from "./inbox";
 import { cn } from "./lib/utils";
+import type { MachineScopeApi, SidebarMachineOption } from "./useMachineScope";
 
 const ALL_PROJECTS_LABEL = "All projects";
 const ALL_PROJECTS = "__all__";
@@ -13,10 +15,10 @@ const GRID_ID = "bb-sidebar-project-scope-grid";
 const HINT_ID = `${GRID_ID}-hint`;
 const rowId = (index: number) => `${GRID_ID}-row-${index}`;
 
-interface ScopeOption {
-  id: string;
-  name: string;
-}
+type ScopeRow =
+  | { kind: "machine"; id: string; name: string; machine: SidebarMachineOption }
+  | { kind: "all-projects"; id: typeof ALL_PROJECTS; name: typeof ALL_PROJECTS_LABEL }
+  | { kind: "project"; id: string; name: string };
 
 /**
  * Focusing the filter field raises the on-screen keyboard on touch devices,
@@ -26,9 +28,13 @@ function hasCoarsePointer(): boolean {
   return window.matchMedia?.("(pointer: coarse)").matches === true;
 }
 
+function pluralCount(count: number, singular: string, plural: string) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
+
 /**
- * Project scope picker. The card opens with a filter field in its first row, so
- * a long project list stays reachable by typing instead of scrolling.
+ * Unified scope picker. Shows machines first when two or more machines have
+ * live threads, followed by projects, sharing one search field and pin flow.
  */
 export function ProjectScopeSelect({
   scope,
@@ -38,6 +44,7 @@ export function ProjectScopeSelect({
   onToggleScope,
   pinnedProjects,
   onToggleProjectPin,
+  machineFilter,
 }: {
   scope: readonly string[];
   projects: readonly PluginSidebarProject[];
@@ -46,6 +53,7 @@ export function ProjectScopeSelect({
   onToggleScope: (id: string) => void;
   pinnedProjects: readonly string[];
   onToggleProjectPin: (projectId: string) => void;
+  machineFilter?: MachineScopeApi;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -53,20 +61,52 @@ export function ProjectScopeSelect({
   const listRef = useRef<HTMLDivElement>(null);
   const queryRef = useRef<HTMLInputElement>(null);
 
-  const options = useMemo<ScopeOption[]>(
+  const machines = machineFilter?.machines ?? [];
+  const showMachines = machines.length >= 2;
+  const activeMachineScope = showMachines ? (machineFilter?.machineScope ?? []) : [];
+  const pinnedMachines = machineFilter?.pinnedMachines ?? [];
+
+  const machineRows = useMemo<ScopeRow[]>(
+    () =>
+      showMachines ? machines.map((machine) => ({ kind: "machine", id: machine.id, name: machine.name, machine })) : [],
+    [showMachines, machines],
+  );
+  const projectRows = useMemo<ScopeRow[]>(
     () => [
-      { id: ALL_PROJECTS, name: ALL_PROJECTS_LABEL },
-      ...projects.map((project) => ({ id: project.id, name: project.name })),
+      { kind: "all-projects", id: ALL_PROJECTS, name: ALL_PROJECTS_LABEL },
+      ...projects.map((project) => ({ kind: "project" as const, id: project.id, name: project.name })),
     ],
     [projects],
   );
-  const matches = useMemo(() => filterProjectsByName(options, query), [options, query]);
-  const unpinnedScope = scope.filter((id) => !pinnedProjects.includes(id));
-  const scopeNames = unpinnedScope.map((id) => projects.find((project) => project.id === id)?.name ?? id);
-  const pinnedCount = scope.length - unpinnedScope.length;
-  const pinnedLabel = pinnedCount > 0 ? `${pinnedCount} ${pinnedCount === 1 ? "project" : "projects"}` : "";
-  const scopeLabel = scope.length === 0 ? ALL_PROJECTS_LABEL : [...scopeNames, pinnedLabel].filter(Boolean).join(" + ");
-  const selected = (id: string) => (id === ALL_PROJECTS ? scope.length === 0 : scope.includes(id));
+  const machineMatches = useMemo(() => filterProjectsByName(machineRows, query), [machineRows, query]);
+  const projectMatches = useMemo(() => filterProjectsByName(projectRows, query), [projectRows, query]);
+  const matches = useMemo(() => [...machineMatches, ...projectMatches], [machineMatches, projectMatches]);
+
+  const unpinnedProjectScope = scope.filter((id) => !pinnedProjects.includes(id));
+  const projectScopeNames = unpinnedProjectScope.map((id) => projects.find((project) => project.id === id)?.name ?? id);
+  const pinnedProjectCount = scope.length - unpinnedProjectScope.length;
+  const pinnedProjectLabel = pinnedProjectCount > 0 ? pluralCount(pinnedProjectCount, "project", "projects") : "";
+
+  const visiblePinnedMachines = new Set(pinnedMachines.filter((id) => machines.some((machine) => machine.id === id)));
+  const unpinnedMachineScope = activeMachineScope.filter((id) => !visiblePinnedMachines.has(id));
+  const unpinnedMachineItems = unpinnedMachineScope.map(
+    (id) => machines.find((machine) => machine.id === id) ?? { id, name: id, icon: null, count: 0 },
+  );
+  const pinnedMachineCount = activeMachineScope.length - unpinnedMachineScope.length;
+  const pinnedMachineLabel = pinnedMachineCount > 0 ? pluralCount(pinnedMachineCount, "machine", "machines") : "";
+
+  const hasFilter = scope.length > 0 || activeMachineScope.length > 0;
+  const projectSummary = [...projectScopeNames, pinnedProjectLabel].filter(Boolean).join(" + ");
+  const machineSummary = [...unpinnedMachineItems.map((machine) => machine.name), pinnedMachineLabel]
+    .filter(Boolean)
+    .join(" + ");
+  const scopeLabel = !hasFilter ? ALL_PROJECTS_LABEL : [machineSummary, projectSummary].filter(Boolean).join(" · ");
+
+  const isSelected = (row: ScopeRow) => {
+    if (row.kind === "machine") return activeMachineScope.includes(row.id);
+    if (row.kind === "all-projects") return scope.length === 0;
+    return scope.includes(row.id);
+  };
   // The highlight follows the list as filtering shrinks it under the cursor.
   const highlighted = matches.length === 0 ? -1 : Math.min(activeIndex, matches.length - 1);
 
@@ -79,14 +119,22 @@ export function ProjectScopeSelect({
     setOpen(nextOpen);
     setQuery("");
     if (nextOpen) {
-      const current = options.findIndex((option) => selected(option.id));
+      const allOptions = [...machineRows, ...projectRows];
+      const current = allOptions.findIndex((row) => isSelected(row));
       setActiveIndex(current < 0 ? 0 : current);
     }
   };
 
-  const select = (optionId: string) => {
-    if (optionId === ALL_PROJECTS) onResetScope();
-    else onToggleScope(optionId);
+  const resetAll = () => {
+    onResetScope();
+    machineFilter?.resetMachineScope();
+    if (!hasCoarsePointer()) queryRef.current?.focus();
+  };
+
+  const selectRow = (row: ScopeRow) => {
+    if (row.kind === "machine") machineFilter?.toggleMachineScope(row.id);
+    else if (row.kind === "all-projects") onResetScope();
+    else onToggleScope(row.id);
     if (!hasCoarsePointer()) queryRef.current?.focus();
   };
 
@@ -117,9 +165,94 @@ export function ProjectScopeSelect({
     if (event.key === "Enter") {
       event.preventDefault();
       const option = matches[highlighted];
-      if (option) select(option.id);
+      if (option) selectRow(option);
     }
   };
+
+  const renderRow = (row: ScopeRow, index: number) => {
+    const selected = isSelected(row);
+    const isPinned =
+      row.kind === "machine"
+        ? pinnedMachines.includes(row.id)
+        : row.kind === "project"
+          ? pinnedProjects.includes(row.id)
+          : false;
+    const canPin = row.kind === "machine" || row.kind === "project";
+    return (
+      <div
+        key={`${row.kind}:${row.id}`}
+        id={rowId(index)}
+        data-scope-option={index}
+        role="row"
+        aria-label={row.name}
+        aria-selected={selected}
+        onPointerMove={() => setActiveIndex(index)}
+        onClick={() => selectRow(row)}
+        className={cn(
+          "flex w-full cursor-default select-none items-center rounded-sm pl-2 pr-2 text-xs outline-none",
+          index === highlighted && "bg-state-hover text-foreground",
+        )}
+      >
+        <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+            {row.kind === "machine" ? (
+              <MachineIcon icon={row.machine.icon} aria-hidden className="size-3 shrink-0 text-muted-foreground/70" />
+            ) : row.kind === "project" ? (
+              <ProjectFavicon src={projectIconUrl(row.id, projectIconRevision)} name={row.name} className="size-3" />
+            ) : null}
+            <span className="truncate">{row.name}</span>
+          </span>
+        </div>
+        <div role="gridcell" className="ml-1 flex shrink-0 items-center gap-1">
+          {row.kind === "machine" ? (
+            <span className="text-2xs tabular-nums text-muted-foreground/60">{row.machine.count}</span>
+          ) : null}
+          {canPin ? (
+            <button
+              type="button"
+              tabIndex={index === highlighted ? 0 : -1}
+              aria-label={`${isPinned ? "Unpin" : "Pin"} ${row.name}`}
+              title={`${isPinned ? "Unpin" : "Pin"} ${row.name}`}
+              onFocus={() => setActiveIndex(index)}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (row.kind === "machine") machineFilter?.toggleMachinePin(row.id);
+                else onToggleProjectPin(row.id);
+              }}
+              onKeyDown={(event) => {
+                if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+                  handleQueryKeyDown(event);
+                  queryRef.current?.focus();
+                }
+              }}
+              className={cn(
+                "flex size-7 items-center justify-center rounded-sm outline-none focus-visible:ring-1 focus-visible:ring-ring",
+                isPinned ? "text-foreground" : "text-muted-foreground/40",
+                !isPinned && index !== highlighted && "opacity-0 focus:opacity-100 [@media(hover:none)]:opacity-100",
+              )}
+            >
+              <Icon name={isPinned ? "PinOff" : "Pin"} className="size-3.5" aria-hidden />
+            </button>
+          ) : (
+            <span aria-hidden="true" className="size-7" />
+          )}
+          <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center">
+            {selected || index === highlighted ? (
+              <Icon name="Check" className={cn("size-4", !selected && "text-muted-foreground/40")} />
+            ) : null}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  const footerStatus = !hasFilter
+    ? ALL_PROJECTS_LABEL
+    : scope.length > 0 && activeMachineScope.length > 0
+      ? `${pluralCount(activeMachineScope.length, "machine", "machines")} · ${pluralCount(scope.length, "project", "projects")}`
+      : activeMachineScope.length > 0
+        ? `${pluralCount(activeMachineScope.length, "machine", "machines")} selected`
+        : `${pluralCount(scope.length, "project", "projects")} selected`;
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
@@ -139,33 +272,50 @@ export function ProjectScopeSelect({
               className="flex min-h-7 min-w-0 flex-1 items-center justify-between gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors duration-150 hover:bg-sidebar-accent hover:duration-0"
             >
               <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-left">
-                {scope.length === 0
-                  ? ALL_PROJECTS_LABEL
-                  : unpinnedScope.map((id, index) => (
-                      <span key={id} className="flex min-w-0 max-w-full items-center gap-1.5">
-                        <ProjectFavicon
-                          src={projectIconUrl(id, projectIconRevision)}
-                          name={scopeNames[index]}
-                          className="size-3"
-                        />
-                        <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{scopeNames[index]}</span>
-                      </span>
-                    ))}
-                {pinnedCount > 0 ? <span>{`${unpinnedScope.length > 0 ? "+ " : ""}${pinnedLabel}`}</span> : null}
+                {!hasFilter ? ALL_PROJECTS_LABEL : null}
+                {unpinnedMachineItems.map((machine) => (
+                  <span key={machine.id} className="flex min-w-0 max-w-full items-center gap-1.5">
+                    <MachineIcon icon={machine.icon} aria-hidden className="size-3 shrink-0" />
+                    <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{machine.name}</span>
+                  </span>
+                ))}
+                {pinnedMachineCount > 0 ? (
+                  <span>{`${unpinnedMachineItems.length > 0 ? "+ " : ""}${pinnedMachineLabel}`}</span>
+                ) : null}
+                {scope.length > 0 && activeMachineScope.length > 0 ? (
+                  <span aria-hidden className="text-muted-foreground/50">
+                    ·
+                  </span>
+                ) : null}
+                {unpinnedProjectScope.map((id, index) => (
+                  <span key={id} className="flex min-w-0 max-w-full items-center gap-1.5">
+                    <ProjectFavicon
+                      src={projectIconUrl(id, projectIconRevision)}
+                      name={projectScopeNames[index]}
+                      className="size-3"
+                    />
+                    <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
+                      {projectScopeNames[index]}
+                    </span>
+                  </span>
+                ))}
+                {pinnedProjectCount > 0 ? (
+                  <span>{`${unpinnedProjectScope.length > 0 ? "+ " : ""}${pinnedProjectLabel}`}</span>
+                ) : null}
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
                 {/* Reserve width only; the reset button must not increase the header height. */}
-                {scope.length > 0 ? <span aria-hidden className="w-6" /> : null}
+                {hasFilter ? <span aria-hidden className="w-6" /> : null}
                 <Icon name="ChevronDown" className="size-4 shrink-0 opacity-50" />
               </span>
             </button>
           </PopoverTrigger>
-          {scope.length > 0 ? (
+          {hasFilter ? (
             <button
               type="button"
               aria-label="Reset project filter"
-              title="Reset project filter"
-              onClick={onResetScope}
+              title="Reset filter"
+              onClick={resetAll}
               className="absolute right-7 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
             >
               <Icon name="ArrowTurnBackward" className="size-3.5" aria-hidden />
@@ -185,14 +335,14 @@ export function ProjectScopeSelect({
             ref={queryRef}
             role="combobox"
             aria-haspopup="grid"
-            aria-label="Filter projects"
+            aria-label={showMachines ? "Filter machines or projects" : "Filter projects"}
             aria-expanded
             aria-autocomplete="list"
             aria-controls={GRID_ID}
             aria-describedby={HINT_ID}
             aria-activedescendant={highlighted < 0 ? undefined : rowId(highlighted)}
             value={query}
-            placeholder="Filter projects"
+            placeholder={showMachines ? "Filter machines or projects" : "Filter projects"}
             onChange={(event) => {
               setQuery(event.target.value);
               setActiveIndex(0);
@@ -202,103 +352,52 @@ export function ProjectScopeSelect({
           />
         </div>
         <p id={HINT_ID} className="px-3 pb-1 pt-2 text-xs text-muted-foreground">
-          Select one or more projects
+          {showMachines ? "Select machines or projects" : "Select one or more projects"}
         </p>
         <div
           ref={listRef}
           id={GRID_ID}
           role="grid"
-          aria-label="Projects"
+          aria-label={showMachines ? "Machines and projects" : "Projects"}
           aria-multiselectable="true"
           className="max-h-72 overflow-y-auto p-1"
         >
           {matches.length === 0 ? (
-            <p className="px-2 py-3 text-center text-xs text-muted-foreground">No projects found</p>
+            <p className="px-2 py-3 text-center text-xs text-muted-foreground">
+              {showMachines ? "No machines or projects found" : "No projects found"}
+            </p>
           ) : (
-            matches.map((option, index) => (
-              <div
-                key={option.id}
-                id={rowId(index)}
-                data-scope-option={index}
-                role="row"
-                aria-label={option.name}
-                aria-selected={selected(option.id)}
-                onPointerMove={() => setActiveIndex(index)}
-                onClick={() => select(option.id)}
-                className={cn(
-                  "flex w-full cursor-default select-none items-center rounded-sm pl-2 pr-2 text-xs outline-none",
-                  index === highlighted && "bg-state-hover text-foreground",
-                )}
-              >
-                <div role="gridcell" className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5">
-                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                    {option.id !== ALL_PROJECTS ? (
-                      <ProjectFavicon
-                        src={projectIconUrl(option.id, projectIconRevision)}
-                        name={option.name}
-                        className="size-3"
-                      />
-                    ) : null}
-                    <span className="truncate">{option.name}</span>
-                  </span>
+            <>
+              {showMachines && machineMatches.length > 0 ? (
+                <>
+                  <div className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+                    Machines
+                  </div>
+                  {machineMatches.map((row, index) => renderRow(row, index))}
+                </>
+              ) : null}
+              {showMachines && machineMatches.length > 0 && projectMatches.length > 0 ? (
+                <div role="separator" className="my-1 h-px bg-border" />
+              ) : null}
+              {showMachines && projectMatches.length > 0 ? (
+                <div className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+                  Projects
                 </div>
-                <div role="gridcell" className="ml-1 flex shrink-0 items-center gap-1">
-                  {option.id !== ALL_PROJECTS ? (
-                    <button
-                      type="button"
-                      tabIndex={index === highlighted ? 0 : -1}
-                      aria-label={`${pinnedProjects.includes(option.id) ? "Unpin" : "Pin"} ${option.name}`}
-                      title={`${pinnedProjects.includes(option.id) ? "Unpin" : "Pin"} ${option.name}`}
-                      onFocus={() => setActiveIndex(index)}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onToggleProjectPin(option.id);
-                      }}
-                      onKeyDown={(event) => {
-                        if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-                          handleQueryKeyDown(event);
-                          queryRef.current?.focus();
-                        }
-                      }}
-                      className={cn(
-                        "flex size-7 items-center justify-center rounded-sm outline-none focus-visible:ring-1 focus-visible:ring-ring",
-                        pinnedProjects.includes(option.id) ? "text-foreground" : "text-muted-foreground/40",
-                        !pinnedProjects.includes(option.id) &&
-                          index !== highlighted &&
-                          "opacity-0 focus:opacity-100 [@media(hover:none)]:opacity-100",
-                      )}
-                    >
-                      <Icon
-                        name={pinnedProjects.includes(option.id) ? "PinOff" : "Pin"}
-                        className="size-3.5"
-                        aria-hidden
-                      />
-                    </button>
-                  ) : (
-                    <span aria-hidden="true" className="size-7" />
-                  )}
-                  <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center">
-                    {selected(option.id) || index === highlighted ? (
-                      <Icon name="Check" className={cn("size-4", !selected(option.id) && "text-muted-foreground/40")} />
-                    ) : null}
-                  </span>
-                </div>
-              </div>
-            ))
+              ) : null}
+              {projectMatches.map((row, index) => renderRow(row, machineMatches.length + index))}
+            </>
           )}
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-border px-2 py-1.5">
           <span role="status" className="px-1 text-xs text-muted-foreground">
-            {scope.length === 0
-              ? ALL_PROJECTS_LABEL
-              : `${scope.length} ${scope.length === 1 ? "project" : "projects"} selected`}
+            {footerStatus}
           </span>
           <div className="flex shrink-0 items-center gap-1">
-            {scope.length > 0 ? (
+            {hasFilter ? (
               <button
                 type="button"
                 aria-label="Reset to all projects"
-                onClick={() => select(ALL_PROJECTS)}
+                onClick={resetAll}
                 className="rounded-sm px-1 py-0.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 Reset

@@ -23,6 +23,15 @@ export const pinnedProjectsCodec: PreferenceCodec<string[]> = {
   storage: "local",
 };
 
+export const machineScopeCodec: PreferenceCodec<string[]> = {
+  ...projectScopeCodec,
+};
+
+export const pinnedMachinesCodec: PreferenceCodec<string[]> = {
+  ...projectScopeCodec,
+  storage: "local",
+};
+
 export const projectOrderCodec: PreferenceCodec<string[]> = {
   ...projectScopeCodec,
   storage: "local",

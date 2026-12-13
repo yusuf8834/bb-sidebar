@@ -4,6 +4,7 @@ import { cn } from "./lib/utils";
 import { pullRequestStatusLabel, pullRequestToneClass } from "./pull-request-display";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { Icon } from "./components/Icon";
+import { MachineIcon } from "./MachineIcon";
 
 export function ThreadLocation({ thread }: { thread: PluginSidebarThread }) {
   const branchName = thread.environment?.branchName;
@@ -23,7 +24,11 @@ export function ThreadLocation({ thread }: { thread: PluginSidebarThread }) {
   if (thread.host) {
     return (
       <span className="flex min-w-0 flex-1 items-center gap-1 truncate">
-        <Icon name="Computer" aria-hidden className="size-3 shrink-0 text-muted-foreground/60" />
+        <MachineIcon
+          icon={thread.host.experimental_icon}
+          aria-hidden
+          className="size-3 shrink-0 text-muted-foreground/60"
+        />
         <span className="truncate">{thread.host.name}</span>
       </span>
     );
