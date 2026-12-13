@@ -22,7 +22,6 @@ import {
 import {
   INBOX_ORDER_TAG,
   LIFECYCLE_TAG,
-  MACHINE_APPEARANCE_TAG,
   PROJECT_COLORS_TAG,
   PROJECTS_TAG,
   SIDE_CHATS_TAG,
@@ -37,6 +36,9 @@ export {
   experimental_ShortcutHint as ShortcutHint,
   // bb 0.49.0, the minimum host (engines.bb), ships it, so it has no fallback.
   experimental_ProviderIcon as ProviderIcon,
+  // bb 0.52.0 ships machine icons on `host.experimental_icon`; callers guard
+  // against undefined on older hosts. Fallback: delete when engines.bb reaches >=0.52.0.
+  experimental_Icon as BbIcon,
   // bb's own thread-status rule. bb 0.49.0, the minimum host (engines.bb),
   // ships it, so it has no fallback.
   experimental_resolveThreadStatus as resolveThreadStatus,
@@ -173,8 +175,6 @@ function taggedRead<Method extends keyof SidebarRpc>(tags: readonly string[]) {
 
 const sidebarReads = {
   getProjectColors: taggedRead<"getProjectColors">([PROJECT_COLORS_TAG]),
-  getMachineAppearances: taggedRead<"getMachineAppearances">([MACHINE_APPEARANCE_TAG]),
-  listMachines: taggedRead<"listMachines">([MACHINE_APPEARANCE_TAG]),
   getSidebarSettings: taggedRead<"getSidebarSettings">([SIDEBAR_SETTINGS_TAG]),
   listProjects: taggedRead<"listProjects">([PROJECTS_TAG]),
   listInboxOrder: taggedRead<"listInboxOrder">([INBOX_ORDER_TAG]),

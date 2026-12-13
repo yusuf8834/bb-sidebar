@@ -18,11 +18,16 @@ export const projectScopeCodec: PreferenceCodec<string[]> = {
   encode: JSON.stringify,
 };
 
+export const pinnedProjectsCodec: PreferenceCodec<string[]> = {
+  ...projectScopeCodec,
+  storage: "local",
+};
+
 export const machineScopeCodec: PreferenceCodec<string[]> = {
   ...projectScopeCodec,
 };
 
-export const pinnedProjectsCodec: PreferenceCodec<string[]> = {
+export const pinnedMachinesCodec: PreferenceCodec<string[]> = {
   ...projectScopeCodec,
   storage: "local",
 };

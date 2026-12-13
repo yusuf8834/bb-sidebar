@@ -1,74 +1,106 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { useSidebarRead, type useSidebarThreads } from "./bb-sdk";
-import { reconcileMachineScope, visibleInboxThreads } from "./inbox";
-import { machineScopeCodec } from "./lib/inbox-preference-codecs";
+import type { useSidebarThreads } from "./bb-sdk";
+import { hideChildrenOfVisibleParents, reconcileMachineScope, visibleInboxThreads } from "./inbox";
+import { machineScopeCodec, pinnedMachinesCodec } from "./lib/inbox-preference-codecs";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { usePersistedPreference } from "./lib/use-persisted-preference";
+import { movePinnedId } from "./pinned-order";
 import { usePortLinkHost } from "./PortLinkSettings";
 
 export interface SidebarMachineOption {
   id: string;
   name: string;
+  icon: string | null;
   count: number;
 }
 
-function browserHostnameMatch(machines: readonly SidebarMachineOption[]): string | null {
-  if (typeof window === "undefined") return null;
-  const host = window.location.hostname.trim().toLowerCase();
-  const short = host.split(".")[0] ?? host;
-  if (!short || short === "localhost" || /^\d+$/.test(short)) return null;
-  return (
-    machines.find((machine) => {
-      const name = machine.name.trim().toLowerCase();
-      return name === host || name === short || name.split(".")[0] === short;
-    })?.id ?? null
-  );
-}
-
+/**
+ * Live-thread machines, session-scoped machine filter, and device-pinned machine
+ * shortcuts. Skips settled threads and stays empty until lifecycle rows load.
+ */
 export function useMachineScope({
   threads,
+  settledThreadIds,
   status,
 }: {
   threads: readonly PluginSidebarThread[];
+  settledThreadIds: ReadonlySet<string> | null;
   status: ReturnType<typeof useSidebarThreads>["status"];
 }) {
   const [machineScope, setMachineScope] = usePersistedPreference(STORAGE_KEYS.machineScope.key, machineScopeCodec);
+  const [pinnedMachines, setPinnedMachines] = usePersistedPreference(
+    STORAGE_KEYS.pinnedMachines.key,
+    pinnedMachinesCodec,
+  );
   const currentDeviceHostId = usePortLinkHost();
 
-  const rawMachines = useMemo<SidebarMachineOption[]>(() => {
+  const machines = useMemo<SidebarMachineOption[]>(() => {
+    if (settledThreadIds === null) return [];
+    const live = hideChildrenOfVisibleParents(
+      visibleInboxThreads(threads).filter((thread) => !settledThreadIds.has(thread.id)),
+    );
     const byId = new Map<string, SidebarMachineOption>();
-    for (const thread of visibleInboxThreads(threads)) {
+    for (const thread of live) {
       if (!thread.host) continue;
       const existing = byId.get(thread.host.id);
-      if (existing) existing.count += 1;
-      else byId.set(thread.host.id, { id: thread.host.id, name: thread.host.name, count: 1 });
+      if (existing) {
+        existing.count += 1;
+        if (!existing.icon && thread.host.experimental_icon) existing.icon = thread.host.experimental_icon;
+      } else {
+        byId.set(thread.host.id, {
+          id: thread.host.id,
+          name: thread.host.name,
+          icon: thread.host.experimental_icon ?? null,
+          count: 1,
+        });
+      }
     }
-    return [...byId.values()];
-  }, [threads]);
-
-  const { data: serverMachines } = useSidebarRead("listMachines", { enabled: rawMachines.length >= 2 });
-  const serverHostId = serverMachines?.serverHostId ?? browserHostnameMatch(rawMachines);
-
-  const machines = useMemo<SidebarMachineOption[]>(() => {
-    const priority = (id: string) => {
-      if (currentDeviceHostId && id === currentDeviceHostId) return 0;
-      if (serverHostId && id === serverHostId) return 1;
-      return 2;
-    };
-    return [...rawMachines].sort(
+    const priority = (id: string) => (currentDeviceHostId && id === currentDeviceHostId ? 0 : 1);
+    return [...byId.values()].sort(
       (left, right) =>
         priority(left.id) - priority(right.id) ||
         left.name.localeCompare(right.name, "en") ||
         (left.id < right.id ? -1 : 1),
     );
-  }, [rawMachines, currentDeviceHostId, serverHostId]);
-
-  const hostIds = useMemo(() => machines.map((machine) => machine.id), [machines]);
+  }, [threads, settledThreadIds, currentDeviceHostId]);
 
   useEffect(() => {
-    if (status === "ready") setMachineScope((current) => reconcileMachineScope(current, machines));
-  }, [machines, status, setMachineScope]);
+    if (status === "ready" && settledThreadIds !== null) {
+      setMachineScope((current) => reconcileMachineScope(current, machines));
+    }
+  }, [machines, settledThreadIds, status, setMachineScope]);
 
-  return { machines, hostIds, machineScope, setMachineScope } as const;
+  const toggleMachineScope = useCallback(
+    (hostId: string) =>
+      setMachineScope((current) =>
+        current.includes(hostId) ? current.filter((id) => id !== hostId) : [...current, hostId],
+      ),
+    [setMachineScope],
+  );
+  const resetMachineScope = useCallback(() => setMachineScope([]), [setMachineScope]);
+  const toggleMachinePin = useCallback(
+    (hostId: string) =>
+      setPinnedMachines((current) =>
+        current.includes(hostId) ? current.filter((id) => id !== hostId) : [...current, hostId],
+      ),
+    [setPinnedMachines],
+  );
+  const moveMachinePin = useCallback(
+    (hostId: string, targetId: string, placement: "before" | "after") =>
+      setPinnedMachines((current) => movePinnedId(current, hostId, targetId, placement)),
+    [setPinnedMachines],
+  );
+
+  return {
+    machines,
+    machineScope,
+    toggleMachineScope,
+    resetMachineScope,
+    pinnedMachines,
+    toggleMachinePin,
+    moveMachinePin,
+  } as const;
 }
+
+export type MachineScopeApi = ReturnType<typeof useMachineScope>;

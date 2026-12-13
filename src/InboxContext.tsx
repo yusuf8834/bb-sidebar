@@ -16,7 +16,6 @@ import type { LifecycleApi } from "./useLifecycle";
 import type { ShelfExpansionState } from "./ThreadInboxView";
 import { ListAnimationContext, type ListAnimationController } from "./useListMotion";
 import { ProjectColorsProvider } from "./ProjectColors";
-import { MachineAppearanceProvider } from "./MachineAppearance";
 import { WorkingSinceContext } from "./useWorkingSince";
 import type { WorkingSince } from "./working-since";
 import { ChildThreadDisplayContext, type ChildThreadDisplay } from "./ChildThreadDisplay";
@@ -139,7 +138,6 @@ const InboxActivityContext = createContext<InboxValues["activity"] | null>(null)
 
 export function InboxProvider({
   value,
-  hostIds = [],
   listAnimationController,
   workingSince,
   childDisplay,
@@ -147,7 +145,6 @@ export function InboxProvider({
   children,
 }: {
   value: InboxValues;
-  hostIds?: readonly string[];
   listAnimationController: ListAnimationController;
   workingSince: WorkingSince;
   childDisplay: ChildThreadDisplay;
@@ -163,26 +160,17 @@ export function InboxProvider({
         display={sidebarSettings?.projectColorDisplay ?? DEFAULT_SIDEBAR_SETTINGS.projectColorDisplay}
         projectIds={projectIds}
       >
-        <MachineAppearanceProvider
-          enabled={sidebarSettings?.machineAppearanceEnabled ?? DEFAULT_SIDEBAR_SETTINGS.machineAppearanceEnabled}
-          backgroundEnabled={
-            sidebarSettings?.machineBackgroundEnabled ?? DEFAULT_SIDEBAR_SETTINGS.machineBackgroundEnabled
-          }
-          showMachineName={sidebarSettings?.showMachineName ?? DEFAULT_SIDEBAR_SETTINGS.showMachineName}
-          hostIds={hostIds}
-        >
-          <WorkingSinceContext.Provider value={workingSince}>
-            <ChildThreadDisplayContext.Provider value={childDisplay}>
-              <OpenPortsProvider scope={portScope}>
-                <InboxEnvironmentContext.Provider value={value.environment}>
-                  <InboxActionsContext.Provider value={value.actions}>
-                    <InboxActivityContext.Provider value={value.activity}>{children}</InboxActivityContext.Provider>
-                  </InboxActionsContext.Provider>
-                </InboxEnvironmentContext.Provider>
-              </OpenPortsProvider>
-            </ChildThreadDisplayContext.Provider>
-          </WorkingSinceContext.Provider>
-        </MachineAppearanceProvider>
+        <WorkingSinceContext.Provider value={workingSince}>
+          <ChildThreadDisplayContext.Provider value={childDisplay}>
+            <OpenPortsProvider scope={portScope}>
+              <InboxEnvironmentContext.Provider value={value.environment}>
+                <InboxActionsContext.Provider value={value.actions}>
+                  <InboxActivityContext.Provider value={value.activity}>{children}</InboxActivityContext.Provider>
+                </InboxActionsContext.Provider>
+              </InboxEnvironmentContext.Provider>
+            </OpenPortsProvider>
+          </ChildThreadDisplayContext.Provider>
+        </WorkingSinceContext.Provider>
       </ProjectColorsProvider>
     </ListAnimationContext.Provider>
   );

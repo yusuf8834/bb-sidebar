@@ -93,6 +93,7 @@ export function filterByProjects(
   return threads.filter((thread) => selected.has(thread.projectId));
 }
 
+/** Threads on the chosen machines; an empty selection includes every machine. */
 export function filterByMachines(
   threads: readonly PluginSidebarThread[],
   hostIds: readonly string[],
@@ -102,8 +103,10 @@ export function filterByMachines(
   return threads.filter((thread) => thread.host !== null && selected.has(thread.host.id));
 }
 
+/** Drops machines that no longer have live threads, or clears when fewer than two machines exist. */
 export function reconcileMachineScope(scope: readonly string[], machines: readonly { id: string }[]): string[] {
-  if (scope.length === 0 || machines.length < 2) return scope.length === 0 ? (scope as string[]) : [];
+  if (scope.length === 0) return scope as string[];
+  if (machines.length < 2) return [];
   const valid = new Set(machines.map((machine) => machine.id));
   const next = scope.filter((id) => valid.has(id));
   return next.length === scope.length ? (scope as string[]) : next;

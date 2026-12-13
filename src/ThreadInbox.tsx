@@ -116,7 +116,7 @@ function ThreadInboxContent({
   const dockShelvesEnabled = sidebarSettings?.dockShelves ?? DEFAULT_SIDEBAR_SETTINGS.dockShelves;
   const workingShelfEnabled = sidebarSettings?.workingShelf ?? DEFAULT_SIDEBAR_SETTINGS.workingShelf;
   const [scope, setScope] = useProjectScope({ projects, status });
-  const machineFilter = useMachineScope({ threads, status });
+  const machineFilter = useMachineScope({ threads, settledThreadIds: workflowSettledThreadIds, status });
   const now = useQuantizedNow();
   const projectNameById = useMemo(() => new Map(projects.map((project) => [project.id, project.name])), [projects]);
   const [expandedChildParentIds, setExpandedChildParentIds] = usePersistedPreference(
@@ -461,7 +461,6 @@ function ThreadInboxContent({
   return (
     <InboxProvider
       value={inboxContext}
-      hostIds={machineFilter.hostIds}
       listAnimationController={listAnimationController}
       workingSince={workingSince}
       childDisplay={childDisplay}
