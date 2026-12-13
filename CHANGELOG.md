@@ -4,8 +4,11 @@
 
 ### Added
 
-- **Machine appearance** under plugin settings distinguishes threads across machines with deterministic per-machine icons and colored pills, optional machine names on thread cards, optional light/dark card background tints, and per-machine icon/color overrides.
-- **Machine filter tab bar** below the project filter (shown when threads span multiple machines) lets you filter all shelves by machine with a unified Priority+ tab tray, stable priority ordering (current device → current server → alphabetical), and a trailing `+N` overflow menu.
+- **New thread** in the right-click menus of threads, project headings, and pinned projects opens New thread with that project already selected. Project headings and pinned projects gain a right-click menu for this alongside the project's actions, and hovering a project heading in Project sort shows a **+** button to start a thread in that project ([#68](https://github.com/yusuf8834/bb-sidebar/pull/68) by [@ArkTarusov](https://github.com/ArkTarusov)).
+
+### Changed
+
+- Settling a thread now marks the thread and its subthreads read in bb, both on manual Settle and automatic settle, and clears already-settled unread threads once on startup so bb’s unread dock badge no longer stays lit for settled work. Undoing a manual Settle restores unread state for threads that the settle marked read.
 
 ## [0.3.22] - 2026-12-05
 

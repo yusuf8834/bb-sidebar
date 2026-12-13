@@ -16,7 +16,7 @@ export function createServerSettleCleanup(
   threadPortActions: ReturnType<typeof createThreadPortActions>,
   getOpenPorts: ReturnType<typeof createPortDiscovery>,
 ) {
-  const { loadPolicyThreads, loadPolicyThread, readOne, sameLifecycle, threadSignals } = lifecycle;
+  const { loadPolicyThreads, loadPolicyThread, readOne, sameLifecycle, isThreadUnread, threadSignals } = lifecycle;
   type CleanupIssue = z.infer<typeof cleanupIssueSchema>;
 
   type CleanupPlanThread = {
@@ -132,27 +132,37 @@ export function createServerSettleCleanup(
     expectedRow = readOne(threadId),
     owner?: { threadId: string; row: StoredLifecycleRow | null },
     stillEligible?: (thread: CleanupThread) => boolean,
+    options?: { markRead?: boolean; onMarkedRead?: () => void },
   ): Promise<ReclaimSummary> => {
     const ownsRow = () =>
       expectedRow !== null &&
       sameLifecycle(readOne(threadId), expectedRow) &&
       (!owner || sameLifecycle(readOne(owner.threadId), owner.row));
-    const canReclaim = async () => {
-      if (!ownsRow()) return false;
+    const reclaimableThread = async (): Promise<CleanupThread | null> => {
+      if (!ownsRow()) return null;
       const thread = await loadPolicyThread(threadId, snapshot?.visibility === "hidden");
-      return (
-        ownsRow() &&
-        thread !== undefined &&
-        thread.pinnedAt === null &&
-        canPark(threadSignals(thread)) &&
-        (!stillEligible || stillEligible(thread)) &&
-        (!snapshot ||
-          (thread.parentThreadId === snapshot.parentThreadId && thread.latestAttentionAt <= snapshot.latestAttentionAt))
-      );
+      if (
+        !ownsRow() ||
+        thread === undefined ||
+        thread.pinnedAt !== null ||
+        !canPark(threadSignals(thread)) ||
+        (stillEligible && !stillEligible(thread)) ||
+        (snapshot &&
+          (thread.parentThreadId !== snapshot.parentThreadId || thread.latestAttentionAt > snapshot.latestAttentionAt))
+      ) {
+        return null;
+      }
+      return thread;
     };
+    let current: CleanupThread | null;
+    try {
+      current = await reclaimableThread();
+    } catch {
+      return { ...EMPTY_RECLAIM };
+    }
+    if (!current) return { ...EMPTY_RECLAIM };
     let stoppedRuntime = false;
     try {
-      if (!(await canReclaim())) return { ...EMPTY_RECLAIM };
       await ctx.bb.sdk.threads.stop({ threadId });
       stoppedRuntime = true;
     } catch {
@@ -168,7 +178,12 @@ export function createServerSettleCleanup(
       keptTerminals = plan.keep;
       for (const terminalId of plan.close) {
         try {
-          if (!(await canReclaim())) break;
+          const refreshed = await reclaimableThread();
+          if (!refreshed) {
+            current = null;
+            break;
+          }
+          current = refreshed;
           await ctx.bb.sdk.terminals.close({ terminalId, mode: "if-clean" });
           closedTerminals += 1;
         } catch {
@@ -177,6 +192,14 @@ export function createServerSettleCleanup(
       }
     } catch {
       // Leave the counts at zero rather than reporting a number we did not see.
+    }
+    if (options?.markRead && current && ownsRow() && isThreadUnread(current)) {
+      try {
+        await ctx.bb.sdk.threads.markRead({ threadId });
+        options.onMarkedRead?.();
+      } catch {
+        // Best effort: settling already succeeded and must not fail if read-state fails.
+      }
     }
     return { closedTerminals, keptTerminals, stoppedRuntime };
   };

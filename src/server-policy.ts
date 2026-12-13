@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ServerContext } from "./server-context";
-import type { createServerLifecycle, StoredLifecycleRow } from "./server-lifecycle";
+import type { createServerLifecycle, StoredLifecycleRow, CleanupThread } from "./server-lifecycle";
 import type { createThreadPortActions } from "./thread-ports";
 import type { createServerSettings } from "./server-settings";
 import type { createServerSettleCleanup } from "./server-settle-cleanup";
@@ -52,6 +52,7 @@ export function createServerPolicy(
     publishLifecycleChanges,
     wakeAncestors,
     backfillSettledChildRows,
+    backfillSettledReadState,
   } = lifecycle;
   // A missing row, a lookup error, or `unavailable` (machine offline, `gh`
   // failed, PR Status disabled) is not evidence that no open PR exists. Each
@@ -276,7 +277,12 @@ export function createServerPolicy(
       );
       // Settings can change while PRs or ports are loading. The queued pass
       // uses the latest rules; this older pass must not move or stop threads.
-      if (settingsRevision !== policySettingsRevision || changes.length === 0) {
+      if (settingsRevision !== policySettingsRevision) {
+        finishRecheck();
+        return backfilled;
+      }
+      if (changes.length === 0) {
+        await backfillSettledReadState(threads, now, unanswered);
         finishRecheck();
         return backfilled;
       }
@@ -293,10 +299,11 @@ export function createServerPolicy(
       }
       // Outside the transaction, because releasing a runtime is a network call
       // and holding a write lock open across one would block every other write.
+      const newlySettledIds = changes.flatMap((change) => (change.decision === "settle" ? [change.threadId] : []));
       await runThreadTasks(
-        changes.flatMap((change) => (change.decision === "settle" ? [change.threadId] : [])),
+        newlySettledIds,
         async (threadId) => {
-          await reclaimThreadResources(threadId, byId.get(threadId), cleanupRows.get(threadId), undefined, (thread) => {
+          const stillEligible = (thread: CleanupThread) => {
             if (settingsRevision === policySettingsRevision) return true;
             const current = readSidebarSettings();
             // A changed rule may return this thread to Active. Only finish its
@@ -316,10 +323,16 @@ export function createServerPolicy(
                 thread,
               }) === "settle"
             );
-          });
+          };
+          const snapshot = byId.get(threadId);
+          const expectedRow = cleanupRows.get(threadId) ?? null;
+          await reclaimThreadResources(threadId, snapshot, expectedRow, undefined, stillEligible, { markRead: true });
         },
         4,
       );
+      if (settingsRevision === policySettingsRevision) {
+        await backfillSettledReadState(threads, now, new Set([...unanswered, ...newlySettledIds]));
+      }
       finishRecheck();
       return [...changedThreadIds];
     })();

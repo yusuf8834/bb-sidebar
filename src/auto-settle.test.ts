@@ -149,6 +149,53 @@ describe("automatic settle policy", () => {
     ).toBe("unsettle");
   });
 
+  it("ignores a read-only updatedAt bump when re-checking an auto-settled thread", () => {
+    const settled = lifecycle({ settledAt: NOW - DAY });
+    const markedReadAt = NOW - DAY + 50;
+    const readOnly = { ...quietThread, lastReadAt: markedReadAt, updatedAt: markedReadAt };
+    expect(
+      decideAutoSettle({
+        lifecycle: settled,
+        now: NOW,
+        pullRequest: { outcome: "absent" },
+        settings,
+        thread: readOnly,
+      }),
+    ).toBe("keep");
+    expect(
+      decideAutoSettle({
+        lifecycle: settled,
+        now: NOW,
+        pullRequest: {
+          outcome: "available",
+          state: "merged",
+          updatedAt: new Date(7 * DAY).toISOString(),
+        },
+        settings: { afterDays: null, onMerge: true },
+        thread: readOnly,
+      }),
+    ).toBe("keep");
+    // Turning the rule off or genuine post-read updates still unsettle it.
+    expect(
+      decideAutoSettle({
+        lifecycle: settled,
+        now: NOW,
+        pullRequest: { outcome: "absent" },
+        settings: { afterDays: null, onMerge: false },
+        thread: readOnly,
+      }),
+    ).toBe("unsettle");
+    expect(
+      decideAutoSettle({
+        lifecycle: settled,
+        now: NOW,
+        pullRequest: { outcome: "absent" },
+        settings,
+        thread: { ...readOnly, updatedAt: markedReadAt + 1_000 },
+      }),
+    ).toBe("unsettle");
+  });
+
   it("keeps open and draft pull requests active", () => {
     for (const state of ["open", "draft"] as const) {
       expect(

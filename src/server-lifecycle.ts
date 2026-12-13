@@ -5,6 +5,7 @@ import { LIFECYCLE_TAG } from "./rpc-tags";
 import { canPark, resolveRowShelf, rowParkSignals } from "./lifecycle";
 import { threadTreeIds } from "./thread-tree";
 import { shelfRowIds } from "./inbox";
+import { runThreadTasks } from "./thread-tasks";
 
 /** One-time data repairs that need bb's thread tree, which SQL cannot see. */
 export const LIFECYCLE_BACKFILLS_MIGRATION = `CREATE TABLE IF NOT EXISTS lifecycle_backfills (
@@ -14,6 +15,9 @@ export const LIFECYCLE_BACKFILLS_MIGRATION = `CREATE TABLE IF NOT EXISTS lifecyc
 // This one also reaches children whose own row leaves them Active, so it runs
 // once more on installs that already ran the first.
 const SETTLED_CHILD_ROWS_BACKFILL = "settled-child-rows-v2";
+// Settling now marks the thread and its subthreads read; clear already-settled
+// unread threads once so bb's unread badge does not stay stuck on them.
+const SETTLED_READ_BACKFILL = "settled-mark-read-v1";
 
 export interface StoredLifecycleRow {
   threadId: string;
@@ -263,11 +267,48 @@ export function createServerLifecycle(ctx: ServerContext) {
 
   type CleanupThread = Awaited<ReturnType<typeof loadPolicyThreads>>[number];
 
+  /** Matches bb's own unread rule (`COALESCE(last_read_at, 0) < latest_attention_at`). */
+  const isThreadUnread = (thread: Pick<CleanupThread, "lastReadAt" | "latestAttentionAt">) =>
+    (thread.lastReadAt ?? 0) < thread.latestAttentionAt;
+
   const threadSignals = (thread: CleanupThread) => ({
     ...rowParkSignals(thread),
     isUnread: thread.lastReadAt === null || thread.latestAttentionAt > thread.lastReadAt,
     latestAttentionAt: thread.latestAttentionAt,
   });
+
+  /**
+   * Mark a settled thread read only while our settle row still owns it and no
+   * newer attention has arrived. Best effort: read-state errors never undo a
+   * settle.
+   */
+  const markSettledThreadRead = async (
+    threadId: string,
+    snapshot: CleanupThread | undefined,
+    expectedRow: StoredLifecycleRow | null,
+  ): Promise<"marked" | "skipped" | "failed"> => {
+    if (!snapshot || !isThreadUnread(snapshot)) return "skipped";
+    const ownsRow = () => expectedRow !== null && sameLifecycle(readOne(threadId), expectedRow);
+    if (!ownsRow()) return "skipped";
+    try {
+      const current = await loadPolicyThread(threadId, snapshot.visibility === "hidden");
+      if (
+        !ownsRow() ||
+        current === undefined ||
+        current.pinnedAt !== null ||
+        !canPark(threadSignals(current)) ||
+        !isThreadUnread(current) ||
+        current.parentThreadId !== snapshot.parentThreadId ||
+        current.latestAttentionAt > snapshot.latestAttentionAt
+      ) {
+        return "skipped";
+      }
+      await ctx.bb.sdk.threads.markRead({ threadId });
+      return "marked";
+    } catch {
+      return "failed";
+    }
+  };
 
   const settleTree = (threads: readonly CleanupThread[], threadId: string) => {
     const ids = new Set(threadTreeIds(threads, threadId));
@@ -338,10 +379,42 @@ export function createServerLifecycle(ctx: ServerContext) {
     return written;
   };
 
+  // Clear unread state once for threads settled before settling marked them read.
+  const backfillSettledReadState = async (
+    threads: readonly CleanupThread[],
+    now = Date.now(),
+    skipThreadIds: ReadonlySet<string> = new Set(),
+  ): Promise<void> => {
+    const done = ctx.db.prepare(`SELECT 1 FROM lifecycle_backfills WHERE name = ?`);
+    if (done.get(SETTLED_READ_BACKFILL)) return;
+    const candidates = new Map<string, { thread: CleanupThread; row: StoredLifecycleRow }>();
+    for (const thread of threads) {
+      if (skipThreadIds.has(thread.id) || !isThreadUnread(thread)) continue;
+      const row = readOne(thread.id);
+      if (!row || resolveRowShelf(row, threadSignals(thread), now, thread.pinnedAt !== null) !== "settled") continue;
+      candidates.set(thread.id, { thread, row });
+    }
+    let failed = false;
+    await runThreadTasks(
+      [...candidates.keys()],
+      async (threadId) => {
+        const candidate = candidates.get(threadId)!;
+        if ((await markSettledThreadRead(threadId, candidate.thread, candidate.row)) === "failed") {
+          failed = true;
+        }
+      },
+      4,
+    );
+    if (!failed) {
+      ctx.db.prepare(`INSERT OR IGNORE INTO lifecycle_backfills (name) VALUES (?)`).run(SETTLED_READ_BACKFILL);
+    }
+  };
+
   /** A thread back from the archive inside a settled tree is settled with it, with its subtree. */
   const settleUnarchivedTree = async (threadId: string, now = Date.now()): Promise<string[]> => {
     const threads = await loadPolicyThreads(true);
     const ids = new Set(threadTreeIds(threads, threadId));
+    const byId = new Map(threads.map((thread) => [thread.id, thread] as const));
     const written = ctx.db.transaction(() => {
       const rows = settledTreeRows(
         threads,
@@ -351,7 +424,15 @@ export function createServerLifecycle(ctx: ServerContext) {
       for (const row of rows) write(row, false);
       return rows.map((row) => row.threadId);
     })();
+    const expectedRows = new Map(written.map((id) => [id, readOne(id)] as const));
     publishLifecycleChanges(written);
+    await runThreadTasks(
+      written,
+      async (id) => {
+        await markSettledThreadRead(id, byId.get(id), expectedRows.get(id) ?? null);
+      },
+      4,
+    );
     return written;
   };
 
@@ -371,10 +452,12 @@ export function createServerLifecycle(ctx: ServerContext) {
     replaceInboxOrder,
     loadPolicyThreads,
     loadPolicyThread,
+    isThreadUnread,
     threadSignals,
     settleTree,
     loadSettleTree,
     backfillSettledChildRows,
+    backfillSettledReadState,
     settleUnarchivedTree,
   };
 }
