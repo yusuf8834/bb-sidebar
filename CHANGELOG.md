@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.23] - 2026-12-14
+
 ### Added
 
 - **Machine icons and machine filtering.** Thread cards and hover details now show bb 0.52.0's built-in machine icon (laptop, desktop, server, or cloud with its OS mark) instead of a generic computer icon. When live threads span two or more machines, the scope picker lists **Machines** above **Projects** with search and per-machine pinning into the shared pinned shortcuts row ([#66](https://github.com/yusuf8834/bb-sidebar/pull/66) by [@mturilin](https://github.com/mturilin)).
