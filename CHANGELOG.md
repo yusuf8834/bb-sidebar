@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A thread that wakes from a snooze stays in Active with its **Woke** marker until you open it or dismiss the marker, even when it slept longer than the **Inactive shelf** hours. It used to wake straight onto the collapsed Inactive shelf, where the wake was easy to miss. After that it follows the usual inactivity rule.
+
 ## [0.3.23] - 2026-12-14
 
 ### Added

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
+import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings-values";
 import {
   inbox,
   SETTLED_NOTHING,
@@ -176,6 +177,45 @@ describe("parking threads", () => {
     );
     expect(within(settled()).getByText("Failed")).toBeDefined();
     expect(navigated).toBe(0);
+  });
+
+  it("keeps a thread that slept past the Inactive threshold in Active until its Woke marker is dismissed", async () => {
+    const storedSettings = { ...DEFAULT_SIDEBAR_SETTINGS, inactiveThreadsEnabled: true, inactiveAfterHours: 6 };
+    localStorage.setItem("bb-sidebar:settings-cache:v1", JSON.stringify(storedSettings));
+    const now = Date.now();
+    const staleAt = now - 7 * 86_400_000;
+    let lifecycleRows = [
+      { threadId: "woke", settledAt: null, snoozedUntil: now - 1_000, snoozedAt: now - 5 * 86_400_000 },
+    ];
+    const rendered = renderSlot(inbox, listProps, {
+      sidebarThreads: {
+        status: "ready",
+        threads: [
+          thread({ id: "woke", title: "Woke work", isUnread: false, updatedAt: staleAt }),
+          thread({ id: "stale", title: "Stale work", isUnread: false, updatedAt: staleAt }),
+        ],
+        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
+      },
+      rpc: {
+        getSidebarSettings: () => storedSettings,
+        listLifecycle: () => ({ rows: lifecycleRows }),
+        acknowledgeWake: () => {
+          lifecycleRows = [];
+          return { ok: true };
+        },
+      },
+    });
+
+    const active = await screen.findByRole("region", { name: "Active" });
+    const row = (await within(active).findByText("Woke work")).closest("li")!;
+    const dismiss = await within(row).findByRole("button", { name: "Dismiss Woke marker" });
+    const inactive = screen.getByRole("region", { name: "Inactive" });
+    expect(within(inactive).getByText("Inactive (1)")).toBeDefined();
+
+    fireEvent.click(dismiss);
+    await rendered.experimental_invalidateRpc(["lifecycle"]);
+    await waitFor(() => expect(within(inactive).getByText("Inactive (2)")).toBeDefined());
+    expect(screen.queryByRole("region", { name: "Active" })).toBeNull();
   });
 });
 it("keeps parked threads parked when opened and offers Resume with Undo", async () => {
