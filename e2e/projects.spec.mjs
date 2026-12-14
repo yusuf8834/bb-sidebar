@@ -160,6 +160,7 @@ test("project headings share filter and pin actions with the picker", async ({ p
   await open(page, { width: 280 });
   const name = secondProject.name;
   const group = page.getByRole("region", { name: `${name} project`, exact: true });
+  const newThread = group.getByRole("button", { name: `New thread in ${name}`, exact: true });
   const pin = group.getByRole("button", { name: `Pin ${name} to top` });
   const filter = group.getByRole("button", { name: `Filter by ${name}` });
   await expect(pin).toHaveCount(0);
@@ -175,6 +176,8 @@ test("project headings share filter and pin actions with the picker", async ({ p
   await expect(page.getByRole("button", { name: "Project scope: All projects" })).toBeVisible();
   await heading.focus();
   await heading.press("Tab");
+  await expect(newThread).toBeFocused();
+  await newThread.press("Tab");
   await expect(filter).toBeFocused();
   await filter.press("Enter");
   await expect(heading).toBeVisible();

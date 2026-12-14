@@ -17,7 +17,11 @@ async function colors(toast) {
     const surface = tokens("--popover", "--popover-foreground");
     const muted = tokens("--popover", "--muted-foreground").text;
     probe.remove();
-    const card = element.getAttribute("data-styled") === "false" ? element.firstElementChild : element;
+    // Sonner 2 wraps bb's custom card in transparent content and title elements.
+    const card =
+      element.getAttribute("data-styled") === "false"
+        ? (element.querySelector(":scope > [data-content] > [data-title] > :first-child") ?? element.firstElementChild)
+        : element;
     const action = [...element.querySelectorAll("button")].find((el) => el.textContent === "Undo");
     // bb 0.47 draws every toast with its own component; older hosts used Sonner's markup.
     const description = element.querySelector('[data-testid="app-toast-description"], [data-description]');
@@ -66,6 +70,8 @@ for (const theme of ["dark", "light"]) {
     const nativeUndo = native.getByRole("button", { name: "Undo", exact: true });
     await nativeUndo.hover();
     const archivedHover = (await colors(native)).action;
+    await nativeUndo.click();
+    await expect(link(page, thread.title)).toBeVisible();
 
     expect(archived.toast).toEqual(archived.surface);
     expect(settled.toast).toEqual(archived.toast);
@@ -74,8 +80,5 @@ for (const theme of ["dark", "light"]) {
     // Settling the fixture stops its agent session, so the toast describes it.
     expect(settled.description).toBe(settled.muted);
     expect(settled.description).toBe(archived.description);
-
-    await nativeUndo.click();
-    await expect(link(page, thread.title)).toBeVisible();
   });
 }

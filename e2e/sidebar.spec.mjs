@@ -132,6 +132,7 @@ test("right-click menu matches the sidebar action list", async ({ page, context 
   const actions = await menu(page, delta.title);
   await expect(actions.getByRole("menuitem")).toHaveText([
     "Open in split",
+    "New thread in Sidebar smoke",
     "Parent",
     "Project",
     "Pin",
