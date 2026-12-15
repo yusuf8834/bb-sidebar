@@ -1,4 +1,5 @@
 // Adapted from bb-plugin-worktree-ports. See THIRD_PARTY_NOTICES.md.
+import { sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { attribute, parseCwds, parseDockerPorts, parseDockerRows, parseListeners } from "./port-scan";
 
@@ -88,22 +89,23 @@ describe("parseDockerRows", () => {
 });
 
 describe("attribute", () => {
+  const native = (path: string) => path.replaceAll("/", sep);
   const roots = [
-    { environmentId: "env_a", path: "/w/env_a/repo" },
-    { environmentId: "env_b", path: "/w/env_a/repo/chains/one" },
+    { environmentId: "env_a", path: native("/w/env_a/repo") },
+    { environmentId: "env_b", path: native("/w/env_a/repo/chains/one") },
   ];
 
   it("matches the root itself and anything under it", () => {
-    expect(attribute("/w/env_a/repo", roots)).toBe("env_a");
-    expect(attribute("/w/env_a/repo/apps/web", roots)).toBe("env_a");
+    expect(attribute(native("/w/env_a/repo"), roots)).toBe("env_a");
+    expect(attribute(native("/w/env_a/repo/apps/web"), roots)).toBe("env_a");
   });
 
   it("gives a nested worktree to itself, not its parent", () => {
-    expect(attribute("/w/env_a/repo/chains/one/pkg", roots)).toBe("env_b");
+    expect(attribute(native("/w/env_a/repo/chains/one/pkg"), roots)).toBe("env_b");
   });
 
   it("refuses a sibling path that merely shares a prefix", () => {
-    expect(attribute("/w/env_a/repo-other/src", roots)).toBeNull();
-    expect(attribute("/elsewhere", roots)).toBeNull();
+    expect(attribute(native("/w/env_a/repo-other/src"), roots)).toBeNull();
+    expect(attribute(native("/elsewhere"), roots)).toBeNull();
   });
 });

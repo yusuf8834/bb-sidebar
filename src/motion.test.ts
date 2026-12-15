@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -62,7 +62,7 @@ describe("motion", () => {
     const found: Record<string, number> = {};
     for (const path of SOURCES) {
       const count = withoutComments(readFileSync(path, "utf8")).match(LOOPING)?.length ?? 0;
-      if (count > 0) found[path.slice(ROOT.length + 1)] = count;
+      if (count > 0) found[path.slice(ROOT.length + 1).replaceAll(sep, "/")] = count;
     }
     const expected = Object.fromEntries(Object.entries(ALLOWED).map(([path, { count }]) => [path, count]));
     expect(found).toEqual(expected);
