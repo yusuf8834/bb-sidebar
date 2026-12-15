@@ -84,7 +84,8 @@ export function useInboxShelfThreads({
         continue;
       }
       // A thread with work running anywhere under it waits on the Working
-      // shelf, unless it just woke from a snooze: that is news for Active.
+      // shelf, unless it just woke from a snooze: that is news for Active,
+      // and stays there until opened or dismissed, however long it slept.
       // A child's question is news too, however long the parent sat idle.
       if (
         workingShelfEnabled &&
@@ -94,6 +95,7 @@ export function useInboxShelfThreads({
         working.push(thread);
       } else if (
         !askingParentIds.has(thread.id) &&
+        !lifecycle.wokeFor(thread) &&
         isInactiveThread(thread, now, inactiveAfterHours, keepUnreadThreadsActive)
       ) {
         inactive.push(thread);
