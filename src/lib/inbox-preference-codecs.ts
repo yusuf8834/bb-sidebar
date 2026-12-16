@@ -6,15 +6,60 @@ import { readStorageRaw } from "./storage-codec";
 import { STORAGE_KEYS } from "./storage-keys";
 import type { PreferenceCodec } from "./use-persisted-preference";
 
+function scopeIds(value: unknown): string[] | null {
+  return Array.isArray(value) && value.every((id) => typeof id === "string" && id.trim().length > 0)
+    ? [...new Set(value)]
+    : null;
+}
+
 export const projectScopeCodec: PreferenceCodec<string[]> = {
   storage: "session",
   fallback: () => [],
-  decode: (stored) => {
-    const value: unknown = JSON.parse(stored ?? "null");
-    return Array.isArray(value) && value.every((id) => typeof id === "string" && id.trim().length > 0)
-      ? [...new Set(value)]
-      : null;
-  },
+  decode: (stored) => scopeIds(JSON.parse(stored ?? "null")),
+  encode: JSON.stringify,
+};
+
+export interface SavedFilter {
+  projects: string[];
+  machines: string[];
+}
+
+export const RECENT_FILTER_LIMIT = 3;
+
+// Compare selections as sets but keep their original order for display and restore.
+export function filterKey(filter: SavedFilter) {
+  return JSON.stringify([[...filter.machines].sort(), [...filter.projects].sort()]);
+}
+
+function decodeFilters(stored: string | null, limit: number) {
+  const parsed: unknown = JSON.parse(stored ?? "null");
+  // The first version of recent filters stored just one selection.
+  const values = Array.isArray(parsed) ? parsed : [parsed];
+  const filters = new Map<string, SavedFilter>();
+  for (const value of values) {
+    if (!value || typeof value !== "object") continue;
+    const projects = scopeIds(value.projects);
+    const machines = scopeIds(value.machines);
+    if (!projects || !machines || !(projects.length || machines.length)) continue;
+    const filter = { projects, machines };
+    const key = filterKey(filter);
+    if (!filters.has(key)) filters.set(key, filter);
+    if (filters.size >= limit) break;
+  }
+  return [...filters.values()];
+}
+
+export const recentFiltersCodec: PreferenceCodec<SavedFilter[]> = {
+  storage: "session",
+  fallback: () => [],
+  decode: (stored) => decodeFilters(stored, RECENT_FILTER_LIMIT),
+  encode: JSON.stringify,
+};
+
+export const pinnedFiltersCodec: PreferenceCodec<SavedFilter[]> = {
+  storage: "local",
+  fallback: () => [],
+  decode: (stored) => decodeFilters(stored, Infinity),
   encode: JSON.stringify,
 };
 

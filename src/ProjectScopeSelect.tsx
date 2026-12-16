@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { PluginSidebarProject } from "@get-bb/plugin-sdk/app";
 import { Icon } from "./components/Icon";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./components/Popover";
@@ -6,6 +6,7 @@ import { ProjectFavicon } from "./ProjectFavicon";
 import { MachineIcon } from "./MachineIcon";
 import { projectIconUrl } from "./project-icons";
 import { filterProjectsByName } from "./inbox";
+import { useFilterHistory, type FilterRow } from "./useFilterHistory";
 import { cn } from "./lib/utils";
 import type { MachineScopeApi, SidebarMachineOption } from "./useMachineScope";
 
@@ -16,6 +17,7 @@ const HINT_ID = `${GRID_ID}-hint`;
 const rowId = (index: number) => `${GRID_ID}-row-${index}`;
 
 type ScopeRow =
+  | FilterRow
   | { kind: "machine"; id: string; name: string; machine: SidebarMachineOption }
   | { kind: "all-projects"; id: typeof ALL_PROJECTS; name: typeof ALL_PROJECTS_LABEL }
   | { kind: "project"; id: string; name: string };
@@ -26,6 +28,11 @@ type ScopeRow =
  */
 function hasCoarsePointer(): boolean {
   return window.matchMedia?.("(pointer: coarse)").matches === true;
+}
+
+function section(item: ScopeRow) {
+  if (item.kind === "restore") return item.pinned ? "Pinned filters" : "Recent filters";
+  return item.kind === "machine" ? "Machines" : "Projects";
 }
 
 function pluralCount(count: number, singular: string, plural: string) {
@@ -40,7 +47,7 @@ export function ProjectScopeSelect({
   scope,
   projects,
   projectIconRevision,
-  onResetScope,
+  onSetScope,
   onToggleScope,
   pinnedProjects,
   onToggleProjectPin,
@@ -49,7 +56,7 @@ export function ProjectScopeSelect({
   scope: readonly string[];
   projects: readonly PluginSidebarProject[];
   projectIconRevision: number;
-  onResetScope: () => void;
+  onSetScope: (ids: string[]) => void;
   onToggleScope: (id: string) => void;
   pinnedProjects: readonly string[];
   onToggleProjectPin: (projectId: string) => void;
@@ -57,7 +64,7 @@ export function ProjectScopeSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeRow, setActiveRow] = useState<ScopeRow>();
   const listRef = useRef<HTMLDivElement>(null);
   const queryRef = useRef<HTMLInputElement>(null);
 
@@ -80,7 +87,16 @@ export function ProjectScopeSelect({
   );
   const machineMatches = useMemo(() => filterProjectsByName(machineRows, query), [machineRows, query]);
   const projectMatches = useMemo(() => filterProjectsByName(projectRows, query), [projectRows, query]);
-  const matches = useMemo(() => [...machineMatches, ...projectMatches], [machineMatches, projectMatches]);
+  const hasFilter = scope.length > 0 || activeMachineScope.length > 0;
+  const history = useFilterHistory(machineRows, projects);
+  const filters = useMemo(() => {
+    if (query.trim()) return [];
+    return hasFilter ? history.rows.filter((row) => row.pinned) : history.rows;
+  }, [history.rows, query, hasFilter]);
+  const matches = useMemo(
+    () => [...filters, ...machineMatches, ...projectMatches],
+    [filters, machineMatches, projectMatches],
+  );
 
   const unpinnedProjectScope = scope.filter((id) => !pinnedProjects.includes(id));
   const projectScopeNames = unpinnedProjectScope.map((id) => projects.find((project) => project.id === id)?.name ?? id);
@@ -95,7 +111,6 @@ export function ProjectScopeSelect({
   const pinnedMachineCount = activeMachineScope.length - unpinnedMachineScope.length;
   const pinnedMachineLabel = pinnedMachineCount > 0 ? pluralCount(pinnedMachineCount, "machine", "machines") : "";
 
-  const hasFilter = scope.length > 0 || activeMachineScope.length > 0;
   const projectSummary = [...projectScopeNames, pinnedProjectLabel].filter(Boolean).join(" + ");
   const machineSummary = [...unpinnedMachineItems.map((machine) => machine.name), pinnedMachineLabel]
     .filter(Boolean)
@@ -103,12 +118,19 @@ export function ProjectScopeSelect({
   const scopeLabel = !hasFilter ? ALL_PROJECTS_LABEL : [machineSummary, projectSummary].filter(Boolean).join(" · ");
 
   const isSelected = (row: ScopeRow) => {
+    if (row.kind === "restore") return false;
     if (row.kind === "machine") return activeMachineScope.includes(row.id);
     if (row.kind === "all-projects") return scope.length === 0;
     return scope.includes(row.id);
   };
-  // The highlight follows the list as filtering shrinks it under the cursor.
-  const highlighted = matches.length === 0 ? -1 : Math.min(activeIndex, matches.length - 1);
+  // Rows move when a filter is pinned or a selection hides the recent filters.
+  const highlighted =
+    matches.length === 0
+      ? -1
+      : Math.max(
+          0,
+          matches.findIndex((row) => row.kind === activeRow?.kind && row.id === activeRow.id),
+        );
 
   useEffect(() => {
     if (!open || highlighted < 0) return;
@@ -119,21 +141,30 @@ export function ProjectScopeSelect({
     setOpen(nextOpen);
     setQuery("");
     if (nextOpen) {
-      const allOptions = [...machineRows, ...projectRows];
-      const current = allOptions.findIndex((row) => isSelected(row));
-      setActiveIndex(current < 0 ? 0 : current);
+      setActiveRow(filters.length ? undefined : matches.find(isSelected));
     }
   };
 
   const resetAll = () => {
-    onResetScope();
-    machineFilter?.resetMachineScope();
+    history.remember({ projects: [...scope], machines: [...activeMachineScope] });
+    onSetScope([]);
+    machineFilter?.setMachineScope([]);
+    setQuery("");
+    setActiveRow(undefined);
+    if (listRef.current) listRef.current.scrollTop = 0;
     if (!hasCoarsePointer()) queryRef.current?.focus();
   };
 
   const selectRow = (row: ScopeRow) => {
+    if (row.kind === "restore") {
+      onSetScope(row.filter.projects);
+      machineFilter?.setMachineScope(row.filter.machines);
+      handleOpenChange(false);
+      return;
+    }
+    setActiveRow(row);
     if (row.kind === "machine") machineFilter?.toggleMachineScope(row.id);
-    else if (row.kind === "all-projects") onResetScope();
+    else if (row.kind === "all-projects") onSetScope([]);
     else onToggleScope(row.id);
     if (!hasCoarsePointer()) queryRef.current?.focus();
   };
@@ -154,12 +185,12 @@ export function ProjectScopeSelect({
       event.preventDefault();
       if (matches.length === 0) return;
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setActiveIndex((highlighted + step + matches.length) % matches.length);
+      setActiveRow(matches[(highlighted + step + matches.length) % matches.length]);
       return;
     }
     if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
-      setActiveIndex(event.key === "Home" ? 0 : matches.length - 1);
+      setActiveRow(event.key === "Home" ? matches[0] : matches.at(-1));
       return;
     }
     if (event.key === "Enter") {
@@ -172,21 +203,21 @@ export function ProjectScopeSelect({
   const renderRow = (row: ScopeRow, index: number) => {
     const selected = isSelected(row);
     const isPinned =
-      row.kind === "machine"
-        ? pinnedMachines.includes(row.id)
-        : row.kind === "project"
-          ? pinnedProjects.includes(row.id)
-          : false;
-    const canPin = row.kind === "machine" || row.kind === "project";
+      row.kind === "restore"
+        ? row.pinned
+        : row.kind === "machine"
+          ? pinnedMachines.includes(row.id)
+          : row.kind === "project" && pinnedProjects.includes(row.id);
+    const pinLabel = `${isPinned ? "Unpin" : "Pin"} ${row.kind === "restore" ? "filter " : ""}${row.name}`;
     return (
       <div
-        key={`${row.kind}:${row.id}`}
         id={rowId(index)}
         data-scope-option={index}
         role="row"
-        aria-label={row.name}
+        aria-label={row.kind === "restore" ? `${row.pinned ? "Pinned" : "Recent"} filter: ${row.name}` : row.name}
+        title={row.kind === "restore" ? row.name : undefined}
         aria-selected={selected}
-        onPointerMove={() => setActiveIndex(index)}
+        onPointerMove={() => setActiveRow(row)}
         onClick={() => selectRow(row)}
         className={cn(
           "flex w-full cursor-default select-none items-center rounded-sm pl-2 pr-2 text-xs outline-none",
@@ -207,16 +238,20 @@ export function ProjectScopeSelect({
           {row.kind === "machine" ? (
             <span className="text-2xs tabular-nums text-muted-foreground/60">{row.machine.count}</span>
           ) : null}
-          {canPin ? (
+          {row.kind !== "all-projects" ? (
             <button
               type="button"
               tabIndex={index === highlighted ? 0 : -1}
-              aria-label={`${isPinned ? "Unpin" : "Pin"} ${row.name}`}
-              title={`${isPinned ? "Unpin" : "Pin"} ${row.name}`}
-              onFocus={() => setActiveIndex(index)}
+              aria-label={pinLabel}
+              title={pinLabel}
+              onFocus={() => setActiveRow(row)}
               onClick={(event) => {
                 event.stopPropagation();
-                if (row.kind === "machine") machineFilter?.toggleMachinePin(row.id);
+                if (row.kind === "restore") {
+                  history.togglePin(row);
+                  setActiveRow(row);
+                  if (hasFilter && !hasCoarsePointer()) queryRef.current?.focus();
+                } else if (row.kind === "machine") machineFilter?.toggleMachinePin(row.id);
                 else onToggleProjectPin(row.id);
               }}
               onKeyDown={(event) => {
@@ -236,7 +271,10 @@ export function ProjectScopeSelect({
           ) : (
             <span aria-hidden="true" className="size-7" />
           )}
-          <span aria-hidden="true" className="flex size-3.5 shrink-0 items-center justify-center">
+          <span
+            aria-hidden="true"
+            className={row.kind === "restore" ? "hidden" : "flex size-3.5 shrink-0 items-center justify-center"}
+          >
             {selected || index === highlighted ? (
               <Icon name="Check" className={cn("size-4", !selected && "text-muted-foreground/40")} />
             ) : null}
@@ -345,7 +383,7 @@ export function ProjectScopeSelect({
             placeholder={showMachines ? "Filter machines or projects" : "Filter projects"}
             onChange={(event) => {
               setQuery(event.target.value);
-              setActiveIndex(0);
+              setActiveRow(undefined);
             }}
             onKeyDown={handleQueryKeyDown}
             className="h-8 w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
@@ -367,25 +405,23 @@ export function ProjectScopeSelect({
               {showMachines ? "No machines or projects found" : "No projects found"}
             </p>
           ) : (
-            <>
-              {showMachines && machineMatches.length > 0 ? (
-                <>
-                  <div className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
-                    Machines
-                  </div>
-                  {machineMatches.map((row, index) => renderRow(row, index))}
-                </>
-              ) : null}
-              {showMachines && machineMatches.length > 0 && projectMatches.length > 0 ? (
-                <div role="separator" className="my-1 h-px bg-border" />
-              ) : null}
-              {showMachines && projectMatches.length > 0 ? (
-                <div className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
-                  Projects
-                </div>
-              ) : null}
-              {projectMatches.map((row, index) => renderRow(row, machineMatches.length + index))}
-            </>
+            matches.map((row, index) => {
+              const title = section(row);
+              const start = index === 0 || title !== section(matches[index - 1]!);
+              return (
+                <Fragment key={`${row.kind}:${row.id}`}>
+                  {start && (filters.length > 0 || showMachines) ? (
+                    <>
+                      {index > 0 ? <div role="separator" className="my-1 h-px bg-border" /> : null}
+                      <div className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
+                        {title}
+                      </div>
+                    </>
+                  ) : null}
+                  {renderRow(row, index)}
+                </Fragment>
+              );
+            })
           )}
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-border px-2 py-1.5">
