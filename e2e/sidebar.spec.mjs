@@ -76,6 +76,27 @@ test("holding the shortcut modifier shows bb's jump keys on sidebar rows", async
   await expect(sidebar.locator("kbd")).toHaveCount(0);
 });
 
+test("dragging shelved threads inserts mentions in the open composer", async ({ page, request }) => {
+  await link(page, atlas.title).click();
+  const editor = page.locator('[data-app-composer] [contenteditable="true"]');
+  await expect(editor).toBeVisible();
+  await rpc(request, "park", { threadId: birch.id });
+  await rpc(request, "snooze", { threadId: cedar.id, snoozedUntil: Date.now() + 86_400_000 });
+  await rpc(request, "settle", { threadId: delta.id });
+  for (const [name, thread] of [
+    ["Settled", delta],
+    ["Parked", birch],
+    ["Snoozed", cedar],
+  ]) {
+    await expand(page, name);
+    const row = link(page, thread.title, name);
+    await row.dragTo(editor);
+    await expect(editor).toContainText(thread.title);
+    await expect(row).toBeVisible();
+    await expect(link(page, atlas.title)).toHaveAttribute("aria-current", "page");
+  }
+});
+
 test("manual keyboard reorder persists after reload", async ({ page, request }) => {
   const active = shelf(page, "Active");
   await expect(active.getByRole("link").first()).toHaveAttribute("aria-keyshortcuts", /Alt\+ArrowUp/);

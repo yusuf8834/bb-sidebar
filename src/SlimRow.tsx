@@ -10,7 +10,7 @@ import { threadDisplayTitle } from "./inbox";
 import { snoozeWakeLabel } from "./lifecycle";
 import { useProjectColor } from "./ProjectColors";
 import { OpenPortsIndicator } from "./OpenPorts";
-import { ShortcutHint } from "./bb-sdk";
+import { ShortcutHint, useSidebarThreadSplit } from "./bb-sdk";
 import { rowKeyshortcuts } from "./lib/keyshortcuts";
 import { useInboxActivity, useInboxEnvironment, useInboxActions } from "./InboxContext";
 import { useRowStatusRuns } from "./useLifecycle";
@@ -68,6 +68,7 @@ export const SlimRow = memo(function SlimRow({
         : void lifecycle.unsettle(thread.id);
   const projectColor = useProjectColor(thread.projectId);
   const shortcut = useSidebarThreadShortcut(thread.id);
+  const { splitProps } = useSidebarThreadSplit(thread.id);
   const title = threadDisplayTitle(thread);
   const rowLabel = projectName ? `${projectName} · ${title}` : title;
   const [isRenaming, setIsRenaming] = useState(false);
@@ -97,7 +98,15 @@ export const SlimRow = memo(function SlimRow({
           isActive={isActive}
           isRenaming={isRenaming}
           onRenamingChange={setIsRenaming}
-          linkProps={{ "aria-keyshortcuts": rowKeyshortcuts(shortcut?.ariaKeyshortcuts, false) }}
+          linkProps={{
+            "aria-keyshortcuts": rowKeyshortcuts(shortcut?.ariaKeyshortcuts, false),
+            // bb handles both composer mentions and split drops through this gesture.
+            draggable: false,
+            onPointerDown: splitProps.onPointerDown,
+            className: splitProps.onPointerDown
+              ? "absolute inset-0 touch-pan-y cursor-grab rounded-md active:cursor-grabbing"
+              : undefined,
+          }}
           onOpen={onNavigate}
           trailing={
             <>
