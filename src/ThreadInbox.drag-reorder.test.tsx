@@ -20,6 +20,53 @@ vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 await loadInboxApp();
 
 describe("ThreadInbox", () => {
+  it.each(["Pinned", "Active", "Working", "Inactive", "Snoozed", "Parked", "Settled"])(
+    "hands bb the thread ID for composer and split drags from %s",
+    async (shelf) => {
+      const now = Date.now();
+      const id = "thr_source";
+      const rendered = renderSlot(inbox, listProps, {
+        sidebarThreads: {
+          status: "ready",
+          projects: [],
+          threads: [
+            thread({
+              id,
+              title: "Drag me",
+              isPinned: shelf === "Pinned",
+              indicator: shelf === "Working" ? "runtime" : "none",
+              updatedAt: shelf === "Inactive" ? now - 86_400_000 : now,
+            }),
+          ],
+        },
+        rpc: {
+          getSidebarSettings: () => ({ ...defaultSidebarSettings, workingShelf: true }),
+          listLifecycle: () => ({
+            rows: [
+              {
+                threadId: id,
+                parkedAt: shelf === "Parked" ? now : null,
+                settledAt: shelf === "Settled" ? now : null,
+                snoozedAt: shelf === "Snoozed" ? now : null,
+                snoozedUntil: shelf === "Snoozed" ? now + 60_000 : null,
+              },
+            ],
+          }),
+        },
+      });
+      const region = within(await screen.findByRole("region", { name: shelf }));
+      const collapsed = region.queryByRole("button", { expanded: false });
+      if (collapsed) fireEvent.click(collapsed);
+      const source = await region.findByRole("link", { name: "Drag me" });
+      fireEvent.pointerDown(source, { button: 0, pointerId: 1 });
+      fireEvent.pointerMove(document, { buttons: 1, pointerId: 1, clientX: 100 });
+      fireEvent.pointerUp(document, { pointerId: 1, clientX: 100 });
+      expect(rendered.splitSourceCalls).toEqual([{ threadId: id }]);
+      expect(source.draggable).toBe(false);
+      expect(rendered.linkCalls).toEqual([]);
+    },
+  );
+
   it("retains attention root across reorder", async () => {
     window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ pinned: true }));
     const pending = deferred<ReturnType<typeof pinnedOrderResponse>>();
