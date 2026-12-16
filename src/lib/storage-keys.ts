@@ -14,6 +14,8 @@ export const STORAGE_KEYS = {
   projectScope: { key: "bb-sidebar:project-scope:v1", evictionPriority: 85 },
   // Selected machines in this window's session storage; empty means all.
   machineScope: { key: "bb-sidebar:machine-scope:v1", evictionPriority: 84 },
+  recentFilters: { key: "bb-sidebar:last-filter:v1", evictionPriority: 83 },
+  pinnedFilters: { key: "bb-sidebar:pinned-filters:v1", evictionPriority: 87 },
   // Project shortcuts saved on this device, in pin order.
   pinnedProjects: { key: "bb-sidebar:pinned-projects:v1", evictionPriority: 90 },
   // Machine shortcuts saved on this device, in pin order.

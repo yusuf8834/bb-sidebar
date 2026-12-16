@@ -58,7 +58,7 @@ export function ProjectScopeControls({
         scope={scope}
         projects={projects}
         projectIconRevision={projectIconRevision}
-        onResetScope={() => setScope([])}
+        onSetScope={setScope}
         onToggleScope={onToggleScope}
         pinnedProjects={pinnedProjects}
         onToggleProjectPin={toggleProjectPin}

@@ -103,6 +103,22 @@ test("project filter remembers multiple projects per window and All projects res
   // Both pinned shortcuts toggle independently and share their state with the picker.
   expect(await scopeLayout()).toEqual(unfilteredLayout);
   await page.getByRole("button", { name: "Project scope: All projects", exact: true }).click();
+  const firstRow = page.getByRole("grid").getByRole("row").first();
+  const combined = `Sidebar smoke · ${secondProject.name}`;
+  await expect(firstRow).toHaveAccessibleName(`Recent filter: ${combined}`);
+  await filter.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: selectedLabel, exact: true })).toBeVisible();
+  await expect(shortcut).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Reset project filter", exact: true }).click();
+  await page.getByRole("button", { name: "Project scope: All projects", exact: true }).click();
+  await firstRow.getByRole("button", { name: `Pin filter ${combined}` }).click();
+  await expect(firstRow).toHaveAccessibleName(`Pinned filter: ${combined}`);
+  await page.getByRole("row", { name: "Sidebar smoke", exact: true }).click();
+  await page.getByRole("button", { name: "Reset to all projects" }).click();
+  await expect(page.getByRole("row", { name: "Recent filter: Sidebar smoke", exact: true })).toBeVisible();
+  await expect(firstRow).toHaveAccessibleName(`Pinned filter: ${combined}`);
+  await page.getByRole("dialog").screenshot({ path: test.info().outputPath("filters.png") });
   await page.getByRole("button", { name: "Pin Sidebar smoke", exact: true }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await shortcut.click();

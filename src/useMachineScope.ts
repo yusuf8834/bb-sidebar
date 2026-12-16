@@ -78,7 +78,6 @@ export function useMachineScope({
       ),
     [setMachineScope],
   );
-  const resetMachineScope = useCallback(() => setMachineScope([]), [setMachineScope]);
   const toggleMachinePin = useCallback(
     (hostId: string) =>
       setPinnedMachines((current) =>
@@ -96,7 +95,7 @@ export function useMachineScope({
     machines,
     machineScope,
     toggleMachineScope,
-    resetMachineScope,
+    setMachineScope,
     pinnedMachines,
     toggleMachinePin,
     moveMachinePin,
