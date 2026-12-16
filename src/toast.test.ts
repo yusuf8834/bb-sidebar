@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, sep } from "node:path";
 import ts from "typescript";
 import { beforeEach, expect, it, vi } from "vitest";
 import { toast } from "./lib/toast";
@@ -13,7 +13,7 @@ it("keeps every production Sonner path inside the shared styling wrapper", () =>
     "app.tsx",
     ...readdirSync("src", { recursive: true, encoding: "utf8" })
       .filter((file) => /\.(ts|tsx)$/.test(file) && !/\.test\./.test(file) && !basename(file).startsWith("test-"))
-      .map((file) => `src/${file}`),
+      .map((file) => `src/${file.replaceAll(sep, "/")}`),
   ];
   const importers = files.filter((file) => {
     const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);

@@ -142,6 +142,42 @@ describe("native machine icons and unified machine scope", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset to all projects" }));
     expect(screen.getByText("Mac Web")).toBeDefined();
     expect(screen.getByText("Cloud API")).toBeDefined();
+
+    const first = within(grid).getAllByRole("row")[0]!;
+    expect(first.getAttribute("aria-label")).toBe("Recent filter: kitchen · API");
+    expect(search.getAttribute("aria-activedescendant")).toBe(first.id);
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(screen.queryByRole("grid")).toBeNull();
+    expect(screen.getByRole("button", { name: "Project scope: kitchen · API" })).toBeDefined();
+    expect(screen.getByText("Kitchen API")).toBeDefined();
+    expect(screen.queryByText("Kitchen Web")).toBeNull();
+    expect(screen.queryByText("Cloud API")).toBeNull();
+  });
+
+  it("restores multiple machines and projects by ID even when some are pinned", async () => {
+    localStorage.setItem(STORAGE_KEYS.pinnedMachines.key, JSON.stringify([mac.id]));
+    localStorage.setItem(STORAGE_KEYS.pinnedProjects.key, JSON.stringify([web.id]));
+    renderMultiMachine([
+      thread({ id: "t_mac", projectId: web.id, title: "Mac Web", host: mac }),
+      thread({ id: "t_kit", projectId: api.id, title: "Kitchen API", host: kitchen }),
+      thread({ id: "t_cld", projectId: api.id, title: "Cloud API", host: cloud }),
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: /^Project scope:/ }));
+    const grid = await screen.findByRole("grid", { name: "Machines and projects" });
+    for (const name of ["macbook", "kitchen", "Web", "API"]) {
+      fireEvent.click(within(grid).getByRole("row", { name }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset project filter" }));
+    expect(screen.getByText("Cloud API")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Project scope: All projects" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pin filter macbook · kitchen · Web · API" }));
+    fireEvent.click(screen.getByRole("row", { name: "Pinned filter: macbook · kitchen · Web · API" }));
+    expect(screen.queryByText("Cloud API")).toBeNull();
+    expect(screen.getByText("Mac Web")).toBeDefined();
+    expect(screen.getByText("Kitchen API")).toBeDefined();
+    expect(JSON.parse(sessionStorage.getItem(STORAGE_KEYS.machineScope.key)!)).toEqual([mac.id, kitchen.id]);
+    expect(JSON.parse(sessionStorage.getItem(STORAGE_KEYS.projectScope.key)!)).toEqual([web.id, api.id]);
   });
 
   it("pins machines into the shared pinned row alongside pinned projects and toggles filtering", async () => {

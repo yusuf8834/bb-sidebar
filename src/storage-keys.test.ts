@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, sep } from "node:path";
 import { expect, it } from "vitest";
 import { BROWSER_EVENTS } from "./lib/browser-events";
 import { PLUGIN_STORAGE_KEYS, STORAGE_KEYS } from "./lib/storage-keys";
@@ -9,7 +9,7 @@ const sources = [
   "app.tsx",
   ...readdirSync("src", { recursive: true, encoding: "utf8" })
     .filter((file) => /\.(ts|tsx)$/.test(file) && !/\.test\./.test(file) && !basename(file).startsWith("test-"))
-    .map((file) => `src/${file}`),
+    .map((file) => `src/${file.replaceAll(sep, "/")}`),
 ]
   .sort()
   .map((file) => ({ file, content: readFileSync(file, "utf8") }));

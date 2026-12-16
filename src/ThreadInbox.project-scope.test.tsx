@@ -70,6 +70,86 @@ it("toggles multiple projects without closing, remembers them on remount, and re
   expect(JSON.parse(sessionStorage.getItem(STORAGE_KEYS.projectScope.key)!)).toEqual([]);
 });
 
+it("remembers resets across remounts and keeps recent filters out of search results", () => {
+  const rendered = renderProjects();
+  const grid = openPicker();
+  expect(within(grid).queryByRole("row", { name: /^Recent filter/ })).toBeNull();
+  fireEvent.click(within(grid).getByRole("row", { name: "Alpha" }));
+  fireEvent.click(screen.getByRole("button", { name: "Reset to all projects" }));
+  const search = screen.getByRole("combobox", { name: "Filter projects" });
+  expect(within(grid).getAllByRole("row")[0]?.getAttribute("aria-label")).toBe("Recent filter: Alpha");
+  fireEvent.change(search, { target: { value: "Beta" } });
+  expect(within(grid).getAllByRole("row")).toHaveLength(1);
+  fireEvent.keyDown(search, { key: "Enter" });
+  fireEvent.click(screen.getByRole("button", { name: "Reset to all projects" }));
+  rendered.lifecycle.unmount();
+
+  renderProjects();
+  const reopened = openPicker();
+  const first = within(reopened).getAllByRole("row")[0]!;
+  expect(first.getAttribute("aria-label")).toBe("Recent filter: Beta");
+  expect(within(reopened).getAllByRole("row")[1]?.getAttribute("aria-label")).toBe("Recent filter: Alpha");
+  expect(screen.getByRole("combobox", { name: "Filter projects" }).getAttribute("aria-activedescendant")).toBe(
+    first.id,
+  );
+  fireEvent.click(first);
+  expect(screen.queryByRole("grid")).toBeNull();
+  expect(screen.getByRole("button", { name: "Project scope: Beta" })).toBeDefined();
+  expect(within(openPicker()).queryByRole("row", { name: /^Recent filter/ })).toBeNull();
+});
+
+it("keeps three distinct resets, moves reused filters to the front and keeps pins outside the limit", () => {
+  const rendered = renderProjects();
+  const picker = within(openPicker());
+  const reset = (...names: string[]) => {
+    for (const name of names) fireEvent.click(picker.getByRole("row", { name }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset to all projects" }));
+  };
+  const history = () =>
+    picker.getAllByRole("row", { name: /^(Pinned|Recent) filter:/ }).map((row) => row.getAttribute("aria-label"));
+  reset("Alpha", "Beta");
+  reset("Gamma");
+  reset("Beta", "Alpha");
+  expect(history()).toEqual(["Recent filter: Beta · Alpha", "Recent filter: Gamma"]);
+  fireEvent.click(picker.getByRole("button", { name: "Pin filter Gamma" }));
+  expect(screen.getByRole("button", { name: "Project scope: All projects" })).toBeDefined();
+  reset("Beta");
+  reset("Alpha");
+  reset("Alpha", "Gamma");
+  expect(history()).toEqual([
+    "Pinned filter: Gamma",
+    "Recent filter: Alpha · Gamma",
+    "Recent filter: Alpha",
+    "Recent filter: Beta",
+  ]);
+  fireEvent.click(picker.getByRole("row", { name: "Pinned filter: Gamma" }));
+  expect(screen.getByRole("button", { name: "Project scope: Gamma" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Reset project filter" }));
+  expect(within(openPicker()).getAllByRole("row", { name: /filter: Gamma$/ })).toHaveLength(1);
+  rendered.lifecycle.unmount();
+
+  sessionStorage.clear();
+  renderProjects();
+  const fresh = within(openPicker());
+  expect(fresh.queryByRole("row", { name: /^Recent filter/ })).toBeNull();
+  fireEvent.click(fresh.getByRole("button", { name: "Unpin filter Gamma" }));
+  expect(fresh.queryByRole("row", { name: /^Pinned filter/ })).toBeNull();
+  expect(fresh.getByRole("row", { name: "Recent filter: Gamma" })).toBeDefined();
+});
+
+it("reads the single filter saved by the previous preview", () => {
+  sessionStorage.setItem(STORAGE_KEYS.recentFilters.key, JSON.stringify({ machines: [], projects: ["Beta"] }));
+  renderProjects();
+  fireEvent.click(within(openPicker()).getByRole("row", { name: "Recent filter: Beta" }));
+  expect(screen.getByRole("button", { name: "Project scope: Beta" })).toBeDefined();
+});
+
+it("does not offer an incomplete filter when a project is missing", () => {
+  sessionStorage.setItem(STORAGE_KEYS.recentFilters.key, JSON.stringify({ machines: [], projects: ["Alpha", "gone"] }));
+  renderProjects();
+  expect(within(openPicker()).queryByRole("row", { name: /^Recent filter/ })).toBeNull();
+});
+
 it("lets the keyboard select multiple filtered projects, toggle off the last one, and dismiss with Escape", () => {
   renderProjects();
   openPicker();

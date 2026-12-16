@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- After **Reset**, open **All projects** to restore any of the last three machine and project filters in this window. Pin a filter to keep it at the top of the picker on this device ([#74](https://github.com/yusuf8834/bb-sidebar/issues/74)).
+
+### Fixed
+
+- A thread that wakes from a snooze stays in Active with its **Woke** marker until you open it or dismiss the marker, even when it slept longer than the **Inactive shelf** hours. It used to wake straight onto the collapsed Inactive shelf, where the wake was easy to miss. After that it follows the usual inactivity rule.
+
 ## [0.3.23] - 2026-12-14
 
 ### Added
