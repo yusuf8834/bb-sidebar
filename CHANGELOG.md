@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.24] - 2026-12-17
+
 ### Added
 
 - After **Reset**, open **All projects** to restore any of the last three machine and project filters in this window. Pin a filter to keep it at the top of the picker on this device ([#74](https://github.com/yusuf8834/bb-sidebar/issues/74)).
