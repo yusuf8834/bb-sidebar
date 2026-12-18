@@ -1,12 +1,13 @@
 import type { ServerContext, ServerHandlers } from "./server-context";
 import { canPark, rowParkSignals } from "./lifecycle";
-import { runThreadTasks } from "./thread-tasks";
 
 /** Long enough for bb's archive confirmation, short enough that a cancel is forgotten. */
 export const ARCHIVE_RELEASE_WINDOW_MS = 5 * 60_000;
 export const MAX_ARMED = 1_000;
 /** bb's `threads.list` takes at most 200 `threadIds`; stay well under it. */
 const LIST_CHUNK = 100;
+/** Reads and stops in flight at once, shared by every request and event. */
+export const CONCURRENCY = 4;
 
 /** One arm. Identity, not the id, says whether a release still owns it. */
 type Arm = { expiresAt: number };
@@ -23,9 +24,13 @@ type Arm = { expiresAt: number };
  * armed id, or an arm that arrives after the archive, re-reads the thread and
  * stops it only if it is still archived and idle, and only if that same arm
  * is still in place right before its stop: an unarchive, delete, newer arm or
- * expiry during the read or a queued stop takes it away. The arm is removed before the stop, so a thread is
- * stopped at most once per arm. Threads nobody armed (bb's own menus,
- * auto-archive, other plugins) cost one map lookup.
+ * expiry during the read or a queued stop takes it away. The arm is removed
+ * before the stop, so a thread is stopped at most once per arm. Threads nobody
+ * armed (bb's own menus, auto-archive, other plugins) cost one map lookup.
+ *
+ * Requests and events only queue work and return. Reads (up to 100 ids each)
+ * and stops share `CONCURRENCY` slots, so a burst of archive events cannot
+ * fan out into unbounded SDK calls, and an event never waits on other work.
  *
  * Best effort, not a guarantee. A confirmation that takes longer than
  * `ARCHIVE_RELEASE_WINDOW_MS` misses the release, which only costs memory.
@@ -36,85 +41,128 @@ type Arm = { expiresAt: number };
  * and the stop can still be stopped.
  */
 export function createServerArchiveRelease(ctx: ServerContext, now: () => number = Date.now) {
+  type ArchivedRow = Awaited<ReturnType<typeof ctx.bb.sdk.threads.list>>[number];
   const armed = new Map<string, Arm>();
+  // One queue and one limit for every read and stop, whether a request or an
+  // event asked for it. Ids waiting for a read keep the arm they were queued
+  // under, so events for many threads share one batched read.
+  const due = new Map<string, Arm>();
+  const stops: Array<{ thread: ArchivedRow; arm: Arm }> = [];
+  let active = 0;
+  let disposed = false;
+
+  const disarm = (threadId: string) => {
+    armed.delete(threadId);
+    due.delete(threadId);
+  };
 
   const prune = () => {
     const time = now();
-    for (const [threadId, arm] of armed) if (arm.expiresAt <= time) armed.delete(threadId);
+    for (const [threadId, arm] of armed) if (arm.expiresAt <= time) disarm(threadId);
   };
 
   const liveArm = (threadId: string) => {
     const arm = armed.get(threadId);
     if (!arm) return undefined;
     if (arm.expiresAt > now()) return arm;
-    armed.delete(threadId);
+    disarm(threadId);
     return undefined;
   };
 
-  /** bb's current rows for those of `threadIds` that are archived; none for a chunk whose read fails. */
-  const readArchived = async (threadIds: readonly string[]) => {
-    const requested = new Set(threadIds);
-    const chunks: string[][] = [];
-    for (let start = 0; start < threadIds.length; start += LIST_CHUNK) {
-      chunks.push(threadIds.slice(start, start + LIST_CHUNK));
+  /** Queues a stop for each archived row whose arm is still the one it was read under. */
+  const readArchived = async (arms: ReadonlyMap<string, Arm>) => {
+    const threadIds = [...arms.keys()];
+    const threads = await ctx.bb.sdk.threads.list({
+      threadIds,
+      archived: true,
+      includeHidden: true,
+      limit: threadIds.length,
+    });
+    for (const thread of threads) {
+      const arm = arms.get(thread.id);
+      if (!arm || thread.archivedAt === null || thread.deletedAt !== null || liveArm(thread.id) !== arm) continue;
+      stops.push({ thread, arm });
     }
-    const pages = await Promise.all(
-      chunks.map(
-        (chunk) =>
-          ctx.bb.sdk.threads
-            .list({ threadIds: chunk, archived: true, includeHidden: true, limit: chunk.length })
-            .catch(() => []), // A missed release costs memory, not correctness.
-      ),
-    );
-    return pages
-      .flat()
-      .filter((thread) => requested.has(thread.id) && thread.archivedAt !== null && thread.deletedAt === null);
   };
 
-  /** Re-reads the armed threads and stops the archived, idle ones whose arm is still in place at their stop. */
-  const release = async (arms: ReadonlyMap<string, Arm>) => {
-    if (arms.size === 0) return;
-    const threads = await readArchived([...arms.keys()]);
-    const byId = new Map(threads.map((thread) => [thread.id, thread]));
-    // Ownership is checked in the worker, right before its stop: a stop queued
-    // behind slower ones must still see an unarchive, delete, newer arm or
-    // expiry that happened while it waited.
-    await runThreadTasks([...byId.keys()], async (threadId) => {
-      const arm = liveArm(threadId);
-      if (!arm || arm !== arms.get(threadId)) return;
-      armed.delete(threadId);
-      // A turn in flight is bb's to stop: its archive already does.
-      if (!canPark(rowParkSignals(byId.get(threadId)!))) return;
-      await ctx.bb.sdk.threads.stop({ threadId });
-    });
+  /**
+   * Ownership is checked right before the stop: a stop queued behind slower
+   * work must still see an unarchive, delete, newer arm or expiry that came
+   * while it waited. The arm and any duplicate queued read are taken first, so
+   * each arm stops at most once.
+   */
+  const stopIfOwned = async ({ thread, arm }: { thread: ArchivedRow; arm: Arm }) => {
+    if (liveArm(thread.id) !== arm) return;
+    disarm(thread.id);
+    // A turn in flight is bb's to stop: its archive already does.
+    if (!canPark(rowParkSignals(thread))) return;
+    await ctx.bb.sdk.threads.stop({ threadId: thread.id });
   };
+
+  const nextJob = (): (() => Promise<void>) | null => {
+    const stop = stops.shift();
+    if (stop) return () => stopIfOwned(stop);
+    if (due.size === 0) return null;
+    const chunk = new Map<string, Arm>();
+    for (const [threadId, arm] of due) {
+      if (chunk.size === LIST_CHUNK) break;
+      chunk.set(threadId, arm);
+      due.delete(threadId);
+    }
+    return () => readArchived(chunk);
+  };
+
+  const pump = () => {
+    while (!disposed && active < CONCURRENCY) {
+      const job = nextJob();
+      if (!job) return;
+      active++;
+      // A failed read or stop only misses a release, which costs memory. A
+      // synchronous throw becomes a rejection here, so a slot is always freed.
+      void Promise.resolve()
+        .then(job)
+        .catch(() => undefined)
+        .finally(() => {
+          active--;
+          pump();
+        });
+    }
+  };
+
+  ctx.bb.onDispose(() => {
+    disposed = true;
+    armed.clear();
+    due.clear();
+    stops.length = 0;
+  });
 
   const handlers = {
     async releaseRuntimes({ threadIds }) {
+      if (disposed) return { ok: true };
       prune();
-      const arms = new Map<string, Arm>();
       for (const threadId of threadIds) {
         if (armed.size >= MAX_ARMED && !armed.has(threadId)) break;
         const arm = { expiresAt: now() + ARCHIVE_RELEASE_WINDOW_MS };
         armed.set(threadId, arm);
-        arms.set(threadId, arm);
+        // With bb's confirmation off, the archive can land before this arm.
+        due.set(threadId, arm);
       }
-      // With bb's confirmation off, the archive can land before this arm.
-      await release(arms);
+      pump();
       return { ok: true };
     },
   } satisfies Pick<ServerHandlers, "releaseRuntimes">;
 
-  ctx.bb.events.on("thread.archived", async ({ thread }) => {
+  // Returns at once: the read and stop wait for a slot in the shared queue.
+  ctx.bb.events.on("thread.archived", ({ thread }) => {
     const arm = liveArm(thread.id);
     if (!arm) return;
-    await release(new Map([[thread.id, arm]]));
+    // Queued even if a read of this id is in flight: that read may predate the archive.
+    due.set(thread.id, arm);
+    pump();
   });
   // An archive undone or a thread deleted is no longer the archive that was asked for.
   for (const event of ["thread.unarchived", "thread.deleted"] as const) {
-    ctx.bb.events.on(event, ({ thread }) => {
-      armed.delete(thread.id);
-    });
+    ctx.bb.events.on(event, ({ thread }) => disarm(thread.id));
   }
 
   return { handlers };
