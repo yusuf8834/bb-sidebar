@@ -112,10 +112,12 @@ function mount({
 }
 
 describe("sidebar rate-limit recovery", () => {
-  it("schedules into Snoozed and cancellation returns to Active through the real server", async () => {
+  async function mountLimitedThread(isPinned: boolean) {
     const now = Date.now();
     const limited = thread({
       id: "limited",
+      isPinned,
+      pinnedAt: isPinned ? now : null,
       title: "Limited work",
       displayTitle: "Limited work",
       status: "error",
@@ -125,9 +127,9 @@ describe("sidebar rate-limit recovery", () => {
       latestAttentionAt: now,
     });
     const wired = await createWired([limited]);
-    let queue: ReturnType<typeof makeQueueEntry>[] = [];
+    const queue: ReturnType<typeof makeQueueEntry>[] = [];
     wired.harness.inspection.sdk.stub("threads.get", async () =>
-      makeThreadResponse({ id: "limited", status: "error", latestAttentionAt: now }),
+      makeThreadResponse({ id: "limited", status: "error", latestAttentionAt: now, pinnedAt: limited.pinnedAt }),
     );
     wired.harness.inspection.sdk.stub("threads.events.list", async () => [
       {
@@ -160,10 +162,34 @@ describe("sidebar rate-limit recovery", () => {
       },
     );
     wired.harness.inspection.sdk.stub("threads.queuedMessages.delete", async () => {
-      queue = [];
+      queue.length = 0;
       return { ok: true };
     });
     wired.mount();
+    return { wired, queue };
+  }
+
+  it("keeps a thread in Pinned when scheduling and cancelling Continue", async () => {
+    const { wired, queue } = await mountLimitedThread(true);
+    const pinned = within(await screen.findByRole("region", { name: "Pinned" }));
+    const schedule = "Continue at 5pm for Limited work";
+    const cancel = "Cancel scheduled Continue for Limited work";
+    fireEvent.click(await pinned.findByRole("button", { name: schedule }));
+    await pinned.findByRole("button", { name: cancel });
+    await wired.flush();
+    expect(queue).toHaveLength(1);
+    expect(wired.harness.inspection.sdk.callsTo("threads.unpin")).toHaveLength(0);
+    expect(await wired.call("listLifecycle")).toEqual({ rows: [] });
+
+    fireEvent.click(pinned.getByRole("button", { name: cancel }));
+    await pinned.findByRole("button", { name: schedule });
+    await wired.flush();
+    expect(queue).toHaveLength(0);
+    expect(wired.harness.inspection.sdk.callsTo("threads.unpin")).toHaveLength(0);
+  });
+
+  it("schedules into Snoozed and cancellation returns to Active through the real server", async () => {
+    const { wired, queue } = await mountLimitedThread(false);
     fireEvent.click(await screen.findByRole("button", { name: "Continue at 5pm for Limited work" }));
     await waitFor(() =>
       expect(

@@ -163,7 +163,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
     await lifecycle.withPinParentChange(threadId, async () => {
       if (lifecycle.readOne(threadId)?.snoozedUntil === sendAt) return;
       const thread = await bb.sdk.threads.get({ threadId });
-      if (thread.pinnedAt !== null) await bb.sdk.threads.unpin({ threadId });
+      if (thread.pinnedAt !== null) return;
       lifecycle.write({
         threadId,
         settledAt: null,
