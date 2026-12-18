@@ -5,8 +5,11 @@ export { default as ArrowRight01Icon } from "@hugeicons/core-free-icons/ArrowRig
 export { default as ArrowTurnBackwardIcon } from "@hugeicons/core-free-icons/ArrowTurnBackwardIcon";
 export { default as ArrowUp01Icon } from "@hugeicons/core-free-icons/ArrowUp01Icon";
 export { default as ArrowUpDownIcon } from "@hugeicons/core-free-icons/ArrowUpDownIcon";
+export { default as ArrowUpRight01Icon } from "@hugeicons/core-free-icons/ArrowUpRight01Icon";
+export { default as AtIcon } from "@hugeicons/core-free-icons/AtIcon";
 export { default as BrushCleaningIcon } from "@hugeicons/core-free-icons/BrushCleaningIcon";
 export { default as Calendar03Icon } from "@hugeicons/core-free-icons/Calendar03Icon";
+export { default as Cancel01Icon } from "@hugeicons/core-free-icons/Cancel01Icon";
 export { default as CancelCircleIcon } from "@hugeicons/core-free-icons/CancelCircleIcon";
 export { default as Car05Icon } from "@hugeicons/core-free-icons/Car05Icon";
 export { default as CheckListIcon } from "@hugeicons/core-free-icons/CheckListIcon";
@@ -22,6 +25,7 @@ export { default as GitBranchIcon } from "@hugeicons/core-free-icons/GitBranchIc
 export { default as GitPullRequestIcon } from "@hugeicons/core-free-icons/GitPullRequestIcon";
 export { default as HelpCircleIcon } from "@hugeicons/core-free-icons/HelpCircleIcon";
 export { default as Loading03Icon } from "@hugeicons/core-free-icons/Loading03Icon";
+export { default as Megaphone01Icon } from "@hugeicons/core-free-icons/Megaphone01Icon";
 export { default as PauseCircleIcon } from "@hugeicons/core-free-icons/PauseCircleIcon";
 export { default as PinIcon } from "@hugeicons/core-free-icons/PinIcon";
 export { default as PinOffIcon } from "@hugeicons/core-free-icons/PinOffIcon";
