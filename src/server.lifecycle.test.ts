@@ -38,7 +38,7 @@ describe("lifecycle RPC", () => {
     });
   });
 
-  it.each(["settle"])("makes pin and %s mutually exclusive in both directions", async (method) => {
+  it("makes pin and settle mutually exclusive in both directions", async () => {
     const harness = await loadPlugin();
     let pinned = false;
     harness.inspection.sdk.stub("projects.list", async () =>
@@ -55,14 +55,10 @@ describe("lifecycle RPC", () => {
 
     await harness.behavior.callRpc("pin", { threadId: "thr_1" });
     expect(pinned).toBe(true);
-    await harness.behavior.callRpc(method, {
-      threadId: "thr_1",
-      ...(method === "snooze" ? { snoozedUntil: Date.now() + 60_000 } : {}),
-    });
+    await harness.behavior.callRpc("settle", { threadId: "thr_1" });
     expect(pinned).toBe(false);
-    const shelfField = method === "park" ? "parkedAt" : method === "snooze" ? "snoozedUntil" : "settledAt";
     await expect(harness.behavior.callRpc("listLifecycle", {})).resolves.toMatchObject({
-      rows: [{ [shelfField]: expect.any(Number) }],
+      rows: [{ settledAt: expect.any(Number) }],
     });
 
     await expect(harness.behavior.callRpc("pin", { threadId: "thr_1" })).resolves.toEqual({ ok: true });
@@ -103,6 +99,39 @@ describe("lifecycle RPC", () => {
     expect(rows.every((row) => row.parkedAt == null && row.snoozedUntil === null)).toBe(true);
     expect(harness.inspection.sdk.callsTo("threads.unpin")).toEqual([]);
     expect(harness.inspection.sdk.callsTo("threads.pin")).toEqual([]);
+  });
+
+  it.each(["snooze", "park"])("pins a thread out of %s back to Active", async (method) => {
+    const harness = await loadPlugin();
+    let pinned = false;
+    harness.inspection.sdk.stub("projects.list", async () =>
+      projectsWith([projectThread({ id: "thr_1", pinnedAt: pinned ? 1 : null })]),
+    );
+    harness.inspection.sdk.stub("threads.pin", async ({ threadId }) => {
+      pinned = true;
+      return makeThreadResponse({ id: threadId, pinnedAt: Date.now() });
+    });
+    await harness.behavior.callRpc(method, {
+      threadId: "thr_1",
+      ...(method === "snooze" ? { snoozedUntil: Date.now() + 60_000 } : {}),
+    });
+
+    await expect(harness.behavior.callRpc("pin", { threadId: "thr_1" })).resolves.toEqual({ ok: true });
+    expect(pinned).toBe(true);
+    await expect(harness.behavior.callRpc("listLifecycle", {})).resolves.toEqual({
+      rows: [
+        {
+          threadId: "thr_1",
+          parkedAt: null,
+          settledAt: null,
+          settledOverride: "active",
+          snoozedUntil: null,
+          snoozedAt: null,
+        },
+      ],
+    });
+    expect(harness.inspection.sdk.callsTo("threads.unpin")).toEqual([]);
+    expect(harness.inspection.experimental_rpcInvalidations.at(-1)).toEqual(["lifecycle"]);
   });
 
   it.each(["settle", "snooze", "park"])("preserves %s when native pinning fails", async (method) => {
@@ -324,7 +353,7 @@ describe("lifecycle RPC", () => {
     await expect(harness.behavior.callRpc("listInboxOrder", {})).resolves.toEqual({ inboxThreadIds: ["thr_2"] });
   });
 
-  it.each(["settle"])("does not %s when native unpinning fails", async (method) => {
+  it("does not settle when native unpinning fails", async () => {
     const { bb, harness } = createFakePluginHost({
       pluginId: "bb-sidebar",
       sdk: {
@@ -339,12 +368,7 @@ describe("lifecycle RPC", () => {
     await plugin(bb);
     disposers.push(() => harness.lifecycle.dispose());
 
-    await expect(
-      harness.behavior.callRpc(method, {
-        threadId: "thr_1",
-        ...(method === "snooze" ? { snoozedUntil: Date.now() + 60_000 } : {}),
-      }),
-    ).rejects.toThrow("pin update failed");
+    await expect(harness.behavior.callRpc("settle", { threadId: "thr_1" })).rejects.toThrow("pin update failed");
     await expect(harness.behavior.callRpc("listLifecycle", {})).resolves.toEqual({ rows: [] });
     expect(harness.inspection.sdk.callsTo("threads.stop")).toEqual([]);
   });

@@ -476,9 +476,8 @@ export function createServerSettleCleanup(
     },
   } satisfies Pick<ServerHandlers, "previewSettledCleanup" | "cleanSettled">;
 
-  type ReclaimArgs = Parameters<typeof reclaimResources> extends [boolean, ...infer Rest] ? Rest : never;
   return {
-    reclaimThreadResources: (...args: ReclaimArgs) => reclaimResources(false, ...args),
+    reclaimThreadResources: reclaimResources.bind(null, false),
     reclaimShelvedThread: (threadId: string) => reclaimResources(true, threadId),
     cleanupError,
     handlers,
