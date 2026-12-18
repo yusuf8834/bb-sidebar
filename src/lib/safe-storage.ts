@@ -1,4 +1,4 @@
-import { PLUGIN_STORAGE_KEYS } from "./storage-keys";
+import { PLUGIN_STORAGE_KEYS, STORAGE_KEYS } from "./storage-keys";
 import type { ThreadLifecycleRow } from "../lifecycle";
 
 const MAX_CACHED_LIFECYCLE_ROWS = 500;
@@ -27,9 +27,13 @@ export function safeSetItem(key: string, value: string, storage: "local" | "sess
   } catch (error) {
     if (!isQuotaExceededError(error)) return false;
 
+    // A release acknowledgement may only clear its own stale version. A missing
+    // version starts quietly, so a full device won't replay the dismissed notice.
+    const candidates = key === STORAGE_KEYS.whatsNew.key ? [] : PLUGIN_STORAGE_KEYS;
+
     // Retry after each eviction so higher-priority preferences survive as
     // soon as removing a lower-priority cache frees enough space.
-    for (const candidate of PLUGIN_STORAGE_KEYS) {
+    for (const candidate of candidates) {
       if (candidate === key) continue;
       try {
         target.removeItem(candidate);

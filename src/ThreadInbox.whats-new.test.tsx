@@ -119,3 +119,28 @@ it("keeps the notice dismissed for this mount when writes are blocked", () => {
   fireEvent.click(screen.getByRole("button", { name: "Dismiss until the next release" }));
   expect(screen.queryByRole("button", notice)).toBeNull();
 });
+
+it.each([null, "0.3.9"])("keeps pinned filters after a full-storage version write from %s", async (previous) => {
+  const pins = STORAGE_KEYS.pinnedFilters.key;
+  localStorage.setItem(pins, JSON.stringify([{ projects: ["proj_1"], machines: [] }]));
+  if (previous) localStorage.setItem(key, previous);
+
+  // Model a full device when the version is first saved or grows by a digit.
+  // Only removing the saved filter would make enough room for this write.
+  const setItem = Storage.prototype.setItem;
+  const writes = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, name, value) {
+    if (name === key && this.getItem(pins)) throw new DOMException("Full", "QuotaExceededError");
+    setItem.call(this, name, value);
+  });
+  onTestFinished(() => writes.mockRestore());
+
+  const settings = await openSettings();
+  if (previous) fireEvent.click(settings);
+  expect(writes).toHaveBeenCalledWith(key, releaseVersion);
+
+  // Read the pin from storage in a fresh inbox, outside the settings view.
+  render([]);
+  expect(screen.queryByRole("button", notice)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Project scope:/ }));
+  expect(screen.getByRole("row", { name: "Pinned filter: bb" })).toBeDefined();
+});
