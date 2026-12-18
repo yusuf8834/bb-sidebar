@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.25] - 2026-12-18
+
 ### Added
 
 - **What’s new** appears below the project picker when a Sidebar update includes new release notes. Existing users see it with this update. Fresh installs start quietly. Read all the changes in one list or choose **×** to hide the notice on this device until a newer release has notes. You can reopen the notes under **Settings → BB Sidebar → This device**.
