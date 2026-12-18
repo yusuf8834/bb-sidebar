@@ -4,7 +4,7 @@
 
 ### Added
 
-- **What’s new** appears below the project picker when a Sidebar update includes new release notes. Read all the changes in one list or dismiss the notice. You can reopen the notes under **Settings → BB Sidebar → This device**. The first run on each device stays quiet.
+- **What’s new** appears below the project picker when a Sidebar update includes new release notes. Read all the changes in one list. Choose **×** to hide the notice on this device until a newer release has notes. You can reopen the notes under **Settings → BB Sidebar → This device**. The first run on each device stays quiet.
 
 ### Improved
 

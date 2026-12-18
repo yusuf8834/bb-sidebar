@@ -55,7 +55,7 @@ it("shows all changes together after skipping releases and acknowledges the whol
   expect(dialog.getByRole("link", { name: "GitHub release" }).getAttribute("href")).toBe(
     `https://github.com/yusuf8834/bb-sidebar/releases/tag/v${releaseVersion}`,
   );
-  fireEvent.click(dialog.getByRole("button", { name: "Got it" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Project scope:/ })));
   expect(screen.queryByRole("button", notice)).toBeNull();
   slot.lifecycle.unmount();
@@ -66,7 +66,7 @@ it("shows all changes together after skipping releases and acknowledges the whol
 it("dismisses without opening and allows reading again through This device", async () => {
   localStorage.setItem(key, "0.3.23");
   render([]);
-  fireEvent.click(screen.getByRole("button", { name: "Dismiss this update" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss until the next release" }));
   expect(screen.queryByRole("dialog", reader)).toBeNull();
   expect(screen.queryByRole("button", notice)).toBeNull();
   expect(localStorage.getItem(key)).toBe(releaseVersion);
@@ -103,7 +103,9 @@ it("honors dismissal in another window without closing an open reader", () => {
   update("0.3.23");
   fireEvent.click(screen.getByRole("button", notice));
   update("99.0.0");
-  fireEvent.click(screen.getByRole("button", { name: "Close release notes" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", reader)).getByRole("button", { name: "Dismiss until the next release" }),
+  );
   expect(localStorage.getItem(key)).toBe("99.0.0");
 });
 
@@ -114,6 +116,6 @@ it("keeps the notice dismissed for this mount when writes are blocked", () => {
   });
   onTestFinished(() => spy.mockRestore());
   render([]);
-  fireEvent.click(screen.getByRole("button", { name: "Dismiss this update" }));
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss until the next release" }));
   expect(screen.queryByRole("button", notice)).toBeNull();
 });

@@ -28,61 +28,54 @@ function hasUpdate(seen: string | null) {
   return seen !== null && seen !== releaseVersion && releaseVersion.localeCompare(seen, "en", { numeric: true }) > 0;
 }
 
-const accent = "text-[color:var(--bb-sidebar-release)]";
-const iconColors = [accent, "text-[color:var(--bb-sidebar-tone-working)]", "text-[color:var(--bb-sidebar-tone-draft)]"];
+const dismissLabel = "Dismiss until the next release";
 const closeClass =
   "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring";
 const count = `${releaseChanges.length} ${releaseChanges.length === 1 ? "change" : "changes"}`;
 
-function ReleaseNotes({ close }: { close: () => void }) {
+function ReleaseNotes({ close, closeLabel }: { close: () => void; closeLabel: string }) {
   return (
     <>
-      <div className="flex shrink-0 items-center gap-2 px-3 pt-2 pb-1 text-xs font-semibold">
-        <Icon name="Megaphone" className={cn("size-4", accent)} aria-hidden />
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-3 py-1 text-xs font-medium">
+        <Icon name="Megaphone" className="size-3.5 text-muted-foreground" aria-hidden />
         What’s new
         <span className="font-normal text-muted-foreground">v{releaseVersion}</span>
         <button
           type="button"
-          aria-label="Close release notes"
+          aria-label={closeLabel}
+          title={closeLabel}
           className={cn("ml-auto -mr-1", closeClass)}
           onClick={close}
         >
           <Icon name="Close" className="size-3.5" aria-hidden />
         </button>
       </div>
-      <ul className="min-h-0 overflow-y-auto overscroll-contain px-3 text-xs">
-        {releaseChanges.map(({ icon, title, description }, index) => (
-          <li key={title} className="flex gap-2.5 border-t border-border py-3 first:border-0 first:pt-1.5">
-            <span
-              className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-md bg-current/10",
-                iconColors[index % iconColors.length],
-              )}
-            >
-              <Icon name={icon} className="size-3.5" aria-hidden />
-            </span>
+      <ul className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-3 text-xs">
+        {releaseChanges.map(({ icon, title, description }) => (
+          <li key={title} className="flex gap-2">
+            <Icon name={icon} className="mt-px size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             <div>
-              <h3 className="font-semibold">{title}</h3>
-              <p className="mt-1 leading-relaxed text-muted-foreground">{description}</p>
+              <h3 className="font-medium">{title}</h3>
+              <p className="mt-0.5 leading-4 text-muted-foreground">{description}</p>
             </div>
           </li>
         ))}
       </ul>
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-2 py-1.5 text-xs">
         <a
           href={`https://github.com/yusuf8834/bb-sidebar/releases/tag/v${releaseVersion}`}
           target="_blank"
           rel="noreferrer"
-          className={cn("inline-flex items-center gap-1 hover:underline", accent)}
+          className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
         >
           GitHub release <Icon name="ExternalLink" className="size-3.5" aria-hidden />
         </a>
         <button
           type="button"
-          className="rounded-md bg-foreground px-3 py-1.5 font-medium text-background hover:opacity-90"
+          className="rounded-sm px-1 py-0.5 font-medium hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           onClick={close}
         >
-          Got it
+          Done
         </button>
       </div>
     </>
@@ -133,35 +126,30 @@ export function WhatsNew(props: WhatsNewProps) {
                 type="button"
                 className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs font-medium hover:bg-state-hover"
               >
-                <Icon name="Megaphone" className={cn("size-4", accent)} aria-hidden />
+                <Icon name="Megaphone" className="size-3.5 text-muted-foreground" aria-hidden />
                 What’s new
               </button>
             </PopoverTrigger>
           }
         />
       ) : (
-        <div
-          className={cn(
-            "relative mt-1 flex items-center rounded-md border border-current/20 bg-current/5 px-0.5 text-xs",
-            accent,
-            open && "invisible",
-          )}
-        >
+        <div className={cn("relative flex items-center text-xs text-muted-foreground", open && "invisible")}>
           <PopoverTrigger asChild>
             <button
               type="button"
               aria-label={`What’s new v${releaseVersion}, ${count}`}
-              className="flex min-h-8 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 font-medium hover:bg-state-hover focus-visible:ring-1 focus-visible:ring-ring"
+              className="flex min-h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 font-medium hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <Icon name="Megaphone" className="size-3.5 shrink-0" aria-hidden />
+              <Icon name="Megaphone" className="size-3.5 shrink-0 opacity-70" aria-hidden />
               What’s new
-              <span className="truncate font-normal text-muted-foreground">v{releaseVersion}</span>
-              <span className="ml-auto whitespace-nowrap rounded bg-current/10 px-1.5 py-0.5 text-2xs">{count}</span>
+              <span className="truncate text-2xs font-normal text-muted-foreground/70">v{releaseVersion}</span>
+              <span className="ml-auto whitespace-nowrap text-2xs font-normal text-muted-foreground/70">{count}</span>
             </button>
           </PopoverTrigger>
           <button
             type="button"
-            aria-label="Dismiss this update"
+            aria-label={dismissLabel}
+            title={dismissLabel}
             className={closeClass}
             onClick={() => {
               acknowledge();
@@ -181,7 +169,7 @@ export function WhatsNew(props: WhatsNewProps) {
         sideOffset={props.placement === "inbox" ? 0 : 4}
         collisionPadding={8}
         className={cn(
-          "flex max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-1rem)] flex-col rounded-lg border-border p-0 shadow-lg",
+          "flex max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-1rem)] flex-col border-border p-0",
           props.placement === "settings" ? "w-80" : "w-[var(--radix-popover-trigger-width)]",
         )}
         onInteractOutside={() => {
@@ -194,7 +182,10 @@ export function WhatsNew(props: WhatsNewProps) {
           }
         }}
       >
-        <ReleaseNotes close={() => setOpen(false)} />
+        <ReleaseNotes
+          close={() => setOpen(false)}
+          closeLabel={props.placement === "inbox" ? dismissLabel : "Close release notes"}
+        />
       </PopoverContent>
     </Popover>
   );

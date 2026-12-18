@@ -64,6 +64,42 @@ test("What's new opens one list after an update and stays available in settings"
   await page.getByRole("link", { name: "BB Sidebar", exact: true }).click();
   await page.locator("#settings-this-device").getByRole("button", { name: "What’s new" }).click();
   await expect(reader.getByRole("listitem")).toHaveText(notes);
-  await reader.getByRole("button", { name: "Got it" }).click();
+  await reader.getByRole("button", { name: "Done" }).click();
   await expect(reader).toHaveCount(0);
 });
+
+for (const source of ["notice", "reader"]) {
+  test(`What's new stays dismissed across windows and reloads after × on the ${source}`, async ({
+    page,
+    request,
+    context,
+  }) => {
+    await reset(request);
+    await open(page);
+    const notice = (tab) => tab.locator("[data-bb-sidebar-root]").getByRole("button", { name: /^What’s new v/ });
+    await expect(notice(page)).toHaveCount(0);
+    const key = "bb-sidebar:whats-new:v1";
+    const current = await page.evaluate((key) => localStorage.getItem(key), key);
+    expect(current).toMatch(/^\d+\.\d+\.\d+$/);
+    await page.evaluate((key) => localStorage.setItem(key, "0.3.9"), key);
+    await page.reload();
+    const second = await context.newPage();
+    await open(second);
+    await expect(notice(second)).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: /^What’s new in BB Sidebar/ });
+    if (source === "reader") {
+      await notice(page).click();
+      await expect(dialog).toBeVisible();
+    }
+    const surface = source === "reader" ? dialog : page.locator("[data-bb-sidebar-root]");
+    await surface.getByRole("button", { name: "Dismiss until the next release" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(notice(page)).toHaveCount(0);
+    await expect(notice(second)).toHaveCount(0);
+    await second.close();
+    await page.reload();
+    await expect(shelf(page, "Active")).toBeVisible();
+    await expect(notice(page)).toHaveCount(0);
+    expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(current);
+  });
+}
