@@ -38,7 +38,7 @@ export function createServerHandlers(
 ) {
   const { readSidebarSettings, writeSidebarSettings } = settings;
   const { evaluatePolicies } = policy;
-  const { reclaimThreadResources } = cleanup;
+  const { reclaimShelvedThread } = cleanup;
   const { readOne, readAll, withPinParentChange, write, clear, readInboxOrder, replaceInboxOrder, wakeAncestors } =
     lifecycle;
 
@@ -204,8 +204,10 @@ export function createServerHandlers(
         return { ok: true };
       });
     },
+    // Park and Snooze keep a native pin and its sort position: the shelf row
+    // outranks the pin while it lasts, and the thread returns to Pinned in its
+    // old slot on wake, resume or Undo. Settle still unpins.
     async park({ threadId }) {
-      await ctx.bb.sdk.threads.unpin({ threadId });
       write({
         threadId,
         parkedAt: Date.now(),
@@ -214,7 +216,7 @@ export function createServerHandlers(
         snoozedUntil: null,
         snoozedAt: null,
       });
-      return { ok: true, reclaim: await reclaimThreadResources(threadId) };
+      return { ok: true, reclaim: await reclaimShelvedThread(threadId) };
     },
     async resume({ threadId }) {
       write({
@@ -227,7 +229,6 @@ export function createServerHandlers(
       return { ok: true };
     },
     async snooze({ threadId, snoozedUntil }) {
-      await ctx.bb.sdk.threads.unpin({ threadId });
       const now = Date.now();
       write({
         threadId,
@@ -239,7 +240,7 @@ export function createServerHandlers(
       // A snooze is a parked thread with a return date, and the shortest
       // preset is half an hour. Nobody snoozes a conversation they are in the
       // middle of, so the wake time is not worth keeping a runtime warm for.
-      return { ok: true, reclaim: await reclaimThreadResources(threadId) };
+      return { ok: true, reclaim: await reclaimShelvedThread(threadId) };
     },
     async releaseRuntimes({ threadIds }) {
       // bb's archive force-closes a thread's terminals but only stops its

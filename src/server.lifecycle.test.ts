@@ -38,7 +38,7 @@ describe("lifecycle RPC", () => {
     });
   });
 
-  it.each(["settle", "snooze", "park"])("makes pin and %s mutually exclusive in both directions", async (method) => {
+  it.each(["settle"])("makes pin and %s mutually exclusive in both directions", async (method) => {
     const harness = await loadPlugin();
     let pinned = false;
     harness.inspection.sdk.stub("projects.list", async () =>
@@ -80,6 +80,29 @@ describe("lifecycle RPC", () => {
       ],
     });
     expect(harness.inspection.experimental_rpcInvalidations.at(-1)).toEqual(["lifecycle"]);
+  });
+
+  it.each(["snooze", "park"])("keeps the native pin through %s and its return", async (method) => {
+    const harness = await loadPlugin();
+    harness.inspection.sdk.stub("projects.list", async () =>
+      projectsWith([projectThread({ id: "thr_1", pinnedAt: 1, pinSortKey: "A" })]),
+    );
+    await harness.behavior.callRpc(method, {
+      threadId: "thr_1",
+      ...(method === "snooze" ? { snoozedUntil: Date.now() + 60_000 } : {}),
+    });
+    expect(harness.inspection.sdk.callsTo("threads.unpin")).toEqual([]);
+    expect(harness.inspection.sdk.callsTo("threads.reorderPinned")).toEqual([]);
+    const shelfField = method === "park" ? "parkedAt" : "snoozedUntil";
+    await expect(harness.behavior.callRpc("listLifecycle", {})).resolves.toMatchObject({
+      rows: [{ threadId: "thr_1", [shelfField]: expect.any(Number) }],
+    });
+
+    await harness.behavior.callRpc(method === "park" ? "resume" : "unsnooze", { threadId: "thr_1" });
+    const { rows } = (await harness.behavior.callRpc("listLifecycle", {})) as LifecycleListResult;
+    expect(rows.every((row) => row.parkedAt == null && row.snoozedUntil === null)).toBe(true);
+    expect(harness.inspection.sdk.callsTo("threads.unpin")).toEqual([]);
+    expect(harness.inspection.sdk.callsTo("threads.pin")).toEqual([]);
   });
 
   it.each(["settle", "snooze", "park"])("preserves %s when native pinning fails", async (method) => {
@@ -301,7 +324,7 @@ describe("lifecycle RPC", () => {
     await expect(harness.behavior.callRpc("listInboxOrder", {})).resolves.toEqual({ inboxThreadIds: ["thr_2"] });
   });
 
-  it.each(["settle", "snooze", "park"])("does not %s when native unpinning fails", async (method) => {
+  it.each(["settle"])("does not %s when native unpinning fails", async (method) => {
     const { bb, harness } = createFakePluginHost({
       pluginId: "bb-sidebar",
       sdk: {

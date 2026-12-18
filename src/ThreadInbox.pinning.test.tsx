@@ -139,7 +139,7 @@ describe("ThreadInbox", () => {
     expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull();
   });
 
-  it("keeps explicit shelf changes visible while the host's pin flag is stale", async () => {
+  it("files a pinned thread by its explicit shelf choice, not by automatic settle", async () => {
     const now = Date.now();
     renderSlot(inbox, listProps, {
       sidebarThreads: {
@@ -181,12 +181,58 @@ describe("ThreadInbox", () => {
       },
     });
 
-    // Every pinned thread shows in Pinned until the lifecycle rows arrive.
+    // Every pinned thread shows in Pinned until the lifecycle rows arrive. A
+    // manual Settle's row still wins while bb's unpin propagates; a snooze
+    // keeps the pin for good.
     expect(await screen.findByRole("region", { name: "Settled" })).toBeDefined();
     expect(await screen.findByRole("region", { name: "Snoozed" })).toBeDefined();
     const pinned = screen.getByRole("region", { name: "Pinned" });
     expect(within(pinned).getByText("Pinned auto")).toBeDefined();
     expect(within(pinned).queryByText("Pinned manual")).toBeNull();
     expect(within(pinned).queryByText("Pinned snooze")).toBeNull();
+  });
+
+  it.each(["park", "snooze"])("returns a pinned thread to its pinned slot when its %s ends", async (method) => {
+    const now = Date.now();
+    const shelved = {
+      threadId: "b",
+      parkedAt: method === "park" ? now : null,
+      settledAt: null,
+      settledOverride: null,
+      snoozedUntil: method === "snooze" ? now + 60_000 : null,
+      snoozedAt: method === "snooze" ? now : null,
+    };
+    let rows: (typeof shelved)[] = [shelved];
+    const rendered = renderSlot(inbox, listProps, {
+      sidebarThreads: {
+        status: "ready",
+        threads: [
+          thread({ id: "a", title: "Pin A", isPinned: true, pinSortKey: "a" }),
+          thread({ id: "b", title: "Pin B", isPinned: true, pinSortKey: "b" }),
+          thread({ id: "c", title: "Pin C", isPinned: true, pinSortKey: "c" }),
+        ],
+        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
+      },
+      rpc: { listLifecycle: () => ({ rows }) },
+    });
+
+    const shelf = await screen.findByRole("region", { name: method === "park" ? "Parked" : "Snoozed" });
+    fireEvent.click(within(shelf).getByRole("button", { expanded: false }));
+    expect(within(shelf).getByText("Pin B")).toBeDefined();
+    // Explicit Unpin stays reachable while the thread waits on its shelf.
+    fireEvent.contextMenu(within(shelf).getByText("Pin B"));
+    expect(await screen.findByRole("menuitem", { name: "Unpin" })).toBeDefined();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    const titles = () =>
+      within(screen.getByRole("region", { name: "Pinned" }))
+        .getAllByText(/^Pin [ABC]$/)
+        .map((node) => node.textContent);
+    expect(titles()).toEqual(["Pin A", "Pin C"]);
+
+    // Resume and Undo clear the row; a timed wake leaves an expired snooze.
+    rows = method === "park" ? [] : [{ ...shelved, snoozedUntil: now - 1 }];
+    await rendered.experimental_invalidateRpc(["lifecycle"]);
+    await waitFor(() => expect(titles()).toEqual(["Pin A", "Pin B", "Pin C"]));
+    expect(screen.queryByRole("region", { name: method === "park" ? "Parked" : "Snoozed" })).toBeNull();
   });
 });
