@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { safeSetItem } from "./safe-storage";
+import { STORAGE_KEYS } from "./storage-keys";
 
 // Least critical first: a lost working-since stamp only restarts a duration
 // label, so it goes before the lifecycle cache.
@@ -31,6 +32,17 @@ afterEach(() => {
 });
 
 describe("safe storage quota recovery", () => {
+  it("drops only the stale release version even when evicting a cache would make room", () => {
+    const { key } = STORAGE_KEYS.whatsNew;
+    localStorage.setItem(key, "0.3.9");
+    localStorage.setItem(working, "12345");
+    const remove = limitStorage(10);
+
+    expect(safeSetItem(key, "0.3.10")).toBe(false);
+    expect(remove.mock.calls).toEqual([[key]]);
+    expect(localStorage.getItem(working)).toBe("12345");
+  });
+
   it("preserves preferences when evicting the lifecycle cache is enough", () => {
     localStorage.setItem(lifecycle, "x".repeat(90));
     localStorage.setItem(sort, "project");

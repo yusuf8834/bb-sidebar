@@ -8,7 +8,8 @@ import { projectIconUrl } from "./project-icons";
 import type { usePinnedProjects } from "./usePinnedProjects";
 import type { MachineScopeApi } from "./useMachineScope";
 import { cn } from "./lib/utils";
-import { useState, type DragEvent } from "react";
+import { WhatsNew } from "./WhatsNew";
+import { useRef, useState, type DragEvent } from "react";
 
 function dropPlacement(event: DragEvent<HTMLButtonElement>) {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -28,6 +29,7 @@ export function ProjectScopeControls({
   onToggleScope: (id: string) => void;
   machineFilter?: MachineScopeApi;
 }) {
+  const scopeTrigger = useRef<HTMLButtonElement>(null);
   const { projects, projectIconRevision } = useInboxEnvironment();
   const { setScope } = useInboxActions();
   const { pinnedProjects, toggleProjectPin, moveProjectPin } = pins;
@@ -55,6 +57,7 @@ export function ProjectScopeControls({
   return (
     <div className="shrink-0 px-2 pb-1">
       <ProjectScopeSelect
+        triggerRef={scopeTrigger}
         scope={scope}
         projects={projects}
         projectIconRevision={projectIconRevision}
@@ -209,6 +212,7 @@ export function ProjectScopeControls({
           })}
         </div>
       ) : null}
+      <WhatsNew placement="inbox" scopeTrigger={scopeTrigger} />
     </div>
   );
 }
