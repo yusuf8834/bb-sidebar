@@ -117,6 +117,9 @@ archive. Thread rows, child rows, and hover-card subthreads are links to
 still call `onNavigate`; only clicks that are not links use `useBbNavigate`.
 Title saves use the optimistic SDK client.
 Root pinning keeps the lifecycle RPC's parent lock and atomic shelf clearing.
+Park and Snooze keep the native pin and its sort slot; Settle unpins. Only
+`reclaimShelvedThread` (explicit Park/Snooze) may stop a pinned thread, and
+only for a pin older than its shelf row; other cleanup keeps skipping pins.
 Delete keeps `deleteThread` RPC after confirming the named tree. Parent, snooze,
 park, settle, project, and clean stay plugin-owned. Title generation is bb's
 (`threads.experimental_regenerateTitle`); the sidebar owns only the menu item and

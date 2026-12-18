@@ -126,7 +126,11 @@ export function createServerSettleCleanup(
   // Queued cleanup belongs to the shelf action that scheduled it. Revalidate
   // after network waits; activity, a new shelf choice, a pin or reparent cancels
   // the remaining work. The SDK has no atomic "stop only if idle" operation.
-  const reclaimThreadResources = async (
+  const reclaimResources = async (
+    // Only an explicit Park or Snooze of this thread may reclaim a pinned one,
+    // and only for a pin strictly older than its shelf row: a newer pin, or one
+    // in the same millisecond, may be a newer user choice.
+    keepsPin: boolean,
     threadId: string,
     snapshot?: CleanupThread,
     expectedRow = readOne(threadId),
@@ -138,13 +142,14 @@ export function createServerSettleCleanup(
       expectedRow !== null &&
       sameLifecycle(readOne(threadId), expectedRow) &&
       (!owner || sameLifecycle(readOne(owner.threadId), owner.row));
+    const shelvedAt = expectedRow?.parkedAt ?? expectedRow?.snoozedAt ?? Number.NEGATIVE_INFINITY;
     const reclaimableThread = async (): Promise<CleanupThread | null> => {
       if (!ownsRow()) return null;
       const thread = await loadPolicyThread(threadId, snapshot?.visibility === "hidden");
       if (
         !ownsRow() ||
         thread === undefined ||
-        thread.pinnedAt !== null ||
+        (thread.pinnedAt !== null && !(keepsPin && thread.pinnedAt < shelvedAt)) ||
         !canPark(threadSignals(thread)) ||
         (stillEligible && !stillEligible(thread)) ||
         (snapshot &&
@@ -472,5 +477,10 @@ export function createServerSettleCleanup(
     },
   } satisfies Pick<ServerHandlers, "previewSettledCleanup" | "cleanSettled">;
 
-  return { reclaimThreadResources, cleanupError, handlers };
+  return {
+    reclaimThreadResources: reclaimResources.bind(null, false),
+    reclaimShelvedThread: (threadId: string) => reclaimResources(true, threadId),
+    cleanupError,
+    handlers,
+  };
 }
