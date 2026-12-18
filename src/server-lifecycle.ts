@@ -26,6 +26,7 @@ export interface StoredLifecycleRow {
   settledOverride: SettledOverride | null;
   snoozedUntil: number | null;
   snoozedAt: number | null;
+  continueMessageId?: string;
 }
 interface LifecycleDbRow {
   thread_id: string;
@@ -34,62 +35,57 @@ interface LifecycleDbRow {
   settled_override: SettledOverride | null;
   snoozed_until: number | null;
   snoozed_at: number | null;
+  continue_message_id: string | null;
+}
+
+const selectLifecycle = `SELECT thread_id, settled_at, settled_override,
+                         snoozed_until, snoozed_at, parked_at, continue_message_id
+                    FROM thread_lifecycle`;
+
+function lifecycleRow(row: LifecycleDbRow): StoredLifecycleRow {
+  return {
+    threadId: row.thread_id,
+    parkedAt: row.parked_at,
+    settledAt: row.settled_at,
+    settledOverride: row.settled_override,
+    snoozedUntil: row.snoozed_until,
+    snoozedAt: row.snoozed_at,
+    ...(row.continue_message_id !== null && { continueMessageId: row.continue_message_id }),
+  };
 }
 
 export function createServerLifecycle(ctx: ServerContext) {
   const readAll = (): StoredLifecycleRow[] =>
-    (
-      ctx.db
-        .prepare(
-          `SELECT thread_id, settled_at, settled_override,
-                  snoozed_until, snoozed_at, parked_at
-             FROM thread_lifecycle`,
-        )
-        .all() as LifecycleDbRow[]
-    ).map((row) => ({
-      threadId: row.thread_id,
-      parkedAt: row.parked_at,
-      settledAt: row.settled_at,
-      settledOverride: row.settled_override,
-      snoozedUntil: row.snoozed_until,
-      snoozedAt: row.snoozed_at,
-    }));
+    (ctx.db.prepare(selectLifecycle).all() as LifecycleDbRow[]).map(lifecycleRow);
 
   const readOne = (threadId: string): StoredLifecycleRow | null => {
-    const row = ctx.db
-      .prepare(
-        `SELECT thread_id, settled_at, settled_override,
-                snoozed_until, snoozed_at, parked_at
-           FROM thread_lifecycle
-          WHERE thread_id = ?`,
-      )
-      .get(threadId) as LifecycleDbRow | undefined;
-    return row
-      ? {
-          threadId: row.thread_id,
-          parkedAt: row.parked_at,
-          settledAt: row.settled_at,
-          settledOverride: row.settled_override,
-          snoozedUntil: row.snoozed_until,
-          snoozedAt: row.snoozed_at,
-        }
-      : null;
+    const row = ctx.db.prepare(`${selectLifecycle} WHERE thread_id = ?`).get(threadId) as LifecycleDbRow | undefined;
+    return row ? lifecycleRow(row) : null;
   };
 
   const write = (row: StoredLifecycleRow, publish = true): void => {
     ctx.db
       .prepare(
         `INSERT INTO thread_lifecycle
-         (thread_id, settled_at, settled_override, snoozed_until, snoozed_at, parked_at)
-       VALUES (?, ?, ?, ?, ?, ?)
+         (thread_id, settled_at, settled_override, snoozed_until, snoozed_at, parked_at, continue_message_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(thread_id) DO UPDATE SET
          settled_at = excluded.settled_at,
          settled_override = excluded.settled_override,
          snoozed_until = excluded.snoozed_until,
          snoozed_at = excluded.snoozed_at,
-         parked_at = excluded.parked_at`,
+         parked_at = excluded.parked_at,
+         continue_message_id = excluded.continue_message_id`,
       )
-      .run(row.threadId, row.settledAt, row.settledOverride, row.snoozedUntil, row.snoozedAt, row.parkedAt ?? null);
+      .run(
+        row.threadId,
+        row.settledAt,
+        row.settledOverride,
+        row.snoozedUntil,
+        row.snoozedAt,
+        row.parkedAt ?? null,
+        row.continueMessageId ?? null,
+      );
     if (publish) {
       ctx.bb.rpc.experimental_invalidate([LIFECYCLE_TAG]);
     }

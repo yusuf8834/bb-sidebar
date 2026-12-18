@@ -20,6 +20,8 @@ export interface ThreadLifecycleRow {
   snoozedUntil: number | null;
   /** When the snooze was set — used to detect activity since. */
   snoozedAt: number | null;
+  /** Present only when scheduling this queued Continue created the wait. */
+  continueMessageId?: string;
 }
 
 /** The activity signals that outrank a user's parking decision. */

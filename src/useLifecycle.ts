@@ -288,7 +288,12 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
         // a row whose snooze already elapsed has no schedule left to restore.
         const undoWakeAt = unsnoozeWakeAt !== null && unsnoozeWakeAt > Date.now() ? unsnoozeWakeAt : null;
         const scheduled = limitOf(recovery?.rows[threadId])?.scheduled;
-        if (scheduled && !scheduled.failed && scheduled.sendAt === undoWakeAt) {
+        if (
+          scheduled &&
+          !scheduled.failed &&
+          scheduled.sendAt === undoWakeAt &&
+          rows.get(threadId)?.continueMessageId === scheduled.id
+        ) {
           // Wake leaves the send queued. A manual Snooze via Undo could lose
           // the pin or recreate this wait after the user cancels Continue.
           toast.success(SUCCESS_MESSAGE.unsnooze, {

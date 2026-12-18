@@ -178,6 +178,24 @@ describe("sidebar rate-limit recovery", () => {
     return { wired, queue };
   }
 
+  it("offers Wake Undo for a manual snooze replacing Continue at exactly the same time", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-10-26T21:59:00Z") });
+    const { wired, queue } = await mountLimitedThread(true);
+    await wired.advance(0);
+    fireEvent.click(screen.getByRole("button", { name: "Continue at 5pm for Limited work" }));
+    await wired.advance(0);
+    await wired.call("snooze", { threadId: "limited", snoozedUntil: queue[0]!.sendAt });
+    const snoozed = within(screen.getByRole("region", { name: "Snoozed" }));
+    fireEvent.click(snoozed.getByRole("button", { name: /^Snoozed/ }));
+    fireEvent.contextMenu(snoozed.getByText("Limited work"));
+    await wired.advance(0);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Wake now" }));
+    await wired.advance(0);
+    const toast = toastMocks.success.mock.calls.find(([text]) => text === "Thread woke up")?.[1];
+    expect(toast?.action).toMatchObject({ label: "Undo" });
+    expect(queue).toHaveLength(1);
+  });
+
   it.each(["cancel", "queue removal", "wake", "wake early"])(
     "snoozes a scheduled Continue and restores the middle pin on %s",
     async (action) => {

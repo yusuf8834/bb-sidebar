@@ -62,17 +62,17 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
     );
   }
 
-  // bb's queue card and CLI can cancel Continue outside the sidebar.
+  // bb's queue card and CLI can edit the text and send time in place.
+  // The original message ID still owns the wait when they cancel it.
   bb.events.on("message.cancelled", async ({ entry }) => {
-    if (!isScheduledContinue(entry)) return;
-    await clearScheduledSnooze(entry);
-    threadChanged();
+    const cleared = await clearScheduledSnooze(entry);
+    if (cleared || isScheduledContinue(entry)) threadChanged();
   });
 
-  async function clearScheduledSnooze({ threadId, sendAt }: QueueEntry) {
-    await lifecycle.withPinParentChange(threadId, async () => {
-      if (sendAt !== null && lifecycle.readOne(threadId)?.snoozedUntil === sendAt) lifecycle.clear(threadId);
-    });
+  async function clearScheduledSnooze({ threadId, id }: QueueEntry) {
+    if (lifecycle.readOne(threadId)?.continueMessageId !== id) return false;
+    await lifecycle.withPinParentChange(threadId, async () => lifecycle.clear(threadId));
+    return true;
   }
 
   async function queued(threadId: string) {
@@ -137,7 +137,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
    * a pending Continue is kept: a cleared, changed, or failed one is left alone.
    */
   async function keepWaitingOnContinue(threadId: string) {
-    if (controller.signal.aborted || lifecycle.readOne(threadId)?.snoozedUntil == null) return;
+    if (controller.signal.aborted || !lifecycle.readOne(threadId)?.continueMessageId) return;
     try {
       await withLock(threadId, async () => {
         const entry = await scheduledContinue(threadId);
@@ -151,7 +151,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
         if (!rateLimitDetails(events)) return;
         await lifecycle.withPinParentChange(threadId, async () => {
           const row = lifecycle.readOne(threadId);
-          if (row?.snoozedUntil !== entry.sendAt) return;
+          if (row?.continueMessageId !== entry.id || row.snoozedUntil !== entry.sendAt) return;
           lifecycle.write({ ...row, snoozedAt: Date.now() });
         });
       });
@@ -174,10 +174,18 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
     }
   }
 
-  async function snoozeScheduled(threadId: string, sendAt: number) {
+  async function snoozeScheduled(threadId: string, sendAt: number, continueMessageId: string) {
     if (sendAt <= Date.now() + 1000) return;
     await lifecycle.withPinParentChange(threadId, async () => {
-      if (lifecycle.readOne(threadId)?.snoozedUntil === sendAt) return;
+      const row = lifecycle.readOne(threadId);
+      if (row?.snoozedUntil === sendAt) {
+        // Keep manual snoozes independent. If bb replaced a Continue at
+        // the same time, transfer its wait without resetting wake history.
+        if (row.continueMessageId && row.continueMessageId !== continueMessageId) {
+          lifecycle.write({ ...row, continueMessageId });
+        }
+        return;
+      }
       // Snoozed takes precedence over Pinned. Keep bb's pin and sort key so
       // waking or cancelling reveals the thread in its original position.
       lifecycle.write({
@@ -185,6 +193,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
         settledAt: null,
         settledOverride: null,
         snoozedUntil: sendAt,
+        continueMessageId,
         snoozedAt: Date.now(),
       });
     });
@@ -204,7 +213,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
         if (!limit) throw new Error("This thread is no longer stopped by a provider limit");
         const existing = await scheduledContinue(threadId);
         if (existing) {
-          if (!failedState(existing.state)) await snoozeScheduled(threadId, existing.sendAt!);
+          if (!failedState(existing.state)) await snoozeScheduled(threadId, existing.sendAt!, existing.id);
           return {
             ...limit,
             scheduled: { id: existing.id, sendAt: existing.sendAt!, failed: failedState(existing.state) },
@@ -226,7 +235,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
         });
         if (result.delivery !== "queued") throw new Error("BB did not queue the scheduled message");
         try {
-          await snoozeScheduled(threadId, at);
+          await snoozeScheduled(threadId, at, result.queuedMessage.id);
         } finally {
           changed();
         }
