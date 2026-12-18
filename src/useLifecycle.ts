@@ -191,9 +191,7 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
       toast.dismiss(`settled-ports:${threadId}`);
       let parkReminder: string | undefined;
       let settleUndoToken: string | undefined;
-      // An unsnooze clears the row server-side, so its wake time has to be
-      // captured before the RPC; Undo re-snoozes with this absolute time to
-      // restore the exact schedule that was cancelled.
+      // Capture the original deadline before unsnooze clears the row.
       const unsnoozeWakeAt = method === "unsnooze" ? (rows.get(threadId)?.snoozedUntil ?? null) : null;
       try {
         if (method === "snooze") {
@@ -289,6 +287,15 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
         // Undo is only offered while the captured wake time is still ahead;
         // a row whose snooze already elapsed has no schedule left to restore.
         const undoWakeAt = unsnoozeWakeAt !== null && unsnoozeWakeAt > Date.now() ? unsnoozeWakeAt : null;
+        const scheduled = limitOf(recovery?.rows[threadId])?.scheduled;
+        if (scheduled && !scheduled.failed && scheduled.sendAt === undoWakeAt) {
+          // Wake leaves the send queued. A manual Snooze via Undo could lose
+          // the pin or recreate this wait after the user cancels Continue.
+          toast.success(SUCCESS_MESSAGE.unsnooze, {
+            description: "Wake now doesn’t cancel Continue.",
+          });
+          return true;
+        }
         toast.success(SUCCESS_MESSAGE.unsnooze, {
           action:
             undoWakeAt === null

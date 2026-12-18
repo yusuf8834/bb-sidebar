@@ -178,7 +178,7 @@ describe("sidebar rate-limit recovery", () => {
     return { wired, queue };
   }
 
-  it.each(["cancel", "queue removal", "wake"])(
+  it.each(["cancel", "queue removal", "wake", "wake early"])(
     "snoozes a scheduled Continue and restores the middle pin on %s",
     async (action) => {
       vi.useFakeTimers({ now: Date.parse("2026-10-26T21:59:00Z") });
@@ -206,6 +206,19 @@ describe("sidebar rate-limit recovery", () => {
         const entry = queue.pop()!;
         await wired.harness.behavior.emitThreadEvent("message.cancelled", { entry });
         await wired.flush();
+      } else if (action === "wake early") {
+        fireEvent.contextMenu(snoozed.getByText("Limited work"));
+        await wired.advance(0);
+        fireEvent.click(screen.getByRole("menuitem", { name: "Wake now" }));
+        await wired.advance(0);
+        expect(queue).toHaveLength(1);
+        expect(pinnedTitles()).toEqual(original);
+        const toast = toastMocks.success.mock.calls.find(([text]) => text === "Thread woke up")?.[1];
+        expect(toast?.action).toBeUndefined();
+        expect(toast?.description).toBe("Wake now doesn’t cancel Continue.");
+        fireEvent.click(screen.getByRole("button", { name: "Cancel scheduled Continue for Limited work" }));
+        await wired.advance(0);
+        expect(queue).toHaveLength(0);
       } else {
         await wired.advance(queue[0]!.sendAt! - Date.now() - 1);
         expect(pinnedTitles()).toEqual(["First pin", "Last pin"]);
