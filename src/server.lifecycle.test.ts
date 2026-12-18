@@ -163,32 +163,6 @@ describe("lifecycle RPC", () => {
     expect(settled.rows).toEqual([expect.objectContaining({ threadId: "thr_1", settledOverride: "settled" })]);
   });
 
-  it("releases every archived runtime even when one stop fails", async () => {
-    const { bb, harness } = createFakePluginHost({
-      pluginId: "bb-sidebar",
-      sdk: {
-        threads: {
-          stop: async ({ threadId }: { threadId: string }) => {
-            if (threadId === "thr_offline") throw new Error("host offline");
-            return { ok: true as const };
-          },
-        },
-      },
-    });
-    await plugin(bb);
-    disposers.push(() => harness.lifecycle.dispose());
-
-    await expect(
-      harness.behavior.callRpc("releaseRuntimes", {
-        threadIds: ["thr_offline", "thr_1"],
-      }),
-    ).resolves.toEqual({ ok: true });
-    expect(harness.inspection.sdk.callsTo("threads.stop")).toEqual([
-      [{ threadId: "thr_offline" }],
-      [{ threadId: "thr_1" }],
-    ]);
-  });
-
   it("keeps settle and snooze mutually exclusive", async () => {
     const harness = await loadPlugin();
     const wakeAt = Date.now() + 60_000;

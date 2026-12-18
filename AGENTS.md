@@ -154,6 +154,8 @@ Wired tests deliver invalidations through `flush()`; app tests use
 - `server-settle-actions`: tree settle, return to Active, and Undo snapshots.
 - `server-policy`: automatic settle passes and settings revisions.
 - `server-auto-archive`: archiving trees that stayed on Settled (off by default).
+- `server-archive-release`: stopping idle runtimes the sidebar's Archive asked
+  for, only after bb's `thread.archived` and a fresh read.
 - `server-rate-limits`: provider-limit reads, bb's queued retries of failed turns,
   and scheduled Continue queue actions.
 - `server-rate-limit-details`: failed-turn classification and provider reset times.

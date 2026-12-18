@@ -46,10 +46,18 @@ describe("ThreadInbox", () => {
     });
   });
 
-  it("releases the agent sessions archive leaves loaded", async () => {
+  it("asks the server to release the idle sessions an archive leaves loaded", async () => {
     const rendered = render([
       thread({ id: "parent", title: "Parent" }),
       thread({ id: "idle-child", title: "Idle child", parentThreadId: "parent" }),
+      // Archived earlier: a cancelled archive of the parent must not stop it.
+      thread({
+        id: "archived-child",
+        title: "Archived child",
+        parentThreadId: "parent",
+        isArchived: true,
+        archivedAt: 500,
+      }),
       thread({
         id: "busy-child",
         title: "Busy child",

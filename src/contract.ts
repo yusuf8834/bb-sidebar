@@ -349,6 +349,7 @@ export const bbSidebarRpcContract = defineRpcContract({
     }),
     output: z.object({ ok: z.boolean(), reclaim: reclaimSchema }),
   },
+  // Arms a release: the server stops each thread only once bb reports it archived and idle.
   releaseRuntimes: {
     input: z.object({ threadIds: threadIdsSchema }).strict(),
     output: z.object({ ok: z.boolean() }),
