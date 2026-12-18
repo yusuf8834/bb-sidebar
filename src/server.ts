@@ -119,6 +119,9 @@ const migrations = [
   ...INSTALL_DEFAULTS_MIGRATIONS,
   AUTO_ARCHIVE_MIGRATION,
   AUTO_ARCHIVE_RULE_MIGRATION,
+  // Existing snoozes have no proven owner. Never let a queue cancellation
+  // clear one just because the deadlines happen to match.
+  `ALTER TABLE thread_lifecycle ADD COLUMN continue_message_id TEXT`,
 ];
 
 export default async function plugin(bb: BbPluginApi) {

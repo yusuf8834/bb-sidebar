@@ -322,6 +322,7 @@ export const bbSidebarRpcContract = defineRpcContract({
           settledOverride: z.enum(["active", "settled"]).nullable().optional(),
           snoozedUntil: z.number().nullable(),
           snoozedAt: z.number().nullable(),
+          continueMessageId: z.string().optional(),
         }),
       ),
     }),

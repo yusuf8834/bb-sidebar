@@ -387,6 +387,80 @@ describe("scheduled Continue RPC", () => {
     expect(await call("listLifecycle", {})).toEqual({ rows: [] });
   });
 
+  it("ignores cancellation of another plugin's Continue at the same time", async () => {
+    const { call, harness, queue } = await setup();
+    await call("scheduleLimitContinue", { threadId: "thr_1" });
+    const snoozed = await call("listLifecycle", {});
+    await harness.behavior.emitThreadEvent("message.cancelled", {
+      entry: { ...queue()[0]!, id: "other", originPluginId: "another-plugin" },
+    });
+    expect(await call("listLifecycle", {})).toEqual(snoozed);
+  });
+
+  it.each(["sidebar", "queue"])("keeps a same-time manual snooze after cancellation via %s", async (via) => {
+    const { call, harness, queue } = await setup();
+    const threadId = "thr_1";
+    await call("scheduleLimitContinue", { threadId });
+    const entry = queue()[0]!;
+    await call("snooze", { threadId, snoozedUntil: entry.sendAt });
+    const manual = await call("listLifecycle", {});
+    if (via === "sidebar") {
+      await call("cancelLimitContinue", { threadId, queuedMessageId: entry.id });
+    } else {
+      await harness.behavior.emitThreadEvent("message.cancelled", { entry });
+    }
+    expect(await call("listLifecycle", {})).toEqual(manual);
+  });
+
+  it("remembers which Continue owns a wait after reload and ignores an old cancellation", async () => {
+    const { call, harness, queue } = await setup();
+    await call("scheduleLimitContinue", { threadId: "thr_1" });
+    const entry = queue()[0]!;
+    const wait = await call("listLifecycle", {});
+    const reloaded = await harness.lifecycle.reload(plugin);
+    disposers.push(() => reloaded.harness.lifecycle.dispose());
+    const { callRpc, emitThreadEvent } = reloaded.harness.behavior;
+    await emitThreadEvent("message.cancelled", { entry: { ...entry, id: "old" } });
+    expect(await callRpc("listLifecycle", {})).toEqual(wait);
+    await emitThreadEvent("message.cancelled", { entry });
+    expect(await callRpc("listLifecycle", {})).toEqual({ rows: [] });
+  });
+
+  it("clears the owned wait when bb cancels an edited queue entry", async () => {
+    const { call, harness, queue } = await setup();
+    await call("scheduleLimitContinue", { threadId: "thr_1" });
+    await harness.behavior.emitThreadEvent("message.cancelled", {
+      entry: { ...queue()[0]!, content: [{ type: "text", text: "Continue please", mentions: [] }], sendAt: null },
+    });
+    expect(await call("listLifecycle", {})).toEqual({ rows: [] });
+  });
+
+  it("transfers a wait to a replacement Continue before an old cancellation arrives", async () => {
+    const { call, harness, queue, setQueue } = await setup();
+    await call("scheduleLimitContinue", { threadId: "thr_1" });
+    const old = queue()[0]!;
+    const replacement = { ...old, id: "replacement" };
+    setQueue([replacement]);
+    await call("scheduleLimitContinue", { threadId: "thr_1" });
+    await harness.behavior.emitThreadEvent("message.cancelled", { entry: old });
+    expect(await call("listLifecycle", {})).toMatchObject({ rows: [{ continueMessageId: replacement.id }] });
+    await harness.behavior.emitThreadEvent("message.cancelled", { entry: replacement });
+    expect(await call("listLifecycle", {})).toEqual({ rows: [] });
+  });
+
+  it("does not restart a manual snooze after a repeated limit at the same deadline", async () => {
+    const { call, harness, queue } = await setup();
+    await call("scheduleLimitContinue", { threadId: "thr_1" });
+    await call("snooze", { threadId: "thr_1", snoozedUntil: queue()[0]!.sendAt });
+    const manual = await call("listLifecycle", {});
+    vi.setSystemTime(failedAt + 10_000);
+    await harness.behavior.emitThreadEvent("thread.failed", {
+      thread: makeThreadResponse({ id: "thr_1", status: "error" }),
+      error: null,
+    });
+    expect(await call("listLifecycle", {})).toEqual(manual);
+  });
+
   it("preserves a later manual snooze when cancelling Continue", async () => {
     const { call } = await setup();
     await call("scheduleLimitContinue", { threadId: "thr_1" });

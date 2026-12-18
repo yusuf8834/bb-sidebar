@@ -123,6 +123,7 @@ export function createServerPolicy(
               settledOverride: null,
               snoozedUntil: row?.snoozedUntil ?? null,
               snoozedAt: row?.snoozedAt ?? null,
+              continueMessageId: row?.continueMessageId,
             },
             false,
           );
