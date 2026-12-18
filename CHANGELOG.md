@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **What’s new** appears below the project picker when a Sidebar update includes new release notes. Read all the changes in one list or dismiss the notice. You can reopen the notes under **Settings → BB Sidebar → This device**. The first run on each device stays quiet.
+
 ### Improved
 
 - Parking or snoozing a pinned thread no longer unpins it. The thread waits on **Parked** or **Snoozed** and returns to **Pinned** in its old position when it wakes, when you resume it, or when you choose Undo. Explicit Park and Snooze still release the thread's idle agent session and unused terminals. Automatic settle and Clean still skip pinned threads, and Settle still unpins.

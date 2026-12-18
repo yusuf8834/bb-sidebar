@@ -74,6 +74,7 @@
  */
 :root,
 .light {
+  --bb-sidebar-release: var(--bb-sidebar-violet-700);
   --bb-sidebar-tone-error: var(--bb-sidebar-red-700);
   --bb-sidebar-tone-pending: var(--bb-sidebar-indigo-600);
   --bb-sidebar-tone-success: var(--bb-sidebar-emerald-700);
@@ -141,6 +142,7 @@
 }
 
 .dark {
+  --bb-sidebar-release: var(--bb-sidebar-violet-300);
   --bb-sidebar-tone-error: var(--bb-sidebar-red-300);
   --bb-sidebar-tone-pending: var(--bb-sidebar-indigo-300);
   --bb-sidebar-tone-success: var(--bb-sidebar-emerald-300);
