@@ -95,13 +95,19 @@ function RowMenuContents({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [pickingSnooze, setPickingSnooze] = useState(false);
   // Archive takes the children with it, and bb leaves every idle one's agent
-  // session loaded. Release them alongside the archive. Working children are
-  // skipped, so this never interrupts a turn archive itself would not.
+  // session loaded. bb's Archive resolves before its confirmation, so this
+  // only names the threads; the server stops each one after bb reports it
+  // archived and still idle. Working children are skipped, so this never
+  // interrupts a turn archive itself would not. On an archived row the same
+  // action unarchives, which releases nothing.
   const archive = () => {
     void run("archive");
+    if (thread.archivedAt != null) return;
     const threadIds = [
       thread.id,
-      ...threads.filter((child) => child.parentThreadId === thread.id && canParkThread(child)).map((child) => child.id),
+      ...threads
+        .filter((child) => child.parentThreadId === thread.id && child.archivedAt == null && canParkThread(child))
+        .map((child) => child.id),
     ];
     void rpc.call("releaseRuntimes", { threadIds }).catch(() => {
       void 0; // A missed release costs memory, not correctness.

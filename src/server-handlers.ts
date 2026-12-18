@@ -15,7 +15,6 @@ import type { createTitleRegenerator } from "./regenerate-title";
 import { SIDEBAR_SETTINGS_CHANNEL } from "./contract";
 import { PortDiscoveryUnsupportedError } from "./port-scan-contract";
 import { INBOX_ORDER_TAG, SIDEBAR_SETTINGS_TAG } from "./rpc-tags";
-import { runThreadTasks } from "./thread-tasks";
 
 const CATALOG_TTL_MS = 5 * 60_000;
 
@@ -242,21 +241,6 @@ export function createServerHandlers(
       // middle of, so the wake time is not worth keeping a runtime warm for.
       return { ok: true, reclaim: await reclaimShelvedThread(threadId) };
     },
-    async releaseRuntimes({ threadIds }) {
-      // bb's archive force-closes a thread's terminals but only stops its
-      // runtime when a turn is in flight, so an idle thread archived from this
-      // sidebar keeps its agent session loaded. Stopping an idle thread takes
-      // bb's release path instead. Archived threads still accept a stop, so
-      // this can race the archive, and a failure only misses a reclaim.
-      await runThreadTasks(
-        threadIds,
-        async (threadId) => {
-          await ctx.bb.sdk.threads.stop({ threadId });
-        },
-        4,
-      );
-      return { ok: true };
-    },
     async unsnooze({ threadId }) {
       clear(threadId);
       return { ok: true };
@@ -296,7 +280,6 @@ export function createServerHandlers(
     | "park"
     | "resume"
     | "snooze"
-    | "releaseRuntimes"
     | "unsnooze"
     | "acknowledgeWake"
     | "listInboxOrder"
@@ -313,6 +296,6 @@ export function createServerHandlers(
     ...handlers,
   } satisfies Omit<
     ServerHandlers,
-    "getThreadLimits" | "scheduleLimitContinue" | "cancelLimitContinue" | "listSideChats"
+    "getThreadLimits" | "scheduleLimitContinue" | "cancelLimitContinue" | "listSideChats" | "releaseRuntimes"
   >;
 }
