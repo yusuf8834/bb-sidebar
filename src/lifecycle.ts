@@ -227,9 +227,9 @@ export function waitsForScheduledContinue(
 /**
  * The shelf a thread's own sidebar row sits on.
  *
- * A pinned thread stays in Active unless the user filed it away explicitly:
- * that keeps a shelf change visible while bb's unpin update propagates, and
- * the pin RPC clears these rows when pinning succeeds. A child shown inside
+ * A pin prevents automatic settling. Explicit shelf changes take precedence
+ * while bb's unpin propagates, and a scheduled Continue keeps the native pin
+ * throughout its snooze so the thread returns in order. A child shown inside
  * its parent's row takes the parent's shelf instead (see `shelfRowIds`).
  */
 export function resolveRowShelf(

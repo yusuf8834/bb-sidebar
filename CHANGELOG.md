@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Scheduling **Continue** after a provider limit now keeps pinned threads in **Pinned**, even if you cancel the scheduled message. Unpinned threads still move to **Snoozed** ([#78](https://github.com/yusuf8834/bb-sidebar/issues/78)).
+- Scheduling **Continue** after a provider limit moves a pinned thread to **Snoozed** until the scheduled time or cancellation. It then returns to its original position in **Pinned** ([#78](https://github.com/yusuf8834/bb-sidebar/issues/78)).
 
 ## [0.3.24] - 2026-12-17
 

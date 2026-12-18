@@ -6,8 +6,8 @@ import { runThreadTasks } from "./thread-tasks";
 import { portScanContract } from "./port-scan-contract";
 import type { createServerLifecycle } from "./server-lifecycle";
 
-type QueueState = Awaited<ReturnType<ServerContext["bb"]["sdk"]["threads"]["queuedMessages"]["list"]>>[number]["state"];
-const failedState = (state: QueueState) => state === "failed_exhausted" || state === "failed_retrying";
+type QueueEntry = Awaited<ReturnType<ServerContext["bb"]["sdk"]["threads"]["queuedMessages"]["list"]>>[number];
+const failedState = (state: QueueEntry["state"]) => state === "failed_exhausted" || state === "failed_retrying";
 
 export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnType<typeof createServerLifecycle>) {
   const host = bb.hosts.experimental_client({ contract: portScanContract });
@@ -52,17 +52,33 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
   }
   bb.events.on("thread.failed", ({ thread }) => keepWaitingOnContinue(thread.id));
 
+  function isScheduledContinue(entry: QueueEntry) {
+    return (
+      entry.originPluginId === bb.pluginId &&
+      entry.sendAt !== null &&
+      entry.content.length === 1 &&
+      entry.content[0]?.type === "text" &&
+      entry.content[0].text === "Continue"
+    );
+  }
+
+  // bb's queue card and CLI can cancel Continue outside the sidebar.
+  bb.events.on("message.cancelled", async ({ entry }) => {
+    if (!isScheduledContinue(entry)) return;
+    await clearScheduledSnooze(entry);
+    threadChanged();
+  });
+
+  async function clearScheduledSnooze({ threadId, sendAt }: QueueEntry) {
+    await lifecycle.withPinParentChange(threadId, async () => {
+      if (sendAt !== null && lifecycle.readOne(threadId)?.snoozedUntil === sendAt) lifecycle.clear(threadId);
+    });
+  }
+
   async function queued(threadId: string) {
     const queue = await bb.sdk.threads.queuedMessages.list({ threadId });
     return {
-      scheduled: queue.find(
-        (entry) =>
-          entry.originPluginId === bb.pluginId &&
-          entry.sendAt !== null &&
-          entry.content.length === 1 &&
-          entry.content[0]?.type === "text" &&
-          entry.content[0].text === "Continue",
-      ),
+      scheduled: queue.find(isScheduledContinue),
       retry: queue.find((entry) => entry.payload.kind === "retry"),
     };
   }
@@ -162,8 +178,8 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
     if (sendAt <= Date.now() + 1000) return;
     await lifecycle.withPinParentChange(threadId, async () => {
       if (lifecycle.readOne(threadId)?.snoozedUntil === sendAt) return;
-      const thread = await bb.sdk.threads.get({ threadId });
-      if (thread.pinnedAt !== null) return;
+      // Snoozed takes precedence over Pinned. Keep bb's pin and sort key so
+      // waking or cancelling reveals the thread in its original position.
       lifecycle.write({
         threadId,
         settledAt: null,
@@ -230,9 +246,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
         if (!entry || entry.id !== queuedMessageId) throw new Error("This scheduled Continue is no longer queued");
         if (entry.state === "claimed") throw new Error("The scheduled Continue is already being sent");
         await bb.sdk.threads.queuedMessages.delete({ threadId, queuedMessageId });
-        await lifecycle.withPinParentChange(threadId, async () => {
-          if (lifecycle.readOne(threadId)?.snoozedUntil === entry.sendAt) lifecycle.clear(threadId);
-        });
+        await clearScheduledSnooze(entry);
         changed();
         return { ok: true as const };
       });

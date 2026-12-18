@@ -387,6 +387,16 @@ describe("scheduled Continue RPC", () => {
     expect(await call("listLifecycle", {})).toEqual({ rows: [] });
   });
 
+  it("ignores cancellation of another plugin's Continue at the same time", async () => {
+    const { call, harness, queue } = await setup();
+    await call("scheduleLimitContinue", { threadId: "thr_1" });
+    const snoozed = await call("listLifecycle", {});
+    await harness.behavior.emitThreadEvent("message.cancelled", {
+      entry: { ...queue()[0]!, id: "other", originPluginId: "another-plugin" },
+    });
+    expect(await call("listLifecycle", {})).toEqual(snoozed);
+  });
+
   it("preserves a later manual snooze when cancelling Continue", async () => {
     const { call } = await setup();
     await call("scheduleLimitContinue", { threadId: "thr_1" });
