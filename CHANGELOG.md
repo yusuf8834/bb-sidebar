@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Improved
+
+- Parking or snoozing a pinned thread no longer unpins it. The thread waits on **Parked** or **Snoozed** and returns to **Pinned** in its old position when it wakes, when you resume it, or when you choose Undo. Explicit Park and Snooze still release the thread's idle agent session and unused terminals. Automatic settle and Clean still skip pinned threads, and Settle still unpins.
+
 ### Fixed
 
 - **Archive** in a thread's right-click menu no longer stops agent sessions when you cancel bb's confirmation or the archive fails. The sidebar frees the idle sessions of the thread and its children only after bb archives them. Threads that are still working, asking a question, or have queued messages are left for bb to handle.

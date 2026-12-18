@@ -31,7 +31,9 @@ A stable thread list for [bb](https://github.com/get-bb/bb). Threads stay where 
 - Regenerate a thread title with bb's title generation and the AI service selected for thread titles
 - Name threads bb left untitled, such as those whose first prompt is shorter than five words, with up to three background attempts
 
-Park threads while waiting on someone else. Use **Park thread** in the context menu and **Resume** when ready. Parked threads have no timer and are excluded from automatic cleanup. Opening one leaves it parked; new thread activity brings it back to Active.
+Park threads while waiting on someone else. Use **Park thread** in the context menu and **Resume** when ready. Parked threads have no timer and are excluded from automatic cleanup. Opening one leaves it parked; new thread activity brings it back out of Parked.
+
+Parking or snoozing a pinned thread keeps its pin. It waits on Parked or Snoozed, then returns to Pinned in its old position when it wakes, resumes, gets new activity, or you choose Undo. Other threads return to Active. Settle still unpins.
 
 Use **Parent** in a thread's context menu to search threads in the same project, choose a parent, or select **None** to remove it. The current parent is checked; the thread itself and its descendants are excluded.
 
