@@ -81,6 +81,7 @@ const expectedRows = [
     snoozedAt: null,
   },
   {
+    revision: expect.any(String),
     threadId: "snoozed",
     parkedAt: null,
     settledAt: null,

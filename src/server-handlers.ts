@@ -38,6 +38,7 @@ export function createServerHandlers(
   const { readSidebarSettings, writeSidebarSettings } = settings;
   const { evaluatePolicies } = policy;
   const { reclaimShelvedThread } = cleanup;
+  const { guards } = lifecycle;
   const { readOne, readAll, withPinParentChange, write, clear, readInboxOrder, replaceInboxOrder, wakeAncestors } =
     lifecycle;
 
@@ -182,7 +183,11 @@ export function createServerHandlers(
       return readSidebarSettings();
     },
     async listLifecycle() {
-      return { rows: readAll() };
+      return {
+        rows: readAll().map((row) =>
+          row.snoozedUntil === null ? row : { ...row, revision: guards.snoozeRevision(row.threadId) },
+        ),
+      };
     },
     async pin({ threadId }) {
       return withPinParentChange(threadId, async () => {
@@ -206,7 +211,8 @@ export function createServerHandlers(
     // Park and Snooze keep a native pin and its sort position: the shelf row
     // outranks the pin while it lasts, and the thread returns to Pinned in its
     // old slot on wake, resume or Undo. Settle still unpins.
-    async park({ threadId }) {
+    async park({ threadId, expectedRevision }) {
+      guards.check(threadId, expectedRevision);
       write({
         threadId,
         parkedAt: Date.now(),
@@ -215,9 +221,10 @@ export function createServerHandlers(
         snoozedUntil: null,
         snoozedAt: null,
       });
-      return { ok: true, reclaim: await reclaimShelvedThread(threadId) };
+      return { ok: true, revision: guards.remember(threadId), reclaim: await reclaimShelvedThread(threadId) };
     },
-    async resume({ threadId }) {
+    async resume({ threadId, expectedRevision }) {
+      guards.check(threadId, expectedRevision);
       write({
         threadId,
         settledAt: null,
@@ -225,9 +232,10 @@ export function createServerHandlers(
         snoozedUntil: null,
         snoozedAt: null,
       });
-      return { ok: true };
+      return { ok: true, revision: guards.remember(threadId) };
     },
-    async snooze({ threadId, snoozedUntil }) {
+    async snooze({ threadId, snoozedUntil, expectedRevision }) {
+      guards.check(threadId, expectedRevision);
       const now = Date.now();
       write({
         threadId,
@@ -236,16 +244,18 @@ export function createServerHandlers(
         snoozedUntil,
         snoozedAt: now,
       });
-      // A snooze is a parked thread with a return date, and the shortest
-      // preset is half an hour. Nobody snoozes a conversation they are in the
-      // middle of, so the wake time is not worth keeping a runtime warm for.
-      return { ok: true, reclaim: await reclaimShelvedThread(threadId) };
+      // Capture the revision before cleanup yields to another shelf change.
+      return { ok: true, revision: guards.snoozeRevision(threadId), reclaim: await reclaimShelvedThread(threadId) };
     },
-    async unsnooze({ threadId }) {
+    async unsnooze({ threadId, expectedRevision }) {
+      guards.check(threadId, expectedRevision);
+      if (readOne(threadId)?.snoozedUntil == null) throw new Error("This thread is no longer snoozed.");
       clear(threadId);
-      return { ok: true };
+      return { ok: true, revision: guards.remember(threadId) };
     },
-    async acknowledgeWake({ threadId }) {
+    async acknowledgeWake({ threadId, expectedRevision }) {
+      guards.check(threadId, expectedRevision);
+      if (readOne(threadId)?.snoozedUntil == null) throw new Error("This thread is no longer snoozed.");
       // A woken snooze row is retained only to make the marker durable. Once
       // the user opens or dismisses it, the thread is ordinary active work.
       clear(threadId);

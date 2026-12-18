@@ -1,12 +1,6 @@
 import type { PluginSidebarThread, PluginSidebarThreadRowStatus } from "@get-bb/plugin-sdk/app";
 import { resolveThreadStatus } from "./bb-sdk";
-import {
-  childSubtree,
-  threadAsksForInput,
-  threadFailed,
-  threadNeedsAttention,
-  type ThreadWorking,
-} from "./child-status";
+import { childSubtree, threadNeedsAttention, type ThreadWorking } from "./child-status";
 
 /**
  * Whether a thread is working, for display: bb's own rule, from bb's status
@@ -34,8 +28,8 @@ export function isThreadWorkingForDisplay(
  *
  * The thread itself needing you, or failing, outranks its children's work:
  * that is the user's cue, so such a thread never counts as working here.
- * A descendant waiting on the user outranks the rest of the tree's work too:
- * its question shows only inside this tree, so the tree must stay in view.
+ * A question or failure in a descendant outranks the rest of the tree's work too:
+ * the alert shows inside this tree, so the tree must stay in view.
  *
  * Decides both the compact row and the Working shelf.
  */
@@ -47,7 +41,7 @@ export function isWorkingTree(
 ): boolean {
   if (threadNeedsAttention(thread)) return false;
   const descendants = childSubtree(childThreads, childrenByParent);
-  if (descendants.some(threadAsksForInput)) return false;
+  if (descendants.some(threadNeedsAttention)) return false;
   if (isWorking(thread)) return true;
-  return descendants.some((child) => !threadFailed(child) && isWorking(child));
+  return descendants.some(isWorking);
 }

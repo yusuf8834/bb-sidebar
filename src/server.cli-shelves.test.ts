@@ -144,6 +144,28 @@ describe("bb sidebar list places children on their parent's shelf", () => {
     expect(await shelves()).toEqual({ scheduled: "snoozed", "other-time": "active", "someone-else": "active" });
   });
 
+  it("keeps a thread visible while anything else is queued with Continue", async () => {
+    const wake = Date.now() + HOUR_MS;
+    const scheduled = makeQueueEntry({
+      id: "continue",
+      sendAt: wake,
+      originPluginId: "bb-sidebar",
+      content: [{ type: "text", text: "Continue", mentions: [] }],
+    });
+    const queue = [scheduled];
+    const { shelves } = await loadWith(
+      [projectThread({ id: "waiting", queuedWork: "waiting", latestAttentionAt: 50 })],
+      { waiting: { snoozedUntil: wake, snoozedAt: 60 } },
+      { waiting: queue },
+    );
+    for (const sendAt of [null, wake - 1, wake + 1]) {
+      queue.push(makeQueueEntry({ id: "other", sendAt }));
+      expect(await shelves()).toEqual({ waiting: "active" });
+      queue.pop();
+      expect(await shelves()).toEqual({ waiting: "snoozed" });
+    }
+  });
+
   it("lists a snoozed thread as Active when its limit lookup fails", async () => {
     const wake = Date.now() + HOUR_MS;
     const threads = [projectThread({ id: "waiting", status: "error", queuedWork: "waiting", latestAttentionAt: 50 })];
@@ -182,6 +204,33 @@ describe("bb sidebar list places children on their parent's shelf", () => {
       "pinned-settled": { settledAt: 100, settledOverride: "settled" },
     });
     expect(await shelves()).toEqual({ pinned: "active", "pinned-settled": "settled" });
+  });
+});
+
+it("keeps a replacement snooze made while CLI unsnooze is checking the queue", async () => {
+  const threadId = "waiting";
+  const wake = Date.now() + HOUR_MS;
+  const { harness } = await loadWith([projectThread({ id: threadId, queuedWork: "waiting", latestAttentionAt: 50 })], {
+    waiting: { snoozedUntil: wake, snoozedAt: 60 },
+  });
+  const replacement = wake + HOUR_MS;
+  harness.inspection.sdk.stub("threads.queuedMessages.list", async () => {
+    await harness.behavior.callRpc("snooze", { threadId, snoozedUntil: replacement });
+    return [
+      makeQueueEntry({
+        threadId,
+        sendAt: replacement,
+        originPluginId: "bb-sidebar",
+        content: [{ type: "text", text: "Continue", mentions: [] }],
+      }),
+    ];
+  });
+  expect(await harness.behavior.runCli(["unsnooze", "--thread", threadId])).toMatchObject({
+    exitCode: 1,
+    stderr: expect.stringContaining("changed"),
+  });
+  expect(await harness.behavior.callRpc("listLifecycle", {})).toMatchObject({
+    rows: [{ threadId, snoozedUntil: replacement }],
   });
 });
 

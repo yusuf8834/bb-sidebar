@@ -1,3 +1,4 @@
+import { createShelfGuards } from "./server-shelf-guards";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { ServerContext } from "./server-context";
 import type { SettledOverride } from "./auto-settle";
@@ -55,6 +56,7 @@ function lifecycleRow(row: LifecycleDbRow): StoredLifecycleRow {
 }
 
 export function createServerLifecycle(ctx: ServerContext) {
+  const guards = createShelfGuards();
   const readAll = (): StoredLifecycleRow[] =>
     (ctx.db.prepare(selectLifecycle).all() as LifecycleDbRow[]).map(lifecycleRow);
 
@@ -86,6 +88,7 @@ export function createServerLifecycle(ctx: ServerContext) {
         row.parkedAt ?? null,
         row.continueMessageId ?? null,
       );
+    guards.changed(row.threadId);
     if (publish) {
       ctx.bb.rpc.experimental_invalidate([LIFECYCLE_TAG]);
     }
@@ -100,9 +103,10 @@ export function createServerLifecycle(ctx: ServerContext) {
     ctx.bb.rpc.experimental_invalidate([LIFECYCLE_TAG]);
   };
 
-  const clear = (threadId: string): void => {
+  const clear = (threadId: string, publish = true): void => {
     ctx.db.prepare(`DELETE FROM thread_lifecycle WHERE thread_id = ?`).run(threadId);
-    ctx.bb.rpc.experimental_invalidate([LIFECYCLE_TAG]);
+    guards.changed(threadId);
+    if (publish) ctx.bb.rpc.experimental_invalidate([LIFECYCLE_TAG]);
   };
 
   const clearSettlingState = (threadId: string): boolean => {
@@ -111,7 +115,7 @@ export function createServerLifecycle(ctx: ServerContext) {
       return false;
     }
     if (row.snoozedUntil === null) {
-      ctx.db.prepare(`DELETE FROM thread_lifecycle WHERE thread_id = ?`).run(threadId);
+      clear(threadId, false);
     } else {
       write(
         {
@@ -182,7 +186,7 @@ export function createServerLifecycle(ctx: ServerContext) {
         // Reversing an automatic rule is not new child activity. Keep the
         // user's manual shelf choice, including older parent-only settles.
         if (automaticOnly && (row.settledOverride != null || row.parkedAt != null || row.snoozedUntil != null)) break;
-        ctx.db.prepare(`DELETE FROM thread_lifecycle WHERE thread_id = ?`).run(id);
+        clear(id, false);
         ids.push(id);
       }
       return ids;
@@ -433,6 +437,7 @@ export function createServerLifecycle(ctx: ServerContext) {
   };
 
   return {
+    guards,
     readAll,
     readOne,
     write,

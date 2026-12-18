@@ -150,6 +150,8 @@ Wired tests deliver invalidations through `flush()`; app tests use
 - `server-settings`: settings reads, writes, and legacy import.
 - `server-lifecycle`: lifecycle rows, shelves, ancestor wakes, inbox order,
   thread loading, and locks for pin/parent changes.
+- `server-shelf-guards`: revisions for Undo and Woke dismissal. Route lifecycle
+  row changes through `write` or `clear` to invalidate stale actions.
 - `server-project-icons`: icon resolution, caches, overrides, and uploads.
 - `server-project-colors`: project color reads and writes.
 - `server-project-management`: project names, paths, and removal.

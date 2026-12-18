@@ -33,6 +33,18 @@ describe("bb sidebar CLI", () => {
     expect(await harness.behavior.callRpc("listLifecycle", {})).toEqual({ rows: [] });
   });
 
+  it.each(["park", "settle"])("rejects unsnooze after %s without clearing the shelf", async (method) => {
+    const { behavior } = await loadPlugin();
+    const input = { threadId: "thr_1" };
+    await behavior.callRpc(method, input);
+    const before = await behavior.callRpc("listLifecycle", {});
+    expect(await behavior.runCli(["unsnooze"], input)).toMatchObject({
+      exitCode: 1,
+      stderr: expect.stringContaining("bb sidebar resume"),
+    });
+    expect(await behavior.callRpc("listLifecycle", {})).toEqual(before);
+  });
+
   it("resumes each shelf the way the sidebar does", async () => {
     const harness = await loadPlugin();
     await harness.behavior.runCli(["park", "--thread", "thr_1"]);

@@ -137,7 +137,7 @@ export function createServerPolicy(
             false,
           );
         } else {
-          ctx.db.prepare(`DELETE FROM thread_lifecycle WHERE thread_id = ?`).run(threadId);
+          lifecycle.clear(threadId, false);
         }
       }
     },

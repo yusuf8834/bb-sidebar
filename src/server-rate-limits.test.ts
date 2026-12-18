@@ -378,7 +378,8 @@ describe("scheduled Continue RPC", () => {
   it("leaves an acknowledged wake in Active when the limit fails again", async () => {
     const { call, harness } = await setup();
     await call("scheduleLimitContinue", { threadId: "thr_1" });
-    await call("acknowledgeWake", { threadId: "thr_1" });
+    const { rows } = (await call("listLifecycle", {})) as { rows: { revision: string }[] };
+    await call("acknowledgeWake", { threadId: "thr_1", expectedRevision: rows[0]!.revision });
     await harness.behavior.emitThreadEvent("thread.failed", {
       thread: makeThreadResponse({ id: "thr_1", status: "error" }),
       error: null,
@@ -416,12 +417,20 @@ describe("scheduled Continue RPC", () => {
     const { call, harness, queue } = await setup();
     await call("scheduleLimitContinue", { threadId: "thr_1" });
     const entry = queue()[0]!;
-    const wait = await call("listLifecycle", {});
+    const {
+      rows: [wait],
+    } = (await call("listLifecycle", {})) as { rows: [{ revision: string }] };
     const reloaded = await harness.lifecycle.reload(plugin);
     disposers.push(() => reloaded.harness.lifecycle.dispose());
     const { callRpc, emitThreadEvent } = reloaded.harness.behavior;
     await emitThreadEvent("message.cancelled", { entry: { ...entry, id: "old" } });
-    expect(await callRpc("listLifecycle", {})).toEqual(wait);
+    const after = (await callRpc("listLifecycle", {})) as { rows: [{ revision: string }] };
+    expect(after).toEqual({ rows: [{ ...wait, revision: expect.any(String) }] });
+    expect(after.rows[0].revision).not.toBe(wait.revision);
+    await expect(
+      callRpc("acknowledgeWake", { threadId: entry.threadId, expectedRevision: wait.revision }),
+    ).rejects.toThrow(/changed/i);
+    expect(await callRpc("listLifecycle", {})).toEqual(after);
     await emitThreadEvent("message.cancelled", { entry });
     expect(await callRpc("listLifecycle", {})).toEqual({ rows: [] });
   });
@@ -615,6 +624,7 @@ describe("bb's queued provider retry", () => {
     setQueue([...queue(), retryRow()]);
     const both = await limits(call);
     expect(both?.scheduled?.id).toBe("continue_1");
+    expect(both?.scheduled?.hasOtherMessages).toBe(true);
     expect(both?.retry?.id).toBe("retry_1");
     await call("cancelLimitContinue", { threadId: "thr_1", queuedMessageId: "retry_1" });
     expect(await call("listLifecycle", {})).toEqual(snoozed);

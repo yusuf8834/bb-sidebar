@@ -112,8 +112,7 @@ function mount({
 }
 
 describe("sidebar rate-limit recovery", () => {
-  async function mountLimitedThread(isPinned: boolean) {
-    const now = Date.now();
+  async function mountLimitedThread(isPinned: boolean, now = Date.now()) {
     const limited = thread({
       id: "limited",
       isPinned,
@@ -177,6 +176,39 @@ describe("sidebar rate-limit recovery", () => {
     wired.mount();
     return { wired, queue };
   }
+
+  it("reveals a second queued message immediately and returns to Snoozed when it is cancelled", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-10-26T21:59:00Z") });
+    const { wired, queue } = await mountLimitedThread(false);
+    await wired.advance(0);
+    fireEvent.click(screen.getByRole("button", { name: "Continue at 5pm for Limited work" }));
+    await wired.advance(0);
+    expect(screen.getByRole("region", { name: "Snoozed" })).toBeDefined();
+    const entry = makeQueueEntry({ threadId: "limited", id: "ordinary", sendAt: null });
+    queue.push(entry);
+    await wired.harness.behavior.emitThreadEvent("message.queued", { entry });
+    await wired.advance(1100);
+    expect(screen.queryByRole("region", { name: "Snoozed" })).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Active" })).getByText("Limited work")).toBeDefined();
+    queue.pop();
+    await wired.harness.behavior.emitThreadEvent("message.cancelled", { entry });
+    await wired.advance(1100);
+    expect(screen.getByRole("region", { name: "Snoozed" })).toBeDefined();
+  });
+
+  it("keeps an old thread out of Inactive when scheduling Continue alongside an existing message", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-10-26T21:59:00Z") });
+    const { wired, queue } = await mountLimitedThread(false, Date.now() - 7 * 86_400_000);
+    queue.push(makeQueueEntry({ threadId: "limited", id: "ordinary", sendAt: null }));
+    await wired.advance(0);
+    await wired.call("scheduleLimitContinue", { threadId: "limited", sendAt: Date.now() + 3_600_000 });
+    expect(await wired.call("listLifecycle")).toMatchObject({
+      rows: [{ threadId: "limited", continueMessageId: "continue_1" }],
+    });
+    await wired.advance(0);
+    expect(queue).toHaveLength(2);
+    expect(within(screen.getByRole("region", { name: "Active" })).getByText("Limited work")).toBeDefined();
+  });
 
   it("offers Wake Undo for a manual snooze replacing Continue at exactly the same time", async () => {
     vi.useFakeTimers({ now: Date.parse("2026-10-26T21:59:00Z") });

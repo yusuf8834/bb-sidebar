@@ -31,6 +31,22 @@ test("park and resume persist across reload", async ({ page, request }) => {
   await expect(link(page, thread.title, "Parked")).toHaveCount(0);
 });
 
+test("a stale Park Undo preserves a newer Snooze from another client", async ({ page, request }) => {
+  const { id: threadId, title } = fixture.threads[0];
+  await (await menu(page, title)).getByRole("menuitem", { name: "Park thread", exact: true }).click();
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await undo.hover();
+  const snoozedUntil = Date.now() + 3_600_000;
+  await rpc(request, "snooze", { threadId, snoozedUntil });
+  await undo.click();
+  await expect(page.getByText(/newer shelf choice was kept/)).toBeVisible();
+  await expand(page, "Snoozed");
+  await expect(link(page, title, "Snoozed")).toBeVisible();
+  expect((await rpc(request, "listLifecycle")).rows.find((row) => row.threadId === threadId)?.snoozedUntil).toBe(
+    snoozedUntil,
+  );
+});
+
 test("Clean preview shows zero resources and empty cleanup changes nothing", async ({ page, request }) => {
   const thread = fixture.threads[0];
   await (await menu(page, thread.title)).getByRole("menuitem", { name: "Settle", exact: true }).click();

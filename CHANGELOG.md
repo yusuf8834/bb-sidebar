@@ -8,6 +8,10 @@
 
 ### Fixed
 
+- Questions, unread failures and failed sends keep a thread in **Active**, even when it is old or the alert comes from a nested thread.
+- An old **Undo** or **Dismiss Woke marker** can no longer overwrite a newer shelf choice.
+- Scheduled **Continue** keeps a thread in **Snoozed** only while it is the only queued message. Adding another message or retry brings the thread back into view.
+- `bb sidebar unsnooze` leaves Parked and Settled threads alone and suggests `bb sidebar resume` instead.
 - **Archive** in a thread's right-click menu no longer stops agent sessions when you cancel bb's confirmation or the archive fails. The sidebar frees the idle sessions of the thread and its children only after bb archives them. Threads that are still working, asking a question, or have queued messages are left for bb to handle.
 - Scheduling **Continue** after a provider limit moves a pinned thread to **Snoozed** until the scheduled time or cancellation. It then returns to its original position in **Pinned** ([#78](https://github.com/yusuf8834/bb-sidebar/issues/78)). **Wake now** brings the thread back early and leaves Continue queued. Use **Cancel** to stop the send.
 

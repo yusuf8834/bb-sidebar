@@ -47,7 +47,8 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
   // `thread.failed`, so its own queue events refresh the warning.
   for (const event of ["message.queued", "message.dispatched", "message.cancelled"] as const) {
     bb.events.on(event, ({ entry }) => {
-      if (entry.payload.kind === "retry") threadChanged();
+      // Adding another message can leave queuedWork at "waiting" throughout.
+      if (entry.payload.kind === "retry" || lifecycle.readOne(entry.threadId)?.snoozedUntil != null) threadChanged();
     });
   }
   bb.events.on("thread.failed", ({ thread }) => keepWaitingOnContinue(thread.id));
@@ -78,19 +79,25 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
   async function queued(threadId: string) {
     const queue = await bb.sdk.threads.queuedMessages.list({ threadId });
     return {
+      count: queue.length,
       scheduled: queue.find(isScheduledContinue),
       retry: queue.find((entry) => entry.payload.kind === "retry"),
     };
   }
 
-  async function scheduledContinue(threadId: string) {
-    return (await queued(threadId)).scheduled;
+  function scheduleState(entry: QueueEntry, count: number) {
+    return {
+      id: entry.id,
+      sendAt: entry.sendAt!,
+      failed: failedState(entry.state),
+      ...(count > 1 && { hasOtherMessages: true }),
+    };
   }
 
   async function read(threadId: string): Promise<ThreadRecoveryState | null> {
     const thread = await bb.sdk.threads.get({ threadId });
     if (thread.archivedAt !== null || thread.deletedAt !== null) return null;
-    const { scheduled, retry } = await queued(threadId);
+    const { scheduled, retry, count } = await queued(threadId);
     let limit: ThreadLimitState | null = null;
     if (thread.status === "error" || scheduled || retry) {
       const events = await bb.sdk.threads.events.list({
@@ -124,7 +131,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
       message: limit?.message ?? "Continue scheduled after the provider limit resets",
       resetsAt: limit?.resetsAt ?? null,
       timeZone: limit?.timeZone ?? null,
-      scheduled: { id: scheduled.id, sendAt: scheduled.sendAt!, failed: failedState(scheduled.state) },
+      scheduled: scheduleState(scheduled, count),
       retry: retryState,
     };
   }
@@ -140,7 +147,8 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
     if (controller.signal.aborted || !lifecycle.readOne(threadId)?.continueMessageId) return;
     try {
       await withLock(threadId, async () => {
-        const entry = await scheduledContinue(threadId);
+        const { scheduled: entry, count } = await queued(threadId);
+        if (count !== 1) return;
         if (!entry?.sendAt || entry.sendAt <= Date.now() || entry.state !== "scheduled") return;
         const events = await bb.sdk.threads.events.list({
           threadId,
@@ -211,12 +219,12 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
       return withLock(threadId, async () => {
         const limit = limitOf(await read(threadId));
         if (!limit) throw new Error("This thread is no longer stopped by a provider limit");
-        const existing = await scheduledContinue(threadId);
+        const { scheduled: existing, count } = await queued(threadId);
         if (existing) {
           if (!failedState(existing.state)) await snoozeScheduled(threadId, existing.sendAt!, existing.id);
           return {
             ...limit,
-            scheduled: { id: existing.id, sendAt: existing.sendAt!, failed: failedState(existing.state) },
+            scheduled: scheduleState(existing, count),
           };
         }
         // bb already resends the failed turn; a Continue on top of it would start a second turn.
@@ -239,7 +247,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
         } finally {
           changed();
         }
-        return { ...limit, scheduled: { id: result.queuedMessage.id, sendAt: at, failed: false } };
+        return { ...limit, scheduled: scheduleState(result.queuedMessage, count + 1) };
       });
     },
     /** Cancels the sidebar's own scheduled Continue, or bb's queued retry of the limited turn. */

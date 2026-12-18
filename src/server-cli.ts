@@ -192,12 +192,26 @@ export function createServerCli(
         },
       }),
       unsnooze: cliCommand({
-        summary: "Return a snoozed thread to Active now",
+        summary: "Wake a snoozed thread now. Use resume for Parked or Settled threads.",
         options: threadOption,
         run: ({ options }, ctx) => {
           const threadId = targetThread(options.thread, ctx);
           return act(async () => {
-            await handlers.unsnooze({ threadId });
+            // Parked and Settled threads need no queue or tree lookup.
+            const snoozed = readOne(threadId)?.snoozedUntil != null;
+            const revision = snoozed ? lifecycle.guards.snoozeRevision(threadId) : undefined;
+            const placed = snoozed ? (await loadShelves()).byId.get(threadId) : undefined;
+            if (placed?.shelf !== "snoozed" || placed.rowThread.id !== threadId) {
+              const owner = placed?.rowThread.id ?? threadId;
+              throw new PluginCliError(
+                owner === threadId ? `${threadId} is not snoozed` : `${threadId} is nested under ${owner}`,
+                {
+                  code: "action_failed",
+                  hint: `To bring the thread back, use bb sidebar resume --thread ${owner}`,
+                },
+              );
+            }
+            await handlers.unsnooze({ threadId, expectedRevision: revision });
             return `unsnoozed ${threadId}`;
           });
         },
