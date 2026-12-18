@@ -94,7 +94,7 @@ export function ThreadInboxView({
     );
   const { pinned, inbox, working, inactive, snoozed, parked, settled } = shelves;
   return (
-    <div data-bb-sidebar-root="" className="flex min-h-0 flex-1 flex-col">
+    <div data-bb-sidebar-root="" className="relative flex min-h-0 flex-1 flex-col">
       {/* Project scope is plugin-owned; New thread lives in bb's chrome. */}
       <ProjectScopeControls scope={scope} pins={pins} onToggleScope={toggleScope} machineFilter={machineFilter} />
 

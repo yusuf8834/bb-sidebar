@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Choose a **Settle animation** in **Thread behavior**. Keep the green sweep, try seven new animations, or choose **Random** to pick one each time you settle a thread. Reduced motion skips the animations.
+
 ### Fixed
 
 - **Archive** in a thread's right-click menu no longer stops agent sessions when you cancel bb's confirmation or the archive fails. The sidebar frees the idle sessions of the thread and its children only after bb archives them. Threads that are still working, asking a question, or have queued messages are left for bb to handle.

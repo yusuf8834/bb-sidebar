@@ -35,16 +35,7 @@ import { MachineIcon } from "./MachineIcon";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { useRowStatusRuns } from "./useLifecycle";
 import { projectIconUrl as iconUrl } from "./project-icons";
-import "./settle-button.css";
-
-/** How long the settle sweep plays before the thread actually moves. */
-const SETTLE_SWEEP_MS = 520;
-/** A settle that worked has unmounted the card by now; one that failed has not. */
-const SETTLE_RECOVER_MS = 4_000;
-
-function shouldAnimateSettle(): boolean {
-  return typeof window.matchMedia === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+import { useSettleAnimation } from "./useSettleAnimation";
 
 export interface ThreadReorderControls {
   disabled: boolean;
@@ -104,14 +95,12 @@ export function ThreadCard({
     settledThreadIds,
     childrenByParentId: childrenByParent,
   } = useInboxEnvironment();
-  const { onNavigate, parkThread, settleThread, snoozeThread, acknowledgeWake, toggleChildExpansion } =
-    useInboxActions();
+  const { onNavigate, parkThread, snoozeThread, acknowledgeWake, toggleChildExpansion } = useInboxActions();
   const { now } = useInboxActivity();
   const provider = providerById.get(thread.providerId) ?? null;
   const projectName = projectNameById.get(thread.projectId) ?? null;
   const projectIconUrl = iconUrl(thread.projectId, projectIconRevision);
   const onPark = () => parkThread(thread);
-  const onSettle = () => settleThread(thread);
   const onSnooze = (until: number) => snoozeThread(thread, until);
   const onAcknowledgeWake = () => acknowledgeWake(thread.id);
   const onToggleChildren = () => toggleChildExpansion(thread.id);
@@ -166,28 +155,9 @@ export function ThreadCard({
   }, [thread.id]);
   const compactAtRenameStart = useRef(false);
   const [isSnoozeOpen, setIsSnoozeOpen] = useState(false);
-  const [isSettling, setIsSettling] = useState(false);
-  const settleTimer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
-    },
-    [],
-  );
-  // The sweep plays before the settle is sent, so the row leaves in its
-  // finished state instead of vanishing under the cursor.
-  const startSettle = () => {
-    if (isSettling) return;
-    if (!shouldAnimateSettle()) {
-      onSettle();
-      return;
-    }
-    setIsSettling(true);
-    settleTimer.current = window.setTimeout(() => {
-      onSettle();
-      settleTimer.current = window.setTimeout(() => setIsSettling(false), SETTLE_RECOVER_MS);
-    }, SETTLE_SWEEP_MS);
-  };
+  const { effect, startSettle } = useSettleAnimation(thread, rowRef);
+  const isSettling = !!effect;
+  const decoration = effect === "sweep" ? <span aria-hidden="true" className="bb-sidebar-settle-sweep" /> : null;
   // The sweep keeps the actions up, as an open snooze menu does, so the check
   // it starts from does not disappear when the cursor leaves the row.
   const holdParkActions = isSnoozeOpen || isSettling;
@@ -290,7 +260,7 @@ export function ThreadCard({
                 if (isWoke) onAcknowledgeWake();
                 onNavigate();
               }}
-              rowProps={{ "data-parent-card": "", "data-settling": isSettling ? "" : undefined }}
+              rowProps={{ "data-parent-card": "", "data-settling": effect }}
               linkProps={{
                 draggable: false,
                 "aria-keyshortcuts": rowKeyshortcuts(shortcut?.ariaKeyshortcuts, !!reorder),
@@ -305,7 +275,7 @@ export function ThreadCard({
                   reorder && !reorder.disabled ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
                 ),
               }}
-              beforeContent={isSettling ? <span aria-hidden="true" className="bb-sidebar-settle-sweep" /> : null}
+              beforeContent={decoration}
               fadeContent
               trailing={
                 <span className="pointer-events-none relative flex shrink-0 items-center gap-1.5">
@@ -335,7 +305,7 @@ export function ThreadCard({
           ) : (
             <div
               data-parent-card=""
-              data-settling={isSettling ? "" : undefined}
+              data-settling={effect}
               className={cn(
                 "group/card relative rounded-md px-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none",
                 compact ? "flex h-8 items-center gap-2 text-xs" : "py-2",
@@ -347,7 +317,7 @@ export function ThreadCard({
                 reorder?.isDragging && DRAG_LIFT_CLASS,
               )}
             >
-              {isSettling ? <span aria-hidden="true" className="bb-sidebar-settle-sweep" /> : null}
+              {decoration}
               {showProject && projectName ? <ProjectStripe projectId={thread.projectId} view={stripeView} /> : null}
               <ThreadDetailsTooltip thread={thread} disabled={isRenaming || !!reorder?.isDragging} {...workflow.card}>
                 <a

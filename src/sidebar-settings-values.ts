@@ -10,6 +10,23 @@ export type ChildThreadSortDirection = (typeof CHILD_THREAD_SORT_DIRECTIONS)[num
 export const CHILD_THREAD_ICON_STYLES = ["disc", "provider"] as const;
 export type ChildThreadIconStyle = (typeof CHILD_THREAD_ICON_STYLES)[number];
 
+export const SETTLE_ANIMATIONS = [
+  "sweep",
+  "ink",
+  "tube",
+  "stamp",
+  "crane",
+  "crew",
+  "event-horizon",
+  "paperwork",
+] as const;
+export const SETTLE_CHOICES = [...SETTLE_ANIMATIONS, "random"] as const;
+export type SettleChoice = (typeof SETTLE_CHOICES)[number];
+
+export function settleChoiceOf(value: unknown): SettleChoice {
+  return oneOf(SETTLE_CHOICES, value, DEFAULT_SIDEBAR_SETTINGS.settleAnimation);
+}
+
 export const THREAD_DISPLAYS = ["full", "compact-working", "compact-all"] as const;
 export type ThreadDisplay = (typeof THREAD_DISPLAYS)[number];
 
@@ -22,6 +39,7 @@ export interface ChildThreadSort {
 }
 
 export interface SidebarSettingsValues {
+  settleAnimation: SettleChoice;
   snoozePresets: string;
   inactiveThreadsEnabled: boolean;
   inactiveAfterHours: number;
@@ -64,6 +82,7 @@ export interface SidebarSettingsValues {
 }
 
 export const DEFAULT_SIDEBAR_SETTINGS: SidebarSettingsValues = {
+  settleAnimation: "sweep",
   snoozePresets: DEFAULT_SNOOZE_PRESET_CONFIG,
   inactiveThreadsEnabled: true,
   inactiveAfterHours: DEFAULT_INACTIVE_AFTER_HOURS,

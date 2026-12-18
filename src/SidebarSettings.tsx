@@ -31,6 +31,7 @@ const SECTION_BY_SETTING: Record<keyof SidebarSettingsValues, string> = {
   inactiveThreadsEnabled: "Sidebar layout",
   inactiveAfterHours: "Sidebar layout",
   keepUnreadThreadsActive: "Sidebar layout",
+  settleAnimation: "Thread behavior",
   snoozePresets: "Thread behavior",
   autoSettleInactive: "Thread behavior",
   autoSettleAfterDays: "Thread behavior",

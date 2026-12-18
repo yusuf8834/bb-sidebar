@@ -3,6 +3,7 @@ import {
   childThreadSettingsOf,
   DEFAULT_SIDEBAR_SETTINGS,
   projectColorDisplayOf,
+  settleChoiceOf,
   threadDisplayOf,
   type SidebarSettingsValues,
 } from "../sidebar-settings-values";
@@ -52,6 +53,7 @@ export function decodeSettingsCache(input: unknown): SidebarSettingsValues | nul
   return currentSettingsOnly({
     ...value,
     ...childThreadSettingsOf(filled),
+    settleAnimation: settleChoiceOf(value.settleAnimation),
     threadDisplay: threadDisplayOf(value),
     compactProjectIconOnly: value.compactProjectIconOnly === true,
     keepPinnedThreadsFull: value.keepPinnedThreadsFull === true,
