@@ -27,8 +27,7 @@ export function safeSetItem(key: string, value: string, storage: "local" | "sess
   } catch (error) {
     if (!isQuotaExceededError(error)) return false;
 
-    // A release acknowledgement may only clear its own stale version. A missing
-    // version starts quietly, so a full device won't replay the dismissed notice.
+    // A release acknowledgement may only clear its own stale version.
     const candidates = key === STORAGE_KEYS.whatsNew.key ? [] : PLUGIN_STORAGE_KEYS;
 
     // Retry after each eviction so higher-priority preferences survive as

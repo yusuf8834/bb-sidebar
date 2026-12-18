@@ -3,6 +3,7 @@ import { Icon } from "./components/Icon";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./components/Popover";
 import { BROWSER_EVENTS } from "./lib/browser-events";
 import { releaseChanges, releaseVersion } from "./lib/release-notes";
+import { readStorageRaw } from "./lib/storage-codec";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { usePersistedPreference, type PreferenceCodec } from "./lib/use-persisted-preference";
 import { cn } from "./lib/utils";
@@ -92,10 +93,16 @@ export function WhatsNew(props: WhatsNewProps) {
   const [dismissed, setDismissed] = useState(false);
   const outside = useRef(false);
 
-  // New devices and the first rollout start quietly. Settings always offers the notes.
+  // v0.3.24 saved these even at their defaults. Check before the inbox effects
+  // write them on a fresh device. Settings can mount before the inbox, too.
+  const [initialVersion] = useState(() => {
+    if (readStorageRaw(STORAGE_KEYS.whatsNew.key) !== null) return releaseVersion;
+    const usedInbox = readStorageRaw(STORAGE_KEYS.activeSort.key) || readStorageRaw(STORAGE_KEYS.shelfExpansion.key);
+    return usedInbox ? "0.3.24" : releaseVersion;
+  });
   useEffect(() => {
-    if (seen === null) setSeen((current) => current ?? releaseVersion);
-  }, [seen, setSeen]);
+    if (seen === null) setSeen((current) => current ?? initialVersion);
+  }, [seen, setSeen, initialVersion]);
 
   const acknowledge = () => {
     setDismissed(true);

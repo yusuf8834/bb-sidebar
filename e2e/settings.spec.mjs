@@ -33,13 +33,16 @@ test("sidebar settings change snooze shortcuts and persist after reload", async 
 test("What's new opens one list after an update and stays available in settings", async ({ page, request }) => {
   await reset(request);
   await page.addInitScript(() => {
-    const key = "bb-sidebar:whats-new:v1";
-    if (localStorage.getItem(key) === null) localStorage.setItem(key, "0.3.9");
+    // v0.3.24 saved the default sort but had no release marker.
+    localStorage.setItem("bb-sidebar:active-sort:v1", "manual");
   });
   await open(page, { width: 280 });
   const sidebar = page.locator("[data-bb-sidebar-root]");
   const notice = sidebar.getByRole("button", { name: /^What’s new v/ });
   const reader = page.getByRole("dialog", { name: /^What’s new in BB Sidebar/ });
+  await expect(notice).toBeVisible();
+  await page.reload();
+  await expect(notice).toBeVisible();
   await notice.focus();
   await page.keyboard.press("Enter");
   await expect(reader).toBeInViewport({ ratio: 0.99 });

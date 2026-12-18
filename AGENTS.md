@@ -213,6 +213,24 @@ access are checked by `src/storage-keys.test.ts`.
   annotations except in `ports-host.test.ts` (Vitest's `importOriginal`;
   regular imports there still need type-only syntax when used only as types).
 
+## Sidebar releases and What’s new
+
+- Keep user-visible changes under `[Unreleased]` in `CHANGELOG.md`. At release
+  time, use that section as the source for both the GitHub release and the
+  in-app highlights. Check the final list of changes before tagging.
+- For a release worth announcing, update `src/lib/release-notes.ts` in the
+  release commit. Set `releaseVersion` to the tag without the leading `v` and
+  replace `releaseChanges` with concise highlights. Give each change an existing
+  icon, a short title and a sentence explaining what users can do or what
+  changed. The plugin bundles this list and links to the matching GitHub
+  release. It does not fetch or parse release notes at runtime.
+- For maintenance releases with nothing to announce, leave both values alone.
+  This keeps the previous notes in Settings and respects earlier dismissals.
+- Before publishing, check a fresh profile (quiet) and an upgrade (one notice).
+  After opening the notice or choosing ×, reload and confirm it stays hidden.
+  Reopen the list under **Settings → BB Sidebar → This device** and check that
+  the GitHub link targets the intended tag.
+
 ## bb versions: daily check and bump pull request
 
 bb ships a stable release about weekly and a nightly daily. Two scheduled

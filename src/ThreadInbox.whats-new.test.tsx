@@ -31,12 +31,44 @@ function openSettings() {
 it.each([null, "broken", releaseVersion, "99.0.0"])(
   "stays quiet with saved version %s and never downgrades it",
   (saved) => {
-    if (saved !== null) localStorage.setItem(key, saved);
+    if (saved !== null) {
+      localStorage.setItem(STORAGE_KEYS.activeSort.key, "manual");
+      localStorage.setItem(key, saved);
+    }
     render([]);
     expect(screen.queryByRole("button", notice)).toBeNull();
     expect(localStorage.getItem(key)).toBe(saved === "99.0.0" ? saved : releaseVersion);
   },
 );
+
+it("keeps a fresh inbox quiet after its default preferences have been saved", () => {
+  const slot = render([]);
+  expect(localStorage.getItem(STORAGE_KEYS.activeSort.key)).toBe("manual");
+  expect(localStorage.getItem(STORAGE_KEYS.shelfExpansion.key)).toBeTruthy();
+  slot.lifecycle.unmount();
+  render([]);
+  expect(screen.queryByRole("button", notice)).toBeNull();
+});
+
+it("offers the first announcement to existing users until they dismiss it", () => {
+  localStorage.setItem(STORAGE_KEYS.activeSort.key, "manual");
+  const slot = render([]);
+  expect(screen.getByRole("button", notice).textContent).toContain(releaseVersion);
+  slot.lifecycle.unmount();
+  const next = render([]);
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss until the next release" }));
+  expect(localStorage.getItem(key)).toBe(releaseVersion);
+  next.lifecycle.unmount();
+  render([]);
+  expect(screen.queryByRole("button", notice)).toBeNull();
+});
+
+it.each([true, false])("recognizes a previous inbox (%s) when Settings loads first", async (existing) => {
+  if (existing) localStorage.setItem(STORAGE_KEYS.shelfExpansion.key, JSON.stringify({ pinned: true }));
+  await openSettings();
+  render([]);
+  expect(Boolean(screen.queryByRole("button", notice))).toBe(existing);
+});
 
 it("shows all changes together after skipping releases and acknowledges the whole list on open", async () => {
   localStorage.setItem(key, "0.3.9");
@@ -123,7 +155,10 @@ it("keeps the notice dismissed for this mount when writes are blocked", () => {
 it.each([null, "0.3.9"])("keeps pinned filters after a full-storage version write from %s", async (previous) => {
   const pins = STORAGE_KEYS.pinnedFilters.key;
   localStorage.setItem(pins, JSON.stringify([{ projects: ["proj_1"], machines: [] }]));
-  if (previous) localStorage.setItem(key, previous);
+  if (previous) {
+    localStorage.setItem(STORAGE_KEYS.activeSort.key, "manual");
+    localStorage.setItem(key, previous);
+  }
 
   // Model a full device when the version is first saved or grows by a digit.
   // Only removing the saved filter would make enough room for this write.

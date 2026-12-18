@@ -28,8 +28,8 @@ export const STORAGE_KEYS = {
   singleThreadProjectGrouping: { key: "bb-sidebar:single-thread-project-grouping:v1", evictionPriority: 72 },
   // Shelf disclosure booleans.
   shelfExpansion: { key: "bb-sidebar:shelf-expansion:v1", evictionPriority: 60 },
-  // Most recent release notes opened or dismissed on this device.
-  whatsNew: { key: "bb-sidebar:whats-new:v1", evictionPriority: 45 },
+  // Evict after both upgrade signals (shelfExpansion and activeSort) to avoid replaying a dismissal.
+  whatsNew: { key: "bb-sidebar:whats-new:v1", evictionPriority: 71 },
   // Active shelf sort mode.
   activeSort: { key: "bb-sidebar:active-sort:v1", evictionPriority: 70 },
   // Last RPC sidebar settings.
