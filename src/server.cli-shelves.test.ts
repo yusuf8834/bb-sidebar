@@ -207,6 +207,56 @@ describe("bb sidebar list places children on their parent's shelf", () => {
   });
 });
 
+function loadSnoozed(threads: ProjectThread[]) {
+  const wake = Date.now() + HOUR_MS;
+  const rows: Record<string, Row> = {};
+  const queues: Record<string, Queue> = {};
+  for (const { id, queuedWork } of threads) {
+    rows[id] = { snoozedUntil: wake, snoozedAt: 60 };
+    if (queuedWork === "waiting") {
+      queues[id] = [
+        makeQueueEntry({
+          threadId: id,
+          sendAt: wake,
+          originPluginId: "bb-sidebar",
+          content: [{ type: "text", text: "Continue", mentions: [] }],
+        }),
+      ];
+    }
+  }
+  return loadWith(threads, rows, queues);
+}
+
+describe.each(["unsnooze", "resume"])("bb sidebar %s queue lookups", (command) => {
+  it("skips all recovery reads for a manual snooze among scheduled Continues", async () => {
+    const others = Array.from({ length: 20 }, (_, index) =>
+      projectThread({ id: `other-${index}`, queuedWork: "waiting", latestAttentionAt: 50 }),
+    );
+    const threads = [projectThread({ id: "manual", latestAttentionAt: 50 }), ...others];
+    const { harness } = await loadSnoozed(threads);
+
+    expect(await harness.behavior.runCli([command, "--thread", "manual"])).toMatchObject({ exitCode: 0 });
+    for (const method of ["threads.get", "threads.queuedMessages.list", "threads.events.list"] as const) {
+      expect(harness.inspection.sdk.callsTo(method)).toHaveLength(0);
+    }
+  });
+
+  it("checks only the owning row when a child is nested under a scheduled parent", async () => {
+    const threads = [
+      projectThread({ id: "parent", queuedWork: "waiting", latestAttentionAt: 50 }),
+      projectThread({ id: "child", parentThreadId: "parent", queuedWork: "waiting", latestAttentionAt: 40 }),
+      projectThread({ id: "other", queuedWork: "waiting", latestAttentionAt: 50 }),
+    ];
+    const { harness } = await loadSnoozed(threads);
+
+    expect(await harness.behavior.runCli([command, "--thread", "child"])).toMatchObject({
+      exitCode: 1,
+      stderr: expect.stringContaining("parent"),
+    });
+    expect(harness.inspection.sdk.callsTo("threads.queuedMessages.list")).toEqual([[{ threadId: "parent" }]]);
+  });
+});
+
 it("keeps a replacement snooze made while CLI unsnooze is checking the queue", async () => {
   const threadId = "waiting";
   const wake = Date.now() + HOUR_MS;

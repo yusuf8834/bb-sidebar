@@ -3,7 +3,7 @@ import type { PluginCliContext } from "@get-bb/plugin-sdk";
 import type { ServerHandlers } from "./server-context";
 import type { ThreadRecoveryState } from "./contract";
 import { limitOf } from "./rate-limit-labels";
-import type { createServerLifecycle } from "./server-lifecycle";
+import type { CleanupThread, createServerLifecycle } from "./server-lifecycle";
 import {
   configuredSnoozePresetError,
   formatSnoozeWakeTime,
@@ -13,7 +13,7 @@ import {
   resolveRowShelf,
   waitsForScheduledContinue,
 } from "./lifecycle";
-import { placeOnRowShelves, threadStoredTitle } from "./inbox";
+import { placeOnRowShelves, shelfRowIds, threadStoredTitle } from "./inbox";
 import { ancestorsOfAskingThreads } from "./child-status";
 
 type CliHandlers = Pick<
@@ -83,23 +83,18 @@ export function createServerCli(
 ) {
   const { loadPolicyThreads, readOne, threadSignals } = lifecycle;
 
-  /**
-   * Every thread with the shelf the sidebar shows it on. The sidebar lists
-   * all projects unless the user scopes it, so the tree is resolved across
-   * projects before any filter: a child goes wherever its parent's row goes.
-   */
-  const loadShelves = async (now = Date.now()) => {
-    const threads = await loadPolicyThreads();
+  const loadShelfResolver = async (threads: CleanupThread[], candidates = threads) => {
+    const now = Date.now();
     // A child's question shows inside its parent's row, so it counts as the
     // parent's own, as it does in the sidebar.
     const asking = ancestorsOfAskingThreads(threads, (thread) => thread.hasPendingInteraction);
     // A snooze can wait on the sidebar's own scheduled Continue, which bb
     // reports as queued work. Only those threads need the limit lookup.
-    const waiting = threads.filter(
+    const waiting = candidates.filter(
       (thread) => thread.queuedWork === "waiting" && (readOne(thread.id)?.snoozedUntil ?? 0) > now,
     );
     const limits = waiting.length ? await threadLimits({ keys: waiting.map((thread) => thread.id) }) : {};
-    const placed = placeOnRowShelves(threads, (thread) => {
+    return (thread: CleanupThread) => {
       const row = readOne(thread.id) ?? undefined;
       const signals = threadSignals(thread);
       if (asking.has(thread.id)) signals.hasPendingInteraction = true;
@@ -107,8 +102,18 @@ export function createServerCli(
         signals.hasQueuedWork = false;
       }
       return resolveRowShelf(row, signals, now, thread.pinnedAt !== null);
-    });
-    return { placed, byId: new Map(placed.map((entry) => [entry.thread.id, entry] as const)) };
+    };
+  };
+
+  // Resolve the tree across projects, but only read the queue of the row
+  // that carries this thread. As in placeOnRowShelves, cycles keep their own row.
+  const loadShelf = async (threadId: string) => {
+    const threads = await loadPolicyThreads();
+    const rowId = shelfRowIds(threads).get(threadId) ?? threadId;
+    const rowThread = threads.find((thread) => thread.id === rowId);
+    if (!rowThread) return undefined;
+    const shelfOf = await loadShelfResolver(threads, [rowThread]);
+    return { rowThread, shelf: shelfOf(rowThread) };
   };
 
   return defineCli({
@@ -137,7 +142,8 @@ export function createServerCli(
           json: { type: "boolean", description: "Emit JSON: { threads, total, offset, nextOffset }" },
         },
         async run({ options }, ctx) {
-          const matching = (await loadShelves()).placed
+          const all = await loadPolicyThreads();
+          const matching = placeOnRowShelves(all, await loadShelfResolver(all))
             .filter(({ thread }) => options.all || !ctx.projectId || thread.projectId === ctx.projectId)
             .filter(({ shelf }) => !options.state || shelf === options.state)
             // Ties break by id so pages stay stable between calls.
@@ -200,7 +206,7 @@ export function createServerCli(
             // Parked and Settled threads need no queue or tree lookup.
             const snoozed = readOne(threadId)?.snoozedUntil != null;
             const revision = snoozed ? lifecycle.guards.snoozeRevision(threadId) : undefined;
-            const placed = snoozed ? (await loadShelves()).byId.get(threadId) : undefined;
+            const placed = snoozed ? await loadShelf(threadId) : undefined;
             if (placed?.shelf !== "snoozed" || placed.rowThread.id !== threadId) {
               const owner = placed?.rowThread.id ?? threadId;
               throw new PluginCliError(
@@ -244,7 +250,7 @@ export function createServerCli(
         run: ({ options }, ctx) => {
           const threadId = targetThread(options.thread, ctx);
           return act(async () => {
-            const placed = (await loadShelves()).byId.get(threadId);
+            const placed = await loadShelf(threadId);
             if (placed?.shelf === "active") return `${threadId} is already active`;
             // A child has no shelf of its own while its parent's row carries
             // it; the sidebar returns it with that row, so name it.
