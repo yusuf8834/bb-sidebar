@@ -128,7 +128,8 @@ export function createServerSettleCleanup(
   // the remaining work. The SDK has no atomic "stop only if idle" operation.
   const reclaimResources = async (
     // Only an explicit Park or Snooze of this thread may reclaim a pinned one,
-    // and only for a pin it already had: a newer pin is a newer user choice.
+    // and only for a pin strictly older than its shelf row: a newer pin, or one
+    // in the same millisecond, may be a newer user choice.
     keepsPin: boolean,
     threadId: string,
     snapshot?: CleanupThread,
@@ -148,7 +149,7 @@ export function createServerSettleCleanup(
       if (
         !ownsRow() ||
         thread === undefined ||
-        (thread.pinnedAt !== null && !(keepsPin && thread.pinnedAt <= shelvedAt)) ||
+        (thread.pinnedAt !== null && !(keepsPin && thread.pinnedAt < shelvedAt)) ||
         !canPark(threadSignals(thread)) ||
         (stillEligible && !stillEligible(thread)) ||
         (snapshot &&

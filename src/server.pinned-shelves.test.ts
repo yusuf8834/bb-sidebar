@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import {
@@ -60,6 +60,31 @@ describe("pinned threads on Parked and Snoozed", () => {
     expect(h.inspection.sdk.callsTo("terminals.close")).toEqual([[{ terminalId: "term-pinned", mode: "if-clean" }]]);
     expect(result.reclaim).toMatchObject({ stoppedRuntime: true, closedTerminals: 1 });
   });
+
+  it.each(["park", "snooze"] as const)(
+    "keeps the session and terminals of a thread pinned in the same millisecond as %s",
+    async (method) => {
+      // Same-millisecond order is unknown, so the pin may be the newer choice.
+      const at = Date.UTC(2026, 0, 1);
+      const clock = vi.spyOn(Date, "now").mockReturnValue(at);
+      try {
+        const threads = [projectThread({ id: "tie", pinnedAt: at, pinSortKey: "A" })];
+        const h = await host(threads);
+        const result = (await h.behavior.callRpc(method, shelve(method, "tie"))) as {
+          reclaim: { stoppedRuntime: boolean; closedTerminals: number };
+        };
+        await expect(h.behavior.callRpc("listLifecycle", {})).resolves.toMatchObject({
+          rows: [{ threadId: "tie", ...(method === "park" ? { parkedAt: at } : { snoozedAt: at }) }],
+        });
+        expect(h.inspection.sdk.callsTo("threads.stop")).toEqual([]);
+        expect(h.inspection.sdk.callsTo("terminals.close")).toEqual([]);
+        expect(result.reclaim).toMatchObject({ stoppedRuntime: false, closedTerminals: 0 });
+        expect(threads[0]!.pinnedAt).toBe(at);
+      } finally {
+        clock.mockRestore();
+      }
+    },
+  );
 
   it.each(["park", "snooze"] as const)("skips reclaim for a busy pinned thread on %s", async (method) => {
     const threads = [projectThread({ id: "pinned", pinnedAt: 1, status: "active" })];
