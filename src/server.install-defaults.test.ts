@@ -114,8 +114,9 @@ it("marks only quiet-thread settling for an install made after finished pull req
   const db = host.bb.storage.database();
   // Roll back the quiet-thread marker and later migrations. The two
   // auto-archive tables can be recreated in place.
+  db.exec("ALTER TABLE thread_lifecycle DROP COLUMN return_token");
   db.exec("ALTER TABLE thread_lifecycle DROP COLUMN continue_message_id");
-  db.prepare("DELETE FROM _bb_migrations WHERE id >= (SELECT MAX(id) - 3 FROM _bb_migrations)").run();
+  db.prepare("DELETE FROM _bb_migrations WHERE id >= (SELECT MAX(id) - 4 FROM _bb_migrations)").run();
   db.prepare("INSERT INTO inbox_order (thread_id, sort_index) VALUES (?, ?)").run("thr", 0);
   const upgraded = await host.harness.lifecycle.reload(plugin);
   disposers.push(() => upgraded.harness.lifecycle.dispose());

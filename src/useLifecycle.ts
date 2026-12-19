@@ -36,6 +36,7 @@ export interface LifecycleApi {
   parkBlocker(thread: PluginSidebarThread): ParkBlocker | null;
   wakeAtFor(thread: PluginSidebarThread): number | null;
   settledAtFor(thread: PluginSidebarThread): number | null;
+  returnedFor(thread: PluginSidebarThread): boolean;
   wokeFor(thread: PluginSidebarThread): boolean;
   acknowledgeWake(threadId: string): Promise<boolean>;
   parkedAtFor(thread: PluginSidebarThread): number | null;
@@ -121,10 +122,23 @@ function runningRowStatusThread(
  * move its row without waiting for an unrelated re-render, and re-reading the
  * clock during render would make the classification unstable.
  */
-export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleRows: LifecycleRows): LifecycleApi {
+export function useLifecycle(
+  threads: readonly PluginSidebarThread[],
+  lifecycleRows: LifecycleRows,
+  activeThreadId: string | null,
+): LifecycleApi {
   const recovery = useLimitActions();
   const rpc = useRpc<typeof bbSidebarRpcContract>();
   const { rows } = lifecycleRows;
+  // Use the open thread, including navigation from search and other panes.
+  // A stale cached token cannot dismiss a later return on another device.
+  const returnToken = activeThreadId ? rows.get(activeThreadId)?.returnToken : undefined;
+  useEffect(() => {
+    if (!activeThreadId || !returnToken) return;
+    void rpc.call("acknowledgeReturn", { threadId: activeThreadId, returnToken }).catch(() => {
+      // Keep the thread visible if the host is offline. Opening it again retries.
+    });
+  }, [activeThreadId, returnToken, rpc]);
   const [now, setNow] = useState(() => Date.now());
   // Keyed by membership, so the API below keeps its identity across the
   // thread updates that do not change who is waiting on a child.
@@ -218,7 +232,9 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
           if (!row?.revision) throw new Error("Refresh the sidebar to dismiss this marker.");
           await rpc.call(method, { threadId, expectedRevision: row.revision });
         } else {
-          revision = (await rpc.call(method, input)).revision;
+          // Only a toast supplies a revision on the request itself. The row's
+          // revision above also guards ordinary Wake now.
+          revision = (await rpc.call(method, request.expectedRevision ? { ...input, undo: true } : input)).revision;
         }
       } catch (error) {
         const description = errorDetail(error);
@@ -321,6 +337,7 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
       park: (threadId) => mutate({ method: "park", threadId }),
       resume: (threadId) => mutate({ method: "resume", threadId }),
       settledAtFor: (thread) => rows.get(thread.id)?.settledAt ?? null,
+      returnedFor: (thread) => rows.get(thread.id)?.returnToken != null,
       wokeFor: (thread) => resolveWakeReason(rows.get(thread.id), signalsFor(thread), now) !== null,
       acknowledgeWake: (threadId) => mutate({ method: "acknowledgeWake", threadId }),
       settle: (threadId, onUndo) => mutate({ method: "settle", threadId, onUndo }),

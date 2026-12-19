@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { ServerContext, ServerHandlers } from "./server-context";
 import type { createServerLifecycle } from "./server-lifecycle";
 import type { createThreadPortActions } from "./thread-ports";
@@ -223,10 +224,11 @@ export function createServerHandlers(
       });
       return { ok: true, revision: guards.remember(threadId), reclaim: await reclaimShelvedThread(threadId) };
     },
-    async resume({ threadId, expectedRevision }) {
+    async resume({ threadId, expectedRevision, undo }) {
       guards.check(threadId, expectedRevision);
       write({
         threadId,
+        returnToken: !undo && readOne(threadId)?.parkedAt != null ? randomUUID() : undefined,
         settledAt: null,
         settledOverride: "active",
         snoozedUntil: null,
@@ -247,11 +249,26 @@ export function createServerHandlers(
       // Capture the revision before cleanup yields to another shelf change.
       return { ok: true, revision: guards.snoozeRevision(threadId), reclaim: await reclaimShelvedThread(threadId) };
     },
-    async unsnooze({ threadId, expectedRevision }) {
+    async unsnooze({ threadId, expectedRevision, undo }) {
       guards.check(threadId, expectedRevision);
       if (readOne(threadId)?.snoozedUntil == null) throw new Error("This thread is no longer snoozed.");
-      clear(threadId);
+      if (undo) {
+        clear(threadId);
+      } else {
+        write({
+          threadId,
+          settledAt: null,
+          settledOverride: null,
+          snoozedUntil: null,
+          snoozedAt: null,
+          returnToken: randomUUID(),
+        });
+      }
       return { ok: true, revision: guards.remember(threadId) };
+    },
+    async acknowledgeReturn({ threadId, returnToken }) {
+      lifecycle.acknowledgeReturn(threadId, returnToken);
+      return { ok: true };
     },
     async acknowledgeWake({ threadId, expectedRevision }) {
       guards.check(threadId, expectedRevision);
@@ -291,6 +308,7 @@ export function createServerHandlers(
     | "resume"
     | "snooze"
     | "unsnooze"
+    | "acknowledgeReturn"
     | "acknowledgeWake"
     | "listInboxOrder"
     | "reorderInbox"

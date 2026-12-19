@@ -100,7 +100,7 @@ function ThreadInboxContent({
   );
   const workingSince = useWorkingSince(threads, status);
   const { providers } = useProviders();
-  const lifecycle = useLifecycle(threads, lifecycleRows);
+  const lifecycle = useLifecycle(threads, lifecycleRows, activeThreadId);
   const projectIconRevision = useProjectIconRevision();
   const listAnimationController = useMemo(() => createListAnimationController(!isCompactViewport), [isCompactViewport]);
   const attachShelvesMotionRef = useListMotion<HTMLDivElement>(listAnimationController);
@@ -421,7 +421,6 @@ function ThreadInboxContent({
 
   const { parkThread, settleThread, snoozeThread } = useShelveActions({
     threads,
-    scope,
     lifecycle,
     activeThreadId,
     onNavigate,

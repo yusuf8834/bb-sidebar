@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { filterByProjects, shelfRowIds, threadDisplayTitle, visibleInboxThreads } from "./inbox";
+import { shelfRowIds, threadDisplayTitle, visibleInboxThreads } from "./inbox";
 import { BROWSER_EVENTS } from "./lib/browser-events";
 import type { SnoozeCommandRequest } from "./lib/snooze-commands";
 import { toast } from "./lib/toast";
@@ -18,7 +18,6 @@ const BLOCKED: Record<ParkBlocker, string> = {
 /** Run palette snooze commands through the same actions as the row menu. */
 export function useSnoozeCommands(
   threads: readonly PluginSidebarThread[],
-  scope: readonly string[],
   lifecycle: LifecycleApi,
   snoozeThread: (thread: PluginSidebarThread, until: number) => void,
 ) {
@@ -26,8 +25,9 @@ export function useSnoozeCommands(
     const onRequest = (event: Event) => {
       event.preventDefault();
       const request = (event as CustomEvent<SnoozeCommandRequest>).detail;
-      // The threads the sidebar shows, placed into rows as it places them.
-      const shown = filterByProjects(visibleInboxThreads(threads), scope);
+      // The palette follows the open thread. A filter must neither hide its
+      // target nor turn a nested child into an independent shelf owner.
+      const shown = visibleInboxThreads(threads);
       const thread = shown.find((candidate) => candidate.id === request.threadId);
       if (!thread) {
         toast.error("This thread is not in the BB Sidebar");
@@ -62,5 +62,5 @@ export function useSnoozeCommands(
     };
     window.addEventListener(BROWSER_EVENTS.snoozeCommand, onRequest);
     return () => window.removeEventListener(BROWSER_EVENTS.snoozeCommand, onRequest);
-  }, [threads, scope, lifecycle, snoozeThread]);
+  }, [threads, lifecycle, snoozeThread]);
 }

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 // Toasts can outlive a newer shelf choice, even in another client. Use a
 // fresh identity rather than the clock: two identical writes can share a
-// millisecond, and Wake now deletes its row entirely. Reloads fail closed.
+// millisecond. Reloads invalidate outstanding Undo actions.
 export function createShelfGuards() {
   // Woke can be dismissed long after a toast expires. Keep one identity
   // per visible snooze until the corresponding row changes.

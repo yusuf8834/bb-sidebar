@@ -7,6 +7,7 @@ const DAY_MS = 24 * 60 * 60 * 1_000;
 export type SettledOverride = "active" | "settled";
 
 export interface AutoSettleLifecycleState {
+  returnToken?: string;
   parkedAt?: number | null;
   settledAt: number | null;
   settledOverride: SettledOverride | null;
@@ -44,6 +45,7 @@ function cannotAutoSettle(lifecycle: AutoSettleLifecycleState | null, thread: Au
   return (
     thread.pinnedAt !== null ||
     !canPark(rowParkSignals(thread)) ||
+    lifecycle?.returnToken != null ||
     lifecycle?.parkedAt != null ||
     lifecycle?.snoozedUntil != null
   );

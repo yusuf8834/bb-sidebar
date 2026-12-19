@@ -179,7 +179,7 @@ describe("palette snooze commands", () => {
     expect(snooze).not.toHaveBeenCalled();
   });
 
-  it("places the thread by the rows the project scope shows", async () => {
+  it("targets the filtered-out parent and refuses to snooze its child independently", async () => {
     sessionStorage.setItem(STORAGE_KEYS.projectScope.key, JSON.stringify(["proj_1"]));
     const snooze = vi.fn((_input: unknown) => ({
       ok: true,
@@ -192,15 +192,79 @@ describe("palette snooze commands", () => {
       ],
       rpc: { snooze },
     });
-    // With its parent filtered out, the child is a row of its own, with Snooze.
+    // The filtered list shows the child on its own. The palette still uses the whole tree.
     await screen.findByRole("link", { name: "Child work" });
     const commands = paletteCommands();
 
-    commands.run("snooze-1h", "parent");
-    expect(toastMocks.error).toHaveBeenCalledWith("This thread is not in the BB Sidebar", expect.anything());
+    expect(screen.queryByText("Parent work")).toBeNull();
     commands.run("snooze-1h", "child");
+    expect(toastMocks.error).toHaveBeenCalledWith(
+      "Could not snooze thread",
+      expect.objectContaining({ description: expect.stringContaining("nested under Parent work") }),
+    );
+    expect(snooze).not.toHaveBeenCalled();
+    commands.run("snooze-1h", "parent");
     await waitFor(() => expect(snooze).toHaveBeenCalledTimes(1));
-    expect(snooze.mock.calls[0]![0]).toMatchObject({ threadId: "child" });
+    expect(snooze.mock.calls[0]![0]).toMatchObject({ threadId: "parent" });
+    expect(sessionStorage.getItem(STORAGE_KEYS.projectScope.key)).toBe(JSON.stringify(["proj_1"]));
+  });
+
+  it.each(["projectScope", "machineScope"] as const)(
+    "wakes the open thread outside %s without changing the filter",
+    async (key) => {
+      const filter = JSON.stringify([key === "projectScope" ? "proj_1" : "mac"]);
+      sessionStorage.setItem(STORAGE_KEYS[key].key, filter);
+      const unsnooze = vi.fn(() => ({ ok: true }));
+      renderReadyInbox({
+        projects: ["proj_1", "proj_2"].map((id) => ({ id, name: id, isPersonal: false, href: "", settingsHref: "" })),
+        threads: [
+          thread({
+            id: "shown",
+            title: "Shown",
+            host: { id: "mac", name: "Mac", experimental_icon: "machine:laptop:apple" },
+          }),
+          thread({
+            id: "hidden",
+            title: "Hidden",
+            projectId: "proj_2",
+            host: { id: "linux", name: "Linux", experimental_icon: "machine:server:linux" },
+          }),
+        ],
+        rpc: {
+          listLifecycle: () => ({
+            rows: [
+              { threadId: "shown", parkedAt: Date.now(), settledAt: null, snoozedUntil: null, snoozedAt: null },
+              {
+                threadId: "hidden",
+                settledAt: null,
+                snoozedUntil: Date.now() + HOUR_MS,
+                snoozedAt: Date.now(),
+                revision: "saved",
+              },
+            ],
+          }),
+          unsnooze,
+        },
+      });
+      await screen.findByRole("region", { name: "Parked" });
+      expect(screen.queryByRole("region", { name: "Snoozed" })).toBeNull();
+      paletteCommands().run("unsnooze", "hidden");
+      await waitFor(() => expect(unsnooze).toHaveBeenCalledWith({ threadId: "hidden", expectedRevision: "saved" }));
+      expect(sessionStorage.getItem(STORAGE_KEYS[key].key)).toBe(filter);
+    },
+  );
+
+  it("still rejects archived and missing targets", async () => {
+    const snooze = vi.fn();
+    renderReadyInbox({
+      threads: [thread({ id: "gone", isArchived: true }), thread({ id: "shown", title: "Shown" })],
+      rpc: { snooze },
+    });
+    await screen.findByRole("link", { name: "Shown" });
+    for (const id of ["gone", "missing"]) paletteCommands().run("snooze-1h", id);
+    expect(toastMocks.error).toHaveBeenCalledTimes(2);
+    expect(toastMocks.error).toHaveBeenCalledWith("This thread is not in the BB Sidebar", expect.anything());
+    expect(snooze).not.toHaveBeenCalled();
   });
 
   it("names the snoozed parent when asked to unsnooze its child", async () => {

@@ -22,6 +22,7 @@ export function decodeLifecycleRows(input: unknown): ReadonlyMap<string, ThreadL
       !isNullableNumber(row.settledAt) ||
       !isNullableNumber(row.snoozedUntil) ||
       !isNullableNumber(row.snoozedAt) ||
+      (row.returnToken !== undefined && typeof row.returnToken !== "string") ||
       (row.revision !== undefined && typeof row.revision !== "string") ||
       (row.continueMessageId !== undefined && typeof row.continueMessageId !== "string") ||
       (row.settledOverride !== undefined &&
@@ -37,6 +38,7 @@ export function decodeLifecycleRows(input: unknown): ReadonlyMap<string, ThreadL
       settledOverride: row.settledOverride ?? null,
       snoozedUntil: row.snoozedUntil,
       snoozedAt: row.snoozedAt,
+      ...(row.returnToken !== undefined && { returnToken: row.returnToken }),
       ...(row.revision !== undefined && { revision: row.revision }),
       ...(row.continueMessageId !== undefined && { continueMessageId: row.continueMessageId }),
     });

@@ -72,12 +72,16 @@ try {
   });
   await step("resume unsnoozes", async () => {
     expect((await sidebar(["resume", "--thread", a.id])).code === 0, "exit");
-    expect(!(await rows()).has(a.id), "row kept");
+    const row = (await rows()).get(a.id);
+    expect(row?.snoozedUntil === null && row.returnToken, "expected a manual return without a snooze");
+    expect((await shelves()).get(a.id).shelf === "active", "not active");
   });
   await step("unsnooze wakes a snoozed thread", async () => {
     expect((await sidebar(["snooze", "1h", "--thread", a.id])).code === 0, "snooze exit");
     expect((await sidebar(["unsnooze", "--thread", a.id])).code === 0, "unsnooze exit");
-    expect(!(await rows()).has(a.id), "row kept");
+    const row = (await rows()).get(a.id);
+    expect(row?.snoozedUntil === null && row.returnToken, "expected a manual return without a snooze");
+    expect((await shelves()).get(a.id).shelf === "active", "not active");
   });
   await step("settle and resume", async () => {
     expect((await sidebar(["settle", "--thread", b.id])).code === 0, "settle exit");

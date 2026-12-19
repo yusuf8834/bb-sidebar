@@ -135,7 +135,7 @@ describe("parking threads", () => {
     const undo = toastMocks.success.mock.calls.find(([message]) => message === "Thread parked")![1].action;
     act(() => undo.onClick());
     await waitFor(() =>
-      expect(resume).toHaveBeenCalledWith({ threadId: "thr_park", expectedRevision: "park-revision" }),
+      expect(resume).toHaveBeenCalledWith({ threadId: "thr_park", expectedRevision: "park-revision", undo: true }),
     );
     await waitFor(() => expect(resume).toHaveBeenCalledTimes(1));
     fireEvent.keyDown(snooze, { key: "Enter" });

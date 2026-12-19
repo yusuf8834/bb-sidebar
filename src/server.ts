@@ -122,6 +122,7 @@ const migrations = [
   // Existing snoozes have no proven owner. Never let a queue cancellation
   // clear one just because the deadlines happen to match.
   `ALTER TABLE thread_lifecycle ADD COLUMN continue_message_id TEXT`,
+  `ALTER TABLE thread_lifecycle ADD COLUMN return_token TEXT`,
 ];
 
 export default async function plugin(bb: BbPluginApi) {
