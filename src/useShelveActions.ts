@@ -27,11 +27,12 @@ export function useShelveActions({
   const parkActiveThread = useCallback(
     async (thread: PluginSidebarThread, mutation: () => Promise<boolean>) => {
       const parked = await mutation();
-      if (!parked || activeThreadIdRef.current !== thread.id) return;
+      if (!parked || activeThreadIdRef.current !== thread.id) return parked;
 
       // Never land on a thread the user did not pick.
       navigate.toCompose({ projectId: thread.projectId, focusPrompt: true });
       onNavigate();
+      return true;
     },
     [navigate, onNavigate],
   );
@@ -41,7 +42,8 @@ export function useShelveActions({
     [parkActiveThread, lifecycle],
   );
   const settleThread = useCallback(
-    (thread: PluginSidebarThread) => void parkActiveThread(thread, () => lifecycle.settle(thread.id)),
+    (thread: PluginSidebarThread, onUndo?: () => void) =>
+      parkActiveThread(thread, () => lifecycle.settle(thread.id, onUndo)),
     [parkActiveThread, lifecycle],
   );
   const snoozeThread = useCallback(

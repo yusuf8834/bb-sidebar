@@ -41,7 +41,7 @@ export interface LifecycleApi {
   parkedAtFor(thread: PluginSidebarThread): number | null;
   park(threadId: string): Promise<boolean>;
   resume(threadId: string): Promise<boolean>;
-  settle(threadId: string): Promise<boolean>;
+  settle(threadId: string, onUndo?: () => void): Promise<boolean>;
   unsettle(threadId: string): Promise<boolean>;
   snooze(threadId: string, snoozedUntil: number): Promise<boolean>;
   unsnooze(threadId: string): Promise<boolean>;
@@ -50,9 +50,10 @@ export interface LifecycleApi {
 type LifecycleMutation = "park" | "resume" | "settle" | "unsettle" | "snooze" | "unsnooze" | "acknowledgeWake";
 type LifecycleMutationRequest =
   | { method: "snooze"; threadId: string; snoozedUntil: number }
+  | { method: "settle"; threadId: string; onUndo?: () => void }
   | { method: "unsettle"; threadId: string; undoToken?: string }
   | {
-      method: Exclude<LifecycleMutation, "snooze" | "unsettle">;
+      method: Exclude<LifecycleMutation, "snooze" | "unsettle" | "settle">;
       threadId: string;
     };
 
@@ -268,7 +269,10 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
           action: settleUndoToken
             ? {
                 label: "Undo",
-                onClick: () => void mutate({ method: "unsettle", threadId, undoToken: settleUndoToken }),
+                onClick: () => {
+                  request.onUndo?.();
+                  void mutate({ method: "unsettle", threadId, undoToken: settleUndoToken });
+                },
               }
             : undefined,
         });
@@ -329,7 +333,7 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
       settledAtFor: (thread) => rows.get(thread.id)?.settledAt ?? null,
       wokeFor: (thread) => resolveWakeReason(rows.get(thread.id), signalsFor(thread), now) !== null,
       acknowledgeWake: (threadId) => mutate({ method: "acknowledgeWake", threadId }),
-      settle: (threadId) => mutate({ method: "settle", threadId }),
+      settle: (threadId, onUndo) => mutate({ method: "settle", threadId, onUndo }),
       unsettle: (threadId) => mutate({ method: "unsettle", threadId }),
       unsnooze: (threadId) => mutate({ method: "unsnooze", threadId }),
       snooze: (threadId, snoozedUntil) => mutate({ method: "snooze", threadId, snoozedUntil }),

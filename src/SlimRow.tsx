@@ -60,7 +60,7 @@ export const SlimRow = memo(function SlimRow({
   const projectIconUrl = iconUrl(thread.projectId, projectIconRevision);
   const onPark = () => parkThread(thread);
   const rowRef = useRef<HTMLLIElement>(null);
-  const { effect, startSettle: onSettle } = useSettleAnimation(thread, rowRef);
+  const onSettle = useSettleAnimation(thread, rowRef);
   const onSnooze = (until: number) => snoozeThread(thread, until);
   const onRestore = () =>
     shelf === "parked"
@@ -93,9 +93,6 @@ export const SlimRow = memo(function SlimRow({
         <CompactRow
           thread={thread}
           tone="muted"
-          rowProps={{ "data-parent-card": "", "data-settling": effect }}
-          beforeContent={effect === "sweep" ? <span aria-hidden="true" className="bb-sidebar-settle-sweep" /> : null}
-          fadeContent
           projectName={projectName}
           projectIconUrl={projectIconUrl}
           projectColor={projectColor}

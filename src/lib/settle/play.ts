@@ -5,8 +5,11 @@ import { singularity } from "./event-horizon";
 import { origamiCrane, rubberStamp, tube } from "./flight";
 import { paperwork } from "./paperwork";
 
-type Scene = Exclude<SettleChoice, "random" | "ink" | "sweep">;
-const duration: Record<Scene, number> = {
+type Animation = Exclude<SettleChoice, "random">;
+type Scene = Exclude<Animation, "ink" | "sweep">;
+const duration: Record<Animation, number> = {
+  sweep: 520,
+  ink: 180,
   tube: 700,
   stamp: 1070,
   crane: 1410,
@@ -28,19 +31,109 @@ function rowImage(title: string, project: string, branch: string) {
   return sheet;
 }
 
-// The sidebar owns the overlay so the action can finish and unmount its row
-// immediately. Never intercept the user's next click or stack multiple scenes.
-export function playScene(scene: Scene, card: HTMLElement, title: string, project: string, branch: string) {
+// An invalidation can remove the original row before the settle RPC resolves.
+// Keep only a non-interactive, visual copy for the two row-sized CSS effects.
+function rowCopy(card: HTMLElement, effect: "ink" | "sweep") {
+  const copy = card.cloneNode(true) as HTMLElement;
+  copy.inert = true;
+  copy.removeAttribute("data-parent-card");
+  copy.dataset.settling = effect;
+  for (const node of copy.querySelectorAll("[id], [data-sidebar-thread-id], [data-thread-control]")) {
+    node.removeAttribute("id");
+    node.removeAttribute("data-sidebar-thread-id");
+    node.removeAttribute("data-sidebar-thread-shortcut-target");
+    node.removeAttribute("data-thread-control");
+  }
+  copy.querySelectorAll("a").forEach((link) => link.removeAttribute("href"));
+  if (effect === "sweep") {
+    const sweep = document.createElement("span");
+    sweep.className = "bb-sidebar-settle-sweep";
+    copy.prepend(sweep);
+    copy.querySelector(".bb-sidebar-settle")?.setAttribute("data-settling", "");
+  }
+  return copy;
+}
+
+export function prepareAnimation(effect: Animation, card: HTMLElement, title: string, project: string, branch: string) {
   const root = card.closest<HTMLElement>("[data-bb-sidebar-root]");
   if (!root) return;
   const box = root.getBoundingClientRect();
-  if (!box.width || !box.height) return;
+  const row = card.getBoundingClientRect();
+  const overlay = document.createElement("div");
+  overlay.dataset.settleOverlay = effect;
+  overlay.setAttribute("aria-hidden", "true");
+  overlay.className = "absolute z-30 cursor-pointer";
+  if (effect === "sweep" || effect === "ink") {
+    Object.assign(overlay.style, {
+      top: row.top - box.top + "px",
+      left: row.left - box.left + "px",
+      width: row.width + "px",
+      height: row.height + "px",
+      background: "var(--sidebar)",
+    });
+    overlay.append(rowCopy(card, effect));
+  } else {
+    overlay.classList.add("inset-0");
+  }
+
+  // The Undo toast can outlive both the row and the animation. Its callback
+  // cancels only this attempt, even if another thread has since settled.
+  const controller = new AbortController();
+  const { signal } = controller;
+  const cancel = controller.abort.bind(controller, undefined);
+  const options = { signal, passive: true, capture: true };
+  // If the user moves on while the RPC is pending, skip the stale animation.
+  root.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!overlay.contains(event.target as Node)) cancel();
+    },
+    options,
+  );
+  root.addEventListener("wheel", cancel, options);
+  root.addEventListener("keydown", cancel, options);
+  window.addEventListener("resize", cancel, options);
+
+  function play() {
+    if (signal.aborted || !root?.isConnected) return cancel();
+    // Keep the overlay as the hit target until click, including on touch.
+    // Removing it on pointerdown can send the click to the newly exposed row.
+    const dismiss = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      cancel();
+    };
+    for (const type of ["click", "auxclick", "contextmenu"]) overlay.addEventListener(type, dismiss, { signal });
+    root.querySelector("[data-settle-overlay]")?.remove();
+    root.append(overlay);
+    const timeout = window.setTimeout(cancel, duration[effect]);
+    signal.addEventListener(
+      "abort",
+      () => {
+        window.clearTimeout(timeout);
+        overlay.remove();
+      },
+      { once: true },
+    );
+    if (effect !== "sweep" && effect !== "ink") {
+      playScene(effect, { root, overlay, box, row }, { title, project, branch }, cancel);
+    }
+  }
+  return { play, cancel };
+}
+
+function playScene(
+  scene: Scene,
+  { root, overlay, box, row }: { root: HTMLElement; overlay: HTMLElement; box: DOMRect; row: DOMRect },
+  { title, project, branch }: { title: string; project: string; branch: string },
+  stop: () => void,
+) {
+  if (!box.width || !box.height) return stop();
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return stop();
   const scale = box.width / width;
   const height = box.height / scale;
-  const row = card.getBoundingClientRect();
   const start = (row.top + row.height / 2 - box.top) / scale;
   const shelfHeader = root.querySelector('section[aria-label="Settled"] button')?.getBoundingClientRect();
   const destination = shelfHeader?.height ? (shelfHeader.top + shelfHeader.height / 2 - box.top) / scale : height - 28;
@@ -54,19 +147,7 @@ export function playScene(scene: Scene, card: HTMLElement, title: string, projec
   canvas.dataset.settleScene = scene;
   canvas.setAttribute("aria-hidden", "true");
   canvas.className = "pointer-events-none absolute inset-0 z-30 size-full";
-  root.querySelector("canvas[data-settle-scene]")?.remove();
-  root.append(canvas);
-
-  const events = new AbortController();
-  const stop = () => {
-    events.abort();
-    canvas.remove();
-  };
-  const options = { signal: events.signal, passive: true, capture: true };
-  root.addEventListener("pointerdown", stop, options);
-  root.addEventListener("wheel", stop, options);
-  root.addEventListener("keydown", stop, options);
-  window.addEventListener("resize", stop, options);
+  overlay.append(canvas);
   const started = performance.now();
   const frame = (now: number) => {
     const elapsed = Math.max(0, now - started);

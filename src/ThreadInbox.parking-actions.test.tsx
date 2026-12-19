@@ -6,6 +6,8 @@ import { renderSlot } from "./test-slot";
 import {
   inbox,
   defaultSidebarSettings,
+  deferred,
+  toastMocks,
   SETTLED_NOTHING,
   thread,
   listProps,
@@ -199,7 +201,7 @@ describe("parking threads", () => {
   });
 
   it.each(["sweep", "ink"] as const)(
-    "plays the %s before settling, unless motion is reduced",
+    "plays the %s only after confirmation, unless motion is reduced",
     async (settleAnimation) => {
       for (const reduced of [false, true]) {
         vi.stubGlobal("matchMedia", (query: string) => ({
@@ -211,7 +213,8 @@ describe("parking threads", () => {
         onTestFinished(() => {
           vi.unstubAllGlobals();
         });
-        let settled: string | null = null;
+        const result = deferred<{ ok: true; reclaim: typeof SETTLED_NOTHING }>();
+        const settle = vi.fn(() => result.promise);
         cacheSidebarSettings({}, { ...defaultSidebarSettings, inactiveThreadsEnabled: false, settleAnimation });
         const rendered = renderSlot(inbox, listProps, {
           sidebarThreads: {
@@ -221,27 +224,61 @@ describe("parking threads", () => {
           },
           rpc: {
             listLifecycle: () => ({ rows: [] }),
-            settle: (input) => {
-              settled = (input as { threadId: string }).threadId;
-              return { ok: true, reclaim: SETTLED_NOTHING };
-            },
+            settle,
           },
         });
         const button = await screen.findByLabelText("Settle thread");
         fireEvent.click(button);
-        const card = button.closest("[data-parent-card]")!;
+        fireEvent.click(button);
+        await waitFor(() => expect(settle).toHaveBeenCalledWith({ threadId: "thr_park" }));
+        expect(settle).toHaveBeenCalledTimes(1);
+        expect(document.querySelector("[data-settle-overlay]")).toBeNull();
+
+        result.resolve({ ok: true, reclaim: SETTLED_NOTHING });
+        await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith("Thread settled", expect.anything()));
+        const animation = document.querySelector("[data-settle-overlay]");
         if (reduced) {
-          expect(card.hasAttribute("data-settling")).toBe(false);
+          expect(animation).toBeNull();
         } else {
-          expect(card.hasAttribute("data-settling")).toBe(true);
-          expect(card.getAttribute("data-settling")).toBe(settleAnimation);
-          expect(!!card.querySelector(".bb-sidebar-settle-sweep")).toBe(settleAnimation === "sweep");
-          // A second click while the animation plays is not a second settle.
-          fireEvent.click(button);
-          expect(settled).toBeNull();
+          expect(animation?.getAttribute("data-settle-overlay")).toBe(settleAnimation);
+          expect(!!animation?.querySelector(".bb-sidebar-settle-sweep")).toBe(settleAnimation === "sweep");
+          expect(animation?.querySelector("[data-sidebar-thread-id],a[href]")).toBeNull();
+          fireEvent.click(animation!);
+          expect(animation?.isConnected).toBe(false);
         }
-        await waitFor(() => expect(settled).toBe("thr_park"));
+        toastMocks.success.mockClear();
         rendered.unmount();
+      }
+    },
+  );
+
+  it.each(["ink", "sweep", "paperwork"] as const)(
+    "allows an immediate retry after a rejected %s settle",
+    async (settleAnimation) => {
+      vi.stubGlobal("matchMedia", (media: string) => ({
+        media,
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      cacheSidebarSettings({}, { ...defaultSidebarSettings, inactiveThreadsEnabled: false, settleAnimation });
+      const settle = vi.fn(async () => {
+        throw new Error("offline");
+      });
+      renderSlot(inbox, listProps, {
+        sidebarThreads: {
+          status: "ready",
+          threads: [thread({ id: "thr_retry", title: "Retry" })],
+          projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
+        },
+        rpc: { listLifecycle: () => ({ rows: [] }), settle },
+      });
+      const button = await screen.findByLabelText("Settle thread");
+      for (const count of [1, 2]) {
+        fireEvent.click(button);
+        await waitFor(() => expect(toastMocks.error).toHaveBeenCalledTimes(count));
+        expect(settle).toHaveBeenCalledTimes(count);
+        expect(document.querySelector("[data-settle-overlay]")).toBeNull();
       }
     },
   );
