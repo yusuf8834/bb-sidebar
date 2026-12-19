@@ -83,7 +83,7 @@ export function ThreadBehaviorSettings({
       <SettingsGroup title="Manual settle">
         <SettingRow
           title="Settle animation"
-          description="Random picks an animation each time you settle a thread. Reduce Motion skips all animations."
+          description="Random is the default. It picks an animation each time you settle a thread. Reduce Motion skips all animations."
           control={
             <SettingsSelect
               aria-label="Settle animation"

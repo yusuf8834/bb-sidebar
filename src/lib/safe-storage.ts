@@ -27,8 +27,9 @@ export function safeSetItem(key: string, value: string, storage: "local" | "sess
   } catch (error) {
     if (!isQuotaExceededError(error)) return false;
 
-    // A release acknowledgement may only clear its own stale version.
-    const candidates = key === STORAGE_KEYS.whatsNew.key ? [] : PLUGIN_STORAGE_KEYS;
+    // A notice acknowledgement must never evict another preference.
+    const notice = key === STORAGE_KEYS.whatsNew.key || key === STORAGE_KEYS.randomSettleNotice.key;
+    const candidates = notice ? [] : PLUGIN_STORAGE_KEYS;
 
     // Retry after each eviction so higher-priority preferences survive as
     // soon as removing a lower-priority cache frees enough space.

@@ -32,6 +32,13 @@ afterEach(() => {
 });
 
 describe("safe storage quota recovery", () => {
+  it("never evicts a cache or preference to remember the animation notice", () => {
+    localStorage.setItem(working, "12345");
+    limitStorage(5);
+    expect(safeSetItem(STORAGE_KEYS.randomSettleNotice.key, "true")).toBe(false);
+    expect(localStorage.getItem(working)).toBe("12345");
+  });
+
   it("drops only the stale release version even when evicting a cache would make room", () => {
     const { key } = STORAGE_KEYS.whatsNew;
     localStorage.setItem(key, "0.3.9");

@@ -166,6 +166,48 @@ describe("parking threads", () => {
     await waitFor(() => expect(settled).toBe("thr_park"));
   });
 
+  it("explains Random once on success, keeping the terminal reminder and Undo", async () => {
+    let reduced = true;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: reduced && query.includes("reduce"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const settle = vi.fn(() => ({
+      ok: true,
+      reclaim: { ...SETTLED_NOTHING, keptTerminals: 2 },
+      undoToken: "cfb8bb71-7a2a-4d81-a3ab-c497bbd3a154",
+    }));
+    renderReadyInbox({
+      threads: [thread({ id: "random", title: "Wrap up" })],
+      rpc: { settle },
+    });
+    const button = await screen.findByLabelText("Settle thread");
+    const success = async () => {
+      toastMocks.success.mockClear();
+      fireEvent.click(button);
+      await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith("Thread settled", expect.anything()));
+      return toastMocks.success.mock.calls.find(([message]) => message === "Thread settled")![1];
+    };
+    expect((await success()).description).toBe("2 terminals left running");
+    reduced = false;
+    settle.mockImplementationOnce(() => {
+      throw new Error("offline");
+    });
+    fireEvent.click(button);
+    await waitFor(() => expect(toastMocks.error).toHaveBeenCalledWith("Could not settle thread", expect.anything()));
+    expect(await success()).toMatchObject({
+      description: expect.stringContaining("2 terminals left running. Settle animations are random by default."),
+      closeButton: true,
+      action: { label: "Undo" },
+    });
+    expect((await success()).description).toBe("2 terminals left running");
+  });
+
   it.each(["sweep", "ink"] as const)(
     "plays the %s only after confirmation, unless motion is reduced",
     async (settleAnimation) => {
@@ -195,6 +237,9 @@ describe("parking threads", () => {
 
         result.resolve({ ok: true, reclaim: SETTLED_NOTHING });
         await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith("Thread settled", expect.anything()));
+        expect(
+          toastMocks.success.mock.calls.find(([message]) => message === "Thread settled")![1].description,
+        ).toBeUndefined();
         const animation = document.querySelector("[data-settle-overlay]");
         if (reduced) {
           expect(animation).toBeNull();
