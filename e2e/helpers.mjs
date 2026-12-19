@@ -79,7 +79,7 @@ export async function reset(request) {
   for (const thread of fixture.threads) {
     await cli(["thread", "unpin", thread.id]);
     await cli(["thread", "read", thread.id]);
-    await rpc(request, "unsnooze", { threadId: thread.id });
+    // Return to Active resets any shelf. Unsnooze requires a real snooze.
     await rpc(request, "unsettle", { threadId: thread.id });
   }
   await rpc(request, "reorderInbox", { inboxThreadIds: fixture.threads.map(({ id }) => id) });

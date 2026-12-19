@@ -101,7 +101,15 @@ describe("Compact all threads", () => {
       ],
       {
         keepWokeThreadsFull,
-        rows: [{ threadId: "woke", settledAt: null, snoozedUntil: now - 1, snoozedAt: now - 60_000 }],
+        rows: [
+          {
+            threadId: "woke",
+            revision: "wake-revision",
+            settledAt: null,
+            snoozedUntil: now - 1,
+            snoozedAt: now - 60_000,
+          },
+        ],
       },
       (threadId) => acknowledged.push(threadId),
     );

@@ -74,15 +74,26 @@ try {
     expect((await sidebar(["resume", "--thread", a.id])).code === 0, "exit");
     expect(!(await rows()).has(a.id), "row kept");
   });
+  await step("unsnooze wakes a snoozed thread", async () => {
+    expect((await sidebar(["snooze", "1h", "--thread", a.id])).code === 0, "snooze exit");
+    expect((await sidebar(["unsnooze", "--thread", a.id])).code === 0, "unsnooze exit");
+    expect(!(await rows()).has(a.id), "row kept");
+  });
   await step("settle and resume", async () => {
     expect((await sidebar(["settle", "--thread", b.id])).code === 0, "settle exit");
     expect((await shelves()).get(b.id).shelf === "settled", "not settled");
+    const rejected = await sidebar(["unsnooze", "--thread", b.id]);
+    expect(rejected.code !== 0 && rejected.stderr.includes("bb sidebar resume"), rejected.stderr);
+    expect((await shelves()).get(b.id).shelf === "settled", "unsnooze changed settled thread");
     expect((await sidebar(["resume", "--thread", b.id])).code === 0, "resume exit");
     expect((await shelves()).get(b.id).shelf === "active", "not active");
   });
   await step("park and resume", async () => {
     expect((await sidebar(["park", "--thread", c.id])).code === 0, "park exit");
     expect((await shelves()).get(c.id).shelf === "parked", "not parked");
+    const rejected = await sidebar(["unsnooze", "--thread", c.id]);
+    expect(rejected.code !== 0 && rejected.stderr.includes("bb sidebar resume"), rejected.stderr);
+    expect((await shelves()).get(c.id).shelf === "parked", "unsnooze changed parked thread");
     expect((await sidebar(["resume", "--thread", c.id])).code === 0, "resume exit");
     expect((await shelves()).get(c.id).shelf === "active", "not active");
   });

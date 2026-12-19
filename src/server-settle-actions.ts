@@ -52,9 +52,10 @@ export function createServerSettleActions(
     row.snoozedAt === null;
 
   const handlers = {
-    async settle({ threadId }) {
+    async settle({ threadId, expectedRevision }) {
       const allThreads = await loadPolicyThreads(true);
       const ids = new Set(threadTreeIds(allThreads, threadId));
+      lifecycle.guards.check(threadId, expectedRevision, ids);
       const tree = allThreads.filter((thread) => ids.has(thread.id));
       if (!tree.some((thread) => thread.id === threadId)) throw new Error("Thread is no longer available");
       const { currentTree, now, previous, cleanupRows, cleanupOwner } = await withThreadChanges([...ids], async () => {
@@ -72,6 +73,7 @@ export function createServerSettleActions(
             unpinned.push(thread);
           }
           const currentTree = await loadSettleTree(threadId);
+          lifecycle.guards.check(threadId, expectedRevision, ids);
           const beforeById = new Map(tree.map((thread) => [thread.id, thread]));
           if (
             currentTree.length !== tree.length ||
@@ -191,12 +193,13 @@ export function createServerSettleActions(
             )
               continue;
             if (previous.row) write(previous.row, false);
-            else ctx.db.prepare("DELETE FROM thread_lifecycle WHERE thread_id = ?").run(thread.id);
+            else lifecycle.clear(thread.id, false);
             ids.push(thread.id);
           }
           return ids;
         })();
         settleUndos.delete(undoToken);
+        if (restored.length === 0) throw new Error("The thread has changed. Nothing was undone.");
         publishLifecycleChanges(restored);
         const unreadIds = restored.filter((id) => {
           if (!undo.markedRead.has(id)) return false;
@@ -226,15 +229,16 @@ export function createServerSettleActions(
           } else {
             // Returning the parent is not an independent permanent Active choice
             // for every descendant. They resume their ordinary automatic rules.
-            ctx.db.prepare("DELETE FROM thread_lifecycle WHERE thread_id = ?").run(thread.id);
+            lifecycle.clear(thread.id, false);
           }
         }
       })();
       publishLifecycleChanges(restoring.map((thread) => thread.id));
+      const revision = lifecycle.guards.remember(threadId, new Set(tree.map((thread) => thread.id)));
       await wakeAncestors(tree.find((thread) => thread.id === threadId)!, {
         threadsById: new Map(threads.map((thread) => [thread.id, thread])),
       });
-      return { ok: true };
+      return { ok: true, revision };
     },
   } satisfies Pick<ServerHandlers, "settle" | "unsettle">;
 

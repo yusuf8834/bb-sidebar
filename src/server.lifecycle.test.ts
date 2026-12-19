@@ -238,13 +238,14 @@ describe("lifecycle RPC", () => {
 
   it("clears a woken snooze when the user acknowledges it", async () => {
     const harness = await loadPlugin();
-    await harness.behavior.callRpc("snooze", {
+    const result = await harness.behavior.callRpc("snooze", {
       threadId: "thr_woke",
       snoozedUntil: Date.now() - 1,
     });
 
     await harness.behavior.callRpc("acknowledgeWake", {
       threadId: "thr_woke",
+      expectedRevision: (result as { revision: string }).revision,
     });
 
     await expect(harness.behavior.callRpc("listLifecycle", {})).resolves.toEqual({ rows: [] });

@@ -71,6 +71,49 @@ describe("a child waiting on the user", () => {
     expect(within(active).queryByText("Old quiet")).toBeNull();
   });
 
+  it("keeps old questions and failures in Active, including failures under a working parent", async () => {
+    renderReadyInbox({
+      projects,
+      threads: [
+        thread({ id: "question", title: "Needs an answer", hasPendingInteraction: true }),
+        thread({ id: "error", title: "Unread failure", indicator: "unread-error" }),
+        thread({ id: "queue", title: "Failed send", queuedWork: "failed" }),
+        thread({ id: "idle", title: "Idle parent" }),
+        thread({ id: "middle", parentThreadId: "idle" }),
+        thread({ id: "grandchild", parentThreadId: "middle", indicator: "unread-error" }),
+        thread({ id: "busy", title: "Working parent", indicator: "runtime" }),
+        thread({ id: "child", parentThreadId: "busy", queuedWork: "failed" }),
+        thread({ id: "quiet", title: "Old quiet" }),
+      ],
+      rpc: {
+        getSidebarSettings: () => ({ ...defaultSidebarSettings, workingShelf: true, keepUnreadThreadsActive: false }),
+      },
+    });
+    const inactive = await screen.findByRole("region", { name: "Inactive" });
+    expect(within(inactive).getByText(/Inactive \(1\)/)).toBeDefined();
+    const active = within(screen.getByRole("region", { name: "Active" }));
+    for (const title of ["Needs an answer", "Unread failure", "Failed send", "Idle parent", "Working parent"]) {
+      expect(active.getByText(title)).toBeDefined();
+    }
+  });
+
+  it("leaves a settled tree alone when a child still has an older failure", async () => {
+    renderReadyInbox({
+      projects,
+      threads: [
+        thread({ id: "done", title: "Finished work" }),
+        thread({ id: "failed-child", parentThreadId: "done", indicator: "unread-error" }),
+      ],
+      rpc: {
+        listLifecycle: () => ({
+          rows: [{ threadId: "done", settledAt: Date.now(), snoozedAt: null, snoozedUntil: null }],
+        }),
+      },
+    });
+    expect(await screen.findByRole("region", { name: "Settled" })).toBeDefined();
+    expect(screen.queryByText("Finished work")).toBeNull();
+  });
+
   it("brings a shelved parent back, and a snoozed one wakes", async () => {
     const now = Date.now();
     const shelved = ["snoozed", "parked", "settled"] as const;

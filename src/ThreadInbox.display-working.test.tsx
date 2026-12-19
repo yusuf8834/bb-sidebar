@@ -185,7 +185,7 @@ describe("another plugin's running status blocks shelving from the sidebar", () 
     renderInbox([thread({ id: "ci", title: "CI work" })], {
       rowStatuses: { ci },
       rows: [{ threadId: "ci", settledAt: null, snoozedUntil: null, snoozedAt: null, ...row }],
-      rpc: { [restore]: () => ({ ok: true }), [redo]: again },
+      rpc: { [restore]: () => ({ ok: true, revision: "restored" }), [redo]: again },
     });
     const region = await screen.findByRole("region", { name: shelf });
     fireEvent.click(within(region).getAllByRole("button")[0]!);

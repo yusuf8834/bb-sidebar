@@ -55,7 +55,7 @@ describe("row context menu", () => {
   });
 
   it("deduplicates snooze, confirms the wake time, and supports Undo", async () => {
-    const pendingSnooze = deferred<{ ok: true; reclaim: typeof SETTLED_NOTHING }>();
+    const pendingSnooze = deferred<{ ok: true; revision: string; reclaim: typeof SETTLED_NOTHING }>();
     let wakeAt = 0;
     const rendered = renderReadyInbox({
       threads: [thread({ id: "dedupe", title: "Dedupe snooze" })],
@@ -77,7 +77,7 @@ describe("row context menu", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Wait refresh (5 hours)" }));
     await waitFor(() => expect(rendered.rpcCalls.filter((call) => call.method === "snooze")).toHaveLength(1));
 
-    pendingSnooze.resolve({ ok: true, reclaim: SETTLED_NOTHING });
+    pendingSnooze.resolve({ ok: true, revision: "snoozed", reclaim: SETTLED_NOTHING });
     await waitFor(() =>
       expect(toastMocks.success).toHaveBeenCalledWith(
         "Thread snoozed",
@@ -94,7 +94,7 @@ describe("row context menu", () => {
     await waitFor(() =>
       expect(rendered.rpcCalls).toContainEqual({
         method: "unsnooze",
-        input: { threadId: "dedupe" },
+        input: { threadId: "dedupe", expectedRevision: "snoozed" },
       }),
     );
   });
@@ -198,7 +198,7 @@ describe("row context menu", () => {
             },
           ],
         }),
-        unsnooze: () => ({ ok: true }),
+        unsnooze: () => ({ ok: true, revision: "awake" }),
         snooze: () => ({ ok: true, reclaim: SETTLED_NOTHING }),
       },
     });
@@ -222,7 +222,7 @@ describe("row context menu", () => {
     await waitFor(() =>
       expect(rendered.rpcCalls).toContainEqual({
         method: "snooze",
-        input: { threadId: "wake", snoozedUntil: wakeAt },
+        input: { threadId: "wake", snoozedUntil: wakeAt, expectedRevision: "awake" },
       }),
     );
   });

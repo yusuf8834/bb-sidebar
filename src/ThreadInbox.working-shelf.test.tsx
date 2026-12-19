@@ -107,7 +107,7 @@ describe("parking threads", () => {
   });
 
   it("offers Park thread below the snooze times and allows parking again after Undo", async () => {
-    const park = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING }));
+    const park = vi.fn(() => ({ ok: true, revision: "park-revision", reclaim: SETTLED_NOTHING }));
     const resume = vi.fn(() => ({ ok: true }));
     const rendered = renderReadyInbox({ threads: [thread({ id: "thr_park", title: "Quiet" })], rpc: { park, resume } });
     // Rendered (not merely accepted as props): a card whose park controls
@@ -134,6 +134,9 @@ describe("parking threads", () => {
     await waitFor(() => expect(toastMocks.success).toHaveBeenCalled());
     const undo = toastMocks.success.mock.calls.find(([message]) => message === "Thread parked")![1].action;
     act(() => undo.onClick());
+    await waitFor(() =>
+      expect(resume).toHaveBeenCalledWith({ threadId: "thr_park", expectedRevision: "park-revision" }),
+    );
     await waitFor(() => expect(resume).toHaveBeenCalledTimes(1));
     fireEvent.keyDown(snooze, { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "Park thread" }));

@@ -26,7 +26,7 @@ export const createFakePluginHost = (options: Parameters<typeof createHost>[0]) 
 };
 
 export interface LifecycleListResult {
-  rows: StoredLifecycleRow[];
+  rows: (StoredLifecycleRow & { revision?: string })[];
 }
 export type Environment = Awaited<ReturnType<BbPluginApi["sdk"]["environments"]["get"]>>;
 

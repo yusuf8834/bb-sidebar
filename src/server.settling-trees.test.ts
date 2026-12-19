@@ -143,7 +143,10 @@ describe("settling thread trees", () => {
       throw new Error("ancestor unavailable");
     });
 
-    await expect(harness.behavior.callRpc("unsettle", { threadId: "grandchild" })).resolves.toEqual({ ok: true });
+    await expect(harness.behavior.callRpc("unsettle", { threadId: "grandchild" })).resolves.toEqual({
+      ok: true,
+      revision: expect.any(String),
+    });
     const { rows } = (await harness.behavior.callRpc("listLifecycle", {})) as LifecycleListResult;
     expect(rows.some((row) => ["parent", "child"].includes(row.threadId))).toBe(false);
     expect(rows.find((row) => row.threadId === "grandchild")?.settledOverride).toBe("active");
@@ -246,15 +249,32 @@ describe("settling thread trees", () => {
     await harness.behavior.callRpc("settle", { threadId: "settled" });
     await harness.behavior.callRpc("park", { threadId: "parked" });
     await harness.behavior.callRpc("snooze", { threadId: "snoozed", snoozedUntil: Date.now() + 86400000 });
-    const before = await harness.behavior.callRpc("listLifecycle", {});
+    const before = (await harness.behavior.callRpc("listLifecycle", {})) as LifecycleListResult;
+    const oldRevision = before.rows.find((row) => row.threadId === "snoozed")!.revision;
 
     const { undoToken } = (await harness.behavior.callRpc("settle", { threadId: "parent" })) as { undoToken: string };
     await harness.behavior.callRpc("unsettle", { threadId: "parent", undoToken });
-    await expect(harness.behavior.callRpc("listLifecycle", {})).resolves.toEqual(before);
+    const after = (await harness.behavior.callRpc("listLifecycle", {})) as LifecycleListResult;
+    expect(after.rows).toEqual(
+      before.rows.map((row) => (row.threadId === "snoozed" ? { ...row, revision: expect.any(String) } : row)),
+    );
+    expect(after.rows.find((row) => row.threadId === "snoozed")!.revision).not.toBe(oldRevision);
     await expect(harness.behavior.callRpc("unsettle", { threadId: "parent", undoToken })).rejects.toThrow(
       "can no longer be undone",
     );
-    await expect(harness.behavior.callRpc("listLifecycle", {})).resolves.toEqual(before);
+    await expect(harness.behavior.callRpc("listLifecycle", {})).resolves.toEqual(after);
+  });
+
+  it("refuses to undo Un-settle after a grandchild was parked separately", async () => {
+    const harness = await loadPlugin();
+    harness.inspection.sdk.stub("projects.list", async () => projectsWith(tree()));
+    const { callRpc } = harness.behavior;
+    await callRpc("settle", { threadId: "parent" });
+    const { revision } = (await callRpc("unsettle", { threadId: "parent" })) as { revision: string };
+    await callRpc("park", { threadId: "grandchild" });
+    const before = await callRpc("listLifecycle", {});
+    await expect(callRpc("settle", { threadId: "parent", expectedRevision: revision })).rejects.toThrow(/changed/i);
+    expect(await callRpc("listLifecycle", {})).toEqual(before);
   });
 
   it("a quiet tree can automatically settle again after Undo", async () => {
@@ -309,7 +329,9 @@ describe("settling thread trees", () => {
     const before = await harness.behavior.callRpc("listLifecycle", {});
     const second = (await harness.behavior.callRpc("settle", { threadId: "thr_1" })) as { undoToken: string };
     const newer = await harness.behavior.callRpc("listLifecycle", {});
-    await harness.behavior.callRpc("unsettle", { threadId: "thr_1", undoToken: first.undoToken });
+    await expect(
+      harness.behavior.callRpc("unsettle", { threadId: "thr_1", undoToken: first.undoToken }),
+    ).rejects.toThrow(/changed/i);
     await expect(harness.behavior.callRpc("listLifecycle", {})).resolves.toEqual(newer);
     await harness.behavior.callRpc("unsettle", { threadId: "thr_1", undoToken: second.undoToken });
     await expect(harness.behavior.callRpc("listLifecycle", {})).resolves.toEqual(before);

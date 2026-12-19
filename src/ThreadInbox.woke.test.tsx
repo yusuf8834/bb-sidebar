@@ -44,6 +44,7 @@ describe("parking threads", () => {
       threadId: candidate.id,
       settledAt: null,
       snoozedUntil: candidate.id === "pending" ? now + 60_000 : now - 1,
+      revision: "wake-revision",
       snoozedAt: now - 60_000,
     }));
     const rendered = renderReadyInbox({
@@ -76,6 +77,10 @@ describe("parking threads", () => {
     const pendingRow = screen.getByText("Pending wake").closest("li")!;
     fireEvent.click(within(pendingRow).getByRole("button", { name: "Dismiss Woke marker" }));
     await waitFor(() => expect(acknowledged).toEqual(["pending"]));
+    expect(rendered.rpcCalls).toContainEqual({
+      method: "acknowledgeWake",
+      input: { threadId: "pending", expectedRevision: "wake-revision" },
+    });
     await rendered.experimental_invalidateRpc(["lifecycle"]);
     await waitFor(() =>
       expect(
@@ -109,6 +114,7 @@ describe("parking threads", () => {
         threadId: "woke",
         settledAt: null,
         snoozedUntil: now - 1,
+        revision: "wake-revision",
         snoozedAt: now - 60_000,
       },
     ];
@@ -180,7 +186,13 @@ describe("parking threads", () => {
     const now = Date.now();
     const staleAt = now - 7 * 86_400_000;
     let lifecycleRows = [
-      { threadId: "woke", settledAt: null, snoozedUntil: now - 1_000, snoozedAt: now - 5 * 86_400_000 },
+      {
+        threadId: "woke",
+        revision: "wake-revision",
+        settledAt: null,
+        snoozedUntil: now - 1_000,
+        snoozedAt: now - 5 * 86_400_000,
+      },
     ];
     const rendered = renderReadyInbox({
       threads: [
@@ -210,7 +222,7 @@ describe("parking threads", () => {
   });
 });
 it("keeps parked threads parked when opened and offers Resume with Undo", async () => {
-  const resume = vi.fn(() => ({ ok: true }));
+  const resume = vi.fn(() => ({ ok: true, revision: "resume-revision" }));
   const park = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING }));
   const rendered = renderReadyInbox({
     threads: [thread({ id: "waiting", title: "Awaiting review", isPinned: true })],
@@ -241,5 +253,5 @@ it("keeps parked threads parked when opened and offers Resume with Undo", async 
   const toast = toastMocks.success.mock.calls.find(([message]) => message === "Thread returned to the inbox");
   expect(toast).toBeDefined();
   act(() => toast![1].action.onClick());
-  await waitFor(() => expect(park).toHaveBeenCalled());
+  await waitFor(() => expect(park).toHaveBeenCalledWith({ threadId: "waiting", expectedRevision: "resume-revision" }));
 });

@@ -36,6 +36,8 @@ Only credit people in contributor lists and commit trailers.
   `plugins.callRpc`. Failed or unavailable lookups are unknown and never justify
   settling. Only `unavailableForNoGitRemote` counts as absent. Preserve
   `server-policy` rechecks, retries and `cannotAutoSettle` wake rules.
+- Route lifecycle row changes through `write` or `clear` so `server-shelf-guards`
+  invalidates stale Undo actions and Woke dismissals.
 - Root pinning locks the parent and clears shelves atomically. Park and Snooze
   preserve pin order. Settle unpins. Only explicit Park/Snooze via
   `reclaimShelvedThread` can stop a pinned thread whose pin predates its shelf row.
