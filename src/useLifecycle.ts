@@ -7,6 +7,8 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
 import { errorDetail, toast } from "./lib/toast";
+import { readStoredValue, writeStoredValue } from "./lib/storage-codec";
+import { STORAGE_KEYS } from "./lib/storage-keys";
 import type { bbSidebarRpcContract } from "./contract";
 import { describeReclaim } from "./reclaim";
 import { promptToCloseSettledPorts } from "./settled-port-prompt";
@@ -30,6 +32,14 @@ import { useLimitActions } from "./RateLimits";
 import { limitOf } from "./rate-limit-labels";
 import type { LifecycleRows } from "./useLifecycleRows";
 
+export interface SettleAnimation {
+  cancel(): void;
+  random: boolean;
+}
+
+const noticeSeen = { decode: (stored: string | null) => stored === "true", encode: String };
+const randomNotice = "Settle animations are random by default. Choose one in Settings → BB Sidebar → Thread behavior.";
+
 export interface LifecycleApi {
   shelfFor(thread: PluginSidebarThread): ThreadShelf;
   canPark(thread: PluginSidebarThread): boolean;
@@ -42,7 +52,7 @@ export interface LifecycleApi {
   parkedAtFor(thread: PluginSidebarThread): number | null;
   park(threadId: string): Promise<boolean>;
   resume(threadId: string): Promise<boolean>;
-  settle(threadId: string, onUndo?: () => void): Promise<boolean>;
+  settle(threadId: string, animation?: SettleAnimation): Promise<boolean>;
   unsettle(threadId: string): Promise<boolean>;
   snooze(threadId: string, snoozedUntil: number): Promise<boolean>;
   unsnooze(threadId: string): Promise<boolean>;
@@ -51,7 +61,7 @@ export interface LifecycleApi {
 type LifecycleMutation = "park" | "resume" | "settle" | "unsettle" | "snooze" | "unsnooze" | "acknowledgeWake";
 type LifecycleMutationRequest = { expectedRevision?: string } & (
   | { method: "snooze"; threadId: string; snoozedUntil: number }
-  | { method: "settle"; threadId: string; onUndo?: () => void }
+  | { method: "settle"; threadId: string; animation?: SettleAnimation }
   | { method: "unsettle"; threadId: string; undoToken?: string }
   | {
       method: Exclude<LifecycleMutation, "snooze" | "unsettle" | "settle">;
@@ -130,6 +140,7 @@ export function useLifecycle(
   const recovery = useLimitActions();
   const rpc = useRpc<typeof bbSidebarRpcContract>();
   const { rows } = lifecycleRows;
+  const randomNoticeShown = useRef(false);
   // Use the open thread, including navigation from search and other panes.
   // A stale cached token cannot dismiss a later return on another device.
   const returnToken = activeThreadId ? rows.get(activeThreadId)?.returnToken : undefined;
@@ -284,16 +295,26 @@ export function useLifecycle(
             }),
           () => portPromptVersions.current.get(threadId) === portPromptVersion,
         );
+        // Share the existing confirmation. Check storage at settle time so a
+        // second window sees the acknowledgement. The ref covers blocked storage.
+        const key = STORAGE_KEYS.randomSettleNotice.key;
+        const showNotice = request.animation?.random && !randomNoticeShown.current && !readStoredValue(key, noticeSeen);
+        if (showNotice) {
+          randomNoticeShown.current = true;
+          writeStoredValue(key, noticeSeen, true);
+        }
+        const description = showNotice ? [parkReminder, randomNotice].filter(Boolean).join(". ") : parkReminder;
         // Undo restores lifecycle rows captured by this action, including the
         // children's previous shelves. Released resources and pins stay released.
         toast.success(SUCCESS_MESSAGE.settle, {
-          description: parkReminder,
-          duration: parkReminder === undefined ? undefined : PARK_REMINDER_TOAST_MS,
+          description,
+          duration: description === undefined ? undefined : PARK_REMINDER_TOAST_MS,
+          ...(showNotice && { closeButton: true }),
           action: settleUndoToken
             ? {
                 label: "Undo",
                 onClick: () => {
-                  request.onUndo?.();
+                  request.animation?.cancel();
                   void mutate({ method: "unsettle", threadId, undoToken: settleUndoToken });
                 },
               }
@@ -340,7 +361,7 @@ export function useLifecycle(
       returnedFor: (thread) => rows.get(thread.id)?.returnToken != null,
       wokeFor: (thread) => resolveWakeReason(rows.get(thread.id), signalsFor(thread), now) !== null,
       acknowledgeWake: (threadId) => mutate({ method: "acknowledgeWake", threadId }),
-      settle: (threadId, onUndo) => mutate({ method: "settle", threadId, onUndo }),
+      settle: (threadId, animation) => mutate({ method: "settle", threadId, animation }),
       unsettle: (threadId) => mutate({ method: "unsettle", threadId }),
       unsnooze: (threadId) => mutate({ method: "unsnooze", threadId }),
       snooze: (threadId, snoozedUntil) => mutate({ method: "snooze", threadId, snoozedUntil }),

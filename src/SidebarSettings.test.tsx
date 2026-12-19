@@ -234,10 +234,10 @@ it("offers archiving settled threads, off by default, with a validated day count
   );
 });
 
-it("offers eight settle animations and saves Random as a preference, not a sampled animation", async () => {
+it("defaults to Random and saves a fixed animation or Random as the preference", async () => {
   const { writes } = renderSettings();
   const picker = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Settle animation" });
-  expect(picker.value).toBe("sweep");
+  expect(picker.value).toBe("random");
   expect([...picker.options].map((option) => option.textContent)).toEqual([
     "Green sweep",
     "Ink check",
@@ -249,6 +249,8 @@ it("offers eight settle animations and saves Random as a preference, not a sampl
     "Heavenly paperwork",
     "Random",
   ]);
+  fireEvent.change(picker, { target: { value: "sweep" } });
+  await waitFor(() => expect(writes).toEqual([{ settleAnimation: "sweep" }]));
   fireEvent.change(picker, { target: { value: "random" } });
-  await waitFor(() => expect(writes).toEqual([{ settleAnimation: "random" }]));
+  await waitFor(() => expect(writes).toEqual([{ settleAnimation: "sweep" }, { settleAnimation: "random" }]));
 });

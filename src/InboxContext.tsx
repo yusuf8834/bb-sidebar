@@ -12,7 +12,7 @@ import type { useSidebarThreads } from "./bb-sdk";
 import type { SidebarProvider } from "./ProviderGlyph";
 import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettingsValues } from "./sidebar-settings";
 import type { ConfiguredSnoozePreset } from "./lifecycle";
-import type { LifecycleApi } from "./useLifecycle";
+import type { LifecycleApi, SettleAnimation } from "./useLifecycle";
 import type { ShelfExpansionState } from "./ThreadInboxView";
 import { ListAnimationContext, type ListAnimationController } from "./useListMotion";
 import { ProjectColorsProvider } from "./ProjectColors";
@@ -37,7 +37,7 @@ interface InboxContextInputs {
   now: number;
   onNavigate: () => void;
   parkThread: (thread: PluginSidebarThread) => void;
-  settleThread: (thread: PluginSidebarThread, onUndo?: () => void) => Promise<boolean>;
+  settleThread: (thread: PluginSidebarThread, animation?: SettleAnimation) => Promise<boolean>;
   snoozeThread: (thread: PluginSidebarThread, until: number) => void;
   toggleChildExpansion: (threadId: string) => void;
   setRenamingShelfLocks: ReturnType<typeof useRenamingShelfLocks>[1];

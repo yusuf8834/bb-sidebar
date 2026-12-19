@@ -18,11 +18,11 @@ it("draws again for each Random settle and leaves explicit choices alone", () =>
   }
 });
 
-it("keeps valid choices and falls back to the sweep for old or invalid caches", () => {
-  for (const settleAnimation of [undefined, "unknown", "random", "ink"]) {
+it("keeps saved choices and defaults old or invalid caches to Random", () => {
+  for (const settleAnimation of [undefined, "unknown", "random", ...SETTLE_ANIMATIONS]) {
     const decoded = decodeSettingsCache({ ...DEFAULT_SIDEBAR_SETTINGS, settleAnimation });
     expect(decoded?.settleAnimation).toBe(
-      settleAnimation === "random" || settleAnimation === "ink" ? settleAnimation : "sweep",
+      !settleAnimation || settleAnimation === "unknown" ? "random" : settleAnimation,
     );
   }
 });

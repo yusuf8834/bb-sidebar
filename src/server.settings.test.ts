@@ -358,6 +358,25 @@ it("keeps unread threads in Active unless the user turned it off", async () => {
   });
 });
 
+it("defaults missing or invalid settle choices to Random and keeps an explicit Green sweep", async () => {
+  const { bb, harness } = createFakePluginHost({ pluginId: "bb-sidebar" });
+  await plugin(bb);
+  disposers.push(() => harness.lifecycle.dispose());
+  const store = bb.storage.database().prepare("UPDATE sidebar_settings SET settings_json = ? WHERE id = 1");
+  for (const settings of [null, {}, { settleAnimation: "unknown" }]) {
+    store.run(settings && JSON.stringify(settings));
+    await expect(harness.behavior.callRpc("getSidebarSettings", {})).resolves.toMatchObject({
+      settleAnimation: "random",
+    });
+  }
+  await harness.behavior.callRpc("updateSidebarSettings", { settleAnimation: "sweep" });
+  const { harness: reloaded } = await harness.lifecycle.reload(plugin);
+  disposers.push(() => reloaded.lifecycle.dispose());
+  await expect(reloaded.behavior.callRpc("getSidebarSettings", {})).resolves.toMatchObject({
+    settleAnimation: "sweep",
+  });
+});
+
 it("preserves a random settle preference across reload and rejects unknown animations", async () => {
   const harness = await loadPlugin();
   await harness.behavior.callRpc("updateSidebarSettings", { settleAnimation: "random" });

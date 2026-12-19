@@ -1,6 +1,34 @@
 import { expect } from "@playwright/test";
 import { test, fixture, rpc, link, menu, open, reset, expand } from "./helpers.mjs";
 
+test("Random explains how to change animations once, with a close button separate from Undo", async ({
+  page,
+  request,
+}) => {
+  await reset(request);
+  expect(fixture.defaultSettings.settleAnimation).toBe("random");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page);
+  const settle = async (title) =>
+    (await menu(page, title)).getByRole("menuitem", { name: "Settle", exact: true }).click();
+  const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Thread settled" });
+  const hint = "Settings → BB Sidebar → Thread behavior";
+  await settle(fixture.threads[0].title);
+  await expect(toast).toContainText(hint);
+  await expect(toast.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
+  await toast.getByRole("button", { name: /dismiss notification|close toast/i }).click();
+  await expect(toast).toHaveCount(0);
+  await page.reload();
+  await expand(page, "Settled");
+  await expect(link(page, fixture.threads[0].title, "Settled")).toBeVisible();
+  const second = fixture.threads[1].title;
+  await settle(second);
+  await expect(toast).toBeVisible();
+  await expect(toast).not.toContainText(hint);
+  await toast.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(link(page, second)).toBeVisible();
+});
+
 for (const animation of ["tube", "stamp", "crane", "crew", "event-horizon", "paperwork"]) {
   test(`settle animation plays through row removal and clears itself: ${animation}`, async ({ page, request }) => {
     await reset(request);

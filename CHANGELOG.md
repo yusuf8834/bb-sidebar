@@ -4,7 +4,7 @@
 
 ### Added
 
-- Choose a **Settle animation** in **Thread behavior**. Keep the green sweep, try seven new animations, or choose **Random** to pick one each time you settle a thread. Reduced motion skips the animations.
+- **Settle animation** defaults to **Random**, which picks one of eight animations each time you settle a thread. A one-time notice shows where to choose a favorite under **Settings → BB Sidebar → Thread behavior**. Saved choices stay in place. Reduce Motion skips the animations and the notice.
 
 ### Improved
 
