@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Improved
+
+- Slowed down the shorter Settle animations (**Ink check**, **Green sweep**, **Pneumatic tube**, **Rubber stamp**, and **Origami crane**) so each effect is easy to follow before the card clears.
+
 ## [0.3.27] - 2026-12-18
 
 ### Added
