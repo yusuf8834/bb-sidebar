@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.26] - 2026-12-18
+
 ### Added
 
 - **Settle animation** defaults to **Random**, which picks one of eight animations each time you settle a thread. A one-time notice shows where to choose a favorite under **Settings → BB Sidebar → Thread behavior**. Saved choices stay in place. Reduce Motion skips the animations and the notice.

@@ -8,6 +8,37 @@ interface Release {
 // Prepend new announcements here and keep the ten most recent. See AGENTS.md.
 export const releaseHistory: Release[] = [
   {
+    version: "0.3.26",
+    changes: [
+      {
+        icon: "CircleQuestion",
+        title: "Questions and failures stay visible",
+        description:
+          "Questions, unread errors and failed sends keep a thread in Active, even when a child thread needs attention.",
+      },
+      {
+        icon: "Clock",
+        title: "Restored threads stay in view",
+        description: "Wake, resume or un-settle a thread and it stays out of Inactive until you open it.",
+      },
+      {
+        icon: "ArrowTurnBackward",
+        title: "Safer Undo",
+        description: "If you park a thread and then snooze it, the earlier Undo won’t cancel the snooze.",
+      },
+      {
+        icon: "Meditation",
+        title: "Eight Settle animations",
+        description: "Random is the default. Choose a favorite in Settings → BB Sidebar → Thread behavior.",
+      },
+      {
+        icon: "FolderGit",
+        title: "Remove projects in bb",
+        description: "To remove a project, right-click a thread and choose Project → Project settings.",
+      },
+    ],
+  },
+  {
     version: "0.3.25",
     changes: [
       {
@@ -149,16 +180,6 @@ export const releaseHistory: Release[] = [
         icon: "FolderGit",
         title: "Keep your place in the list",
         description: "Project headings stay in place when you collapse or expand a project.",
-      },
-    ],
-  },
-  {
-    version: "0.3.16",
-    changes: [
-      {
-        icon: "Clock",
-        title: "Continue when an account is available",
-        description: "If Account Pooler knows the next available time, Continue at shows it in your time zone.",
       },
     ],
   },
