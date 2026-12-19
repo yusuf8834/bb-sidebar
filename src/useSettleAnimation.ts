@@ -4,6 +4,7 @@ import { useInboxEnvironment, useInboxActions } from "./InboxContext";
 import { threadDisplayTitle } from "./inbox";
 import { SETTLE_ANIMATIONS, settleChoiceOf, type SettleChoice } from "./sidebar-settings-values";
 import { prepareAnimation } from "./lib/settle/play";
+import { shouldAnimateSettle } from "./lib/settle/motion";
 import "./settle-button.css";
 
 export function pickAnimation(choice: SettleChoice) {
@@ -18,10 +19,9 @@ export function useSettleAnimation(thread: PluginSidebarThread, row: RefObject<H
   async function startSettle() {
     if (pending.current) return;
     const card = row.current?.querySelector<HTMLElement>("[data-parent-card]");
-    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     const choice = settleChoiceOf(sidebarSettings?.settleAnimation);
     const animation =
-      card && motion && !motion.matches
+      card && shouldAnimateSettle()
         ? prepareAnimation(
             pickAnimation(choice),
             card,

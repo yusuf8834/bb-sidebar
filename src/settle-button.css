@@ -150,14 +150,16 @@
       bb-sidebar-settle-star-in 480ms var(--star-delay) var(--bb-sidebar-settle-spring) both,
       bb-sidebar-settle-star-shimmer 1800ms calc(480ms + var(--star-delay)) ease-in-out infinite;
   }
+}
 
-  .bb-sidebar-settle[data-settling] .bb-sidebar-settle-check {
-    animation: bb-sidebar-settle-pop 380ms var(--bb-sidebar-settle-spring) forwards;
-  }
+/* Only the overlay allowed by shouldAnimateSettle has data-settling.
+   Hover and focus motion above still follow the system preference. */
+.bb-sidebar-settle[data-settling] .bb-sidebar-settle-check {
+  animation: bb-sidebar-settle-pop 380ms var(--bb-sidebar-settle-spring) forwards;
+}
 
-  .bb-sidebar-settle[data-settling] .bb-sidebar-settle-star {
-    animation: bb-sidebar-settle-star-fly 520ms var(--bb-sidebar-settle-ease) forwards;
-  }
+.bb-sidebar-settle[data-settling] .bb-sidebar-settle-star {
+  animation: bb-sidebar-settle-star-fly 520ms var(--bb-sidebar-settle-ease) forwards;
 }
 
 @keyframes bb-sidebar-settle-star-in {
@@ -226,27 +228,25 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  [data-settling="ink"] [data-settle-fade] {
-    animation: bb-sidebar-ink-fade 180ms ease-out forwards;
-  }
-  /* The check replaces the time or status beside the project or title. */
-  [data-settling="ink"] [data-settle-fade] ~ span {
-    visibility: hidden;
-  }
-  [data-settling="ink"]::after {
-    content: "";
-    position: absolute;
-    right: 12px;
-    top: min(50%, 18px);
-    transform: translateY(-50%);
-    width: 16px;
-    height: 16px;
-    background: var(--bb-sidebar-settle-active);
-    clip-path: polygon(5% 48%, 16% 37%, 39% 60%, 85% 14%, 96% 25%, 39% 82%);
-    animation: bb-sidebar-ink 180ms linear both;
-    pointer-events: none;
-  }
+[data-settling="ink"] [data-settle-fade] {
+  animation: bb-sidebar-ink-fade 180ms ease-out forwards;
+}
+/* The check replaces the time or status beside the project or title. */
+[data-settling="ink"] [data-settle-fade] ~ span {
+  visibility: hidden;
+}
+[data-settling="ink"]::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: min(50%, 18px);
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  background: var(--bb-sidebar-settle-active);
+  clip-path: polygon(5% 48%, 16% 37%, 39% 60%, 85% 14%, 96% 25%, 39% 82%);
+  animation: bb-sidebar-ink 180ms linear both;
+  pointer-events: none;
 }
 @keyframes bb-sidebar-ink {
   from {

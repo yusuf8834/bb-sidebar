@@ -74,6 +74,43 @@ test("settle animation skips the scene under reduced motion and dismisses it on 
   }
 });
 
+for (const effect of ["ink", "sweep", "paperwork"]) {
+  test(`Settle can opt into ${effect} with reduced motion without enabling hover motion`, async ({ page, request }) => {
+    await reset(request);
+    await rpc(request, "updateSidebarSettings", { settleAnimation: effect });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page);
+    await page.getByRole("button", { name: /^Settings \(/ }).click();
+    await page.getByRole("link", { name: "BB Sidebar", exact: true }).click();
+    const toggle = page.getByRole("switch", { name: "Play Settle animations with Reduce Motion" });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await page.getByRole("button", { name: "Home", exact: true }).click();
+    const row = link(page, fixture.threads[1].title);
+    await expect(row).toBeVisible();
+    await page.reload();
+    await row.hover();
+    const button = row.locator("..").getByRole("button", { name: "Settle thread" });
+    await button.hover();
+    await expect(button.locator(".bb-sidebar-settle-star").first()).toHaveCSS("animation-name", "none");
+    await expect(button.locator(".bb-sidebar-settle-check")).toHaveCSS("transform", "none");
+
+    // Ink lasts just 180 ms. Capture the actual CSS animation even on a slow runner.
+    await page.locator("[data-bb-sidebar-root]").evaluate((root) => {
+      window.settleAnimations = [];
+      root.addEventListener("animationstart", (event) => window.settleAnimations.push(event.animationName));
+    });
+    await button.click();
+    if (effect === "ink" || effect === "sweep") {
+      const name = effect === "ink" ? "bb-sidebar-ink" : "bb-sidebar-settle-pop";
+      await expect.poll(() => page.evaluate(() => window.settleAnimations)).toContain(name);
+    } else {
+      await expect(page.locator(`canvas[data-settle-scene="${effect}"]`)).toBeVisible();
+    }
+  });
+}
+
 async function openPaperwork(page, request) {
   await reset(request);
   await rpc(request, "updateSidebarSettings", { settleAnimation: "paperwork" });

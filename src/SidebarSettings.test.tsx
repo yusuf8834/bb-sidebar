@@ -5,6 +5,8 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { deferred } from "./test-fixtures";
 import { renderSlot } from "./test-slot";
 import { SidebarSettings } from "./SidebarSettings";
+import { shouldAnimateSettle } from "./lib/settle/motion";
+import { STORAGE_KEYS } from "./lib/storage-keys";
 import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettingsValues } from "./sidebar-settings";
 
 const extraRpc = {
@@ -232,6 +234,33 @@ it("offers archiving settled threads, off by default, with a validated day count
       { autoArchiveIncludeSettled: true },
     ]),
   );
+});
+
+it("overrides reduced motion for Settle only on this device until switched off", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  const toggle = () => screen.findByRole("switch", { name: "Play Settle animations with Reduce Motion" });
+  const first = renderSettings();
+  expect((await toggle()).getAttribute("aria-checked")).toBe("false");
+  expect(shouldAnimateSettle()).toBe(false);
+  fireEvent.click(await toggle());
+  expect(shouldAnimateSettle()).toBe(true);
+  first.slot.lifecycle.unmount();
+  expect(first.writes).toEqual([]);
+
+  const second = renderSettings();
+  expect((await toggle()).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(await toggle());
+  expect(shouldAnimateSettle()).toBe(false);
+  second.slot.lifecycle.unmount();
+  expect(second.writes).toEqual([]);
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  expect(shouldAnimateSettle()).toBe(true);
+});
+
+it("ignores a malformed Settle motion override", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  localStorage.setItem(STORAGE_KEYS.settleWithReducedMotion.key, "invalid");
+  expect(shouldAnimateSettle()).toBe(false);
 });
 
 it("defaults to Random and saves a fixed animation or Random as the preference", async () => {
