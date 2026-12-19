@@ -1,8 +1,8 @@
-// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import {
+  renderReadyInbox,
   inbox,
   defaultSidebarSettings,
   thread,
@@ -12,8 +12,6 @@ import {
   pinnedReorders,
   startDrag,
 } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -94,44 +92,38 @@ describe("ThreadInbox", () => {
         window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
         const childIds = ["a1", "a2", "a3", "b1", ...(singleton ? ["x1"] : [])];
         let storedIds = ["a", "x", "b", "c", ...childIds];
-        const rendered = renderSlot(inbox, listProps, {
-          sidebarThreads: {
-            status: "ready",
-            threads: [
-              ...["a", "b", "c"].map((id) =>
-                thread({ id, projectId: "web", title: `Web ${id}`, updatedAt: Date.now() }),
-              ),
-              thread({ id: "x", projectId: "api", title: "Hidden other project", updatedAt: Date.now() }),
-              thread({ id: "a1", projectId: "web", parentThreadId: "a", title: "Child a" }),
-              thread({ id: "a2", projectId: "web", parentThreadId: "a1", title: "Grandchild a" }),
-              thread({ id: "a3", projectId: "web", parentThreadId: "a2", title: "Deep failed", queuedWork: "failed" }),
-              thread({
-                id: "b1",
-                projectId: "web",
-                parentThreadId: "b",
-                title: "Child b",
-                hasPendingInteraction: true,
-              }),
-              ...(singleton
-                ? [
-                    thread({
-                      id: "x1",
-                      projectId: "api",
-                      parentThreadId: "x",
-                      title: "Child x",
-                      hasPendingInteraction: true,
-                    }),
-                  ]
-                : []),
-            ],
-            projects: [
-              { id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" },
-              { id: "api", name: "Api", isPersonal: false, href: "", settingsHref: "" },
-            ],
-          },
+        const rendered = renderReadyInbox({
+          threads: [
+            ...["a", "b", "c"].map((id) => thread({ id, projectId: "web", title: `Web ${id}`, updatedAt: Date.now() })),
+            thread({ id: "x", projectId: "api", title: "Hidden other project", updatedAt: Date.now() }),
+            thread({ id: "a1", projectId: "web", parentThreadId: "a", title: "Child a" }),
+            thread({ id: "a2", projectId: "web", parentThreadId: "a1", title: "Grandchild a" }),
+            thread({ id: "a3", projectId: "web", parentThreadId: "a2", title: "Deep failed", queuedWork: "failed" }),
+            thread({
+              id: "b1",
+              projectId: "web",
+              parentThreadId: "b",
+              title: "Child b",
+              hasPendingInteraction: true,
+            }),
+            ...(singleton
+              ? [
+                  thread({
+                    id: "x1",
+                    projectId: "api",
+                    parentThreadId: "x",
+                    title: "Child x",
+                    hasPendingInteraction: true,
+                  }),
+                ]
+              : []),
+          ],
+          projects: [
+            { id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" },
+            { id: "api", name: "Api", isPersonal: false, href: "", settingsHref: "" },
+          ],
           rpc: {
             getSidebarSettings: () => defaultSidebarSettings,
-            listLifecycle: () => ({ rows: [] }),
             listInboxOrder: () => ({ inboxThreadIds: storedIds }),
             reorderInbox: (input) => {
               storedIds = (input as { inboxThreadIds: string[] }).inboxThreadIds;
@@ -193,19 +185,15 @@ describe("ThreadInbox", () => {
         window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
         window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
         const order = ["a", "hidden", "b", "ca", "cb"];
-        const rendered = renderSlot(inbox, listProps, {
-          sidebarThreads: {
-            status: "ready",
-            projects: [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
-            threads: [
-              ...["a", "hidden", "b"].map((id) => thread({ id, title: id, projectId: "web", updatedAt: Date.now() })),
-              thread({ id: "ca", title: "ca", projectId: "web", parentThreadId: "a", hasPendingInteraction: true }),
-              thread({ id: "cb", title: "cb", projectId: "web", parentThreadId: "b", hasPendingInteraction: true }),
-            ],
-          },
+        const rendered = renderReadyInbox({
+          threads: [
+            ...["a", "hidden", "b"].map((id) => thread({ id, title: id, projectId: "web", updatedAt: Date.now() })),
+            thread({ id: "ca", title: "ca", projectId: "web", parentThreadId: "a", hasPendingInteraction: true }),
+            thread({ id: "cb", title: "cb", projectId: "web", parentThreadId: "b", hasPendingInteraction: true }),
+          ],
+          projects: [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
           rpc: {
             getSidebarSettings: () => defaultSidebarSettings,
-            listLifecycle: () => ({ rows: [] }),
             listInboxOrder: () => ({ inboxThreadIds: order }),
             reorderInbox: (input) => input,
           },
@@ -230,33 +218,29 @@ describe("ThreadInbox", () => {
       window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
       window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
       const order = ["a", "hidden-project", "x", "b", "ca", "cx"];
-      const rendered = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          projects: ["web", "hidden-project", "api"].map((id) => ({
-            id,
-            name: id,
-            isPersonal: false,
-            href: "",
-            settingsHref: "",
-          })),
-          threads: [
-            thread({ id: "a", title: "a", projectId: "web", updatedAt: Date.now() }),
-            thread({ id: "b", title: "b", projectId: "web", updatedAt: Date.now() }),
-            thread({
-              id: "hidden-project",
-              title: "hidden-project",
-              projectId: "hidden-project",
-              updatedAt: Date.now(),
-            }),
-            thread({ id: "x", title: "x", projectId: "api", updatedAt: Date.now() }),
-            thread({ id: "ca", title: "ca", projectId: "web", parentThreadId: "a", hasPendingInteraction: true }),
-            thread({ id: "cx", title: "cx", projectId: "api", parentThreadId: "x", hasPendingInteraction: true }),
-          ],
-        },
+      const rendered = renderReadyInbox({
+        threads: [
+          thread({ id: "a", title: "a", projectId: "web", updatedAt: Date.now() }),
+          thread({ id: "b", title: "b", projectId: "web", updatedAt: Date.now() }),
+          thread({
+            id: "hidden-project",
+            title: "hidden-project",
+            projectId: "hidden-project",
+            updatedAt: Date.now(),
+          }),
+          thread({ id: "x", title: "x", projectId: "api", updatedAt: Date.now() }),
+          thread({ id: "ca", title: "ca", projectId: "web", parentThreadId: "a", hasPendingInteraction: true }),
+          thread({ id: "cx", title: "cx", projectId: "api", parentThreadId: "x", hasPendingInteraction: true }),
+        ],
+        projects: ["web", "hidden-project", "api"].map((id) => ({
+          id,
+          name: id,
+          isPersonal: false,
+          href: "",
+          settingsHref: "",
+        })),
         rpc: {
           getSidebarSettings: () => defaultSidebarSettings,
-          listLifecycle: () => ({ rows: [] }),
           listInboxOrder: () => ({ inboxThreadIds: order }),
           reorderInbox: (input) => input,
         },
@@ -285,21 +269,15 @@ describe("ThreadInbox", () => {
       window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
       window.localStorage.setItem("bb-sidebar:shelf-expansion:v1", JSON.stringify({ active: false }));
       let order = ["a", "hidden", "b", "z", "ca", "cb"];
-      const rendered = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          projects: [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
-          threads: [
-            ...["a", "hidden", "b", "z"].map((id) =>
-              thread({ id, title: id, projectId: "web", updatedAt: Date.now() }),
-            ),
-            thread({ id: "ca", title: "ca", projectId: "web", parentThreadId: "a", hasPendingInteraction: true }),
-            thread({ id: "cb", title: "cb", projectId: "web", parentThreadId: "b", hasPendingInteraction: true }),
-          ],
-        },
+      const rendered = renderReadyInbox({
+        threads: [
+          ...["a", "hidden", "b", "z"].map((id) => thread({ id, title: id, projectId: "web", updatedAt: Date.now() })),
+          thread({ id: "ca", title: "ca", projectId: "web", parentThreadId: "a", hasPendingInteraction: true }),
+          thread({ id: "cb", title: "cb", projectId: "web", parentThreadId: "b", hasPendingInteraction: true }),
+        ],
+        projects: [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
         rpc: {
           getSidebarSettings: () => defaultSidebarSettings,
-          listLifecycle: () => ({ rows: [] }),
           listInboxOrder: () => ({ inboxThreadIds: order }),
           reorderInbox: (input) => {
             order = (input as { inboxThreadIds: string[] }).inboxThreadIds;
@@ -413,15 +391,11 @@ describe("ThreadInbox", () => {
         thread({ id: "cb", title: "cb", projectId: "web", parentThreadId: "b", hasPendingInteraction: true }),
       ];
       let order = ["a", "hidden", "b", "ca", "cb"];
-      const rendered = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: rows,
-          projects: [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
-        },
+      const rendered = renderReadyInbox({
+        threads: rows,
+        projects: [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
         rpc: {
           getSidebarSettings: () => defaultSidebarSettings,
-          listLifecycle: () => ({ rows: [] }),
           listInboxOrder: () => ({ inboxThreadIds: order }),
           reorderInbox: (input) => input,
         },
@@ -462,18 +436,15 @@ describe("ThreadInbox", () => {
         thread({ id: "y", projectId: "zed", title: "Loose Y", updatedAt: Date.now() }),
         thread({ id: "w2", projectId: "web", title: "Web two", updatedAt: Date.now() }),
       ];
-      const rendered = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: rows,
-          projects: ["web", "api", "zed", "new"].map((id) => ({
-            id,
-            name: id[0]!.toUpperCase() + id.slice(1),
-            isPersonal: false,
-            href: "",
-            settingsHref: "",
-          })),
-        },
+      const rendered = renderReadyInbox({
+        threads: rows,
+        projects: ["web", "api", "zed", "new"].map((id) => ({
+          id,
+          name: id[0]!.toUpperCase() + id.slice(1),
+          isPersonal: false,
+          href: "",
+          settingsHref: "",
+        })),
         rpc: {
           getSidebarSettings: () => defaultSidebarSettings,
           listLifecycle: () => ({ rows: lifecycleRows }),
@@ -517,23 +488,19 @@ describe("ThreadInbox", () => {
     function renderProjects(onReorder: (ids: string[]) => void) {
       window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
       const storedIds = ["w1", "x", "w2", "y"];
-      return renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [
-            thread({ id: "w1", projectId: "web", title: "Web one" }),
-            thread({ id: "x", projectId: "api", title: "Loose X" }),
-            thread({ id: "w2", projectId: "web", title: "Web two" }),
-            thread({ id: "y", projectId: "zed", title: "Loose Y" }),
-          ],
-          projects: [
-            { id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" },
-            { id: "api", name: "Api", isPersonal: false, href: "", settingsHref: "" },
-            { id: "zed", name: "Zed", isPersonal: false, href: "", settingsHref: "" },
-          ],
-        },
+      return renderReadyInbox({
+        threads: [
+          thread({ id: "w1", projectId: "web", title: "Web one" }),
+          thread({ id: "x", projectId: "api", title: "Loose X" }),
+          thread({ id: "w2", projectId: "web", title: "Web two" }),
+          thread({ id: "y", projectId: "zed", title: "Loose Y" }),
+        ],
+        projects: [
+          { id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" },
+          { id: "api", name: "Api", isPersonal: false, href: "", settingsHref: "" },
+          { id: "zed", name: "Zed", isPersonal: false, href: "", settingsHref: "" },
+        ],
         rpc: {
-          listLifecycle: () => ({ rows: [] }),
           listInboxOrder: () => ({ inboxThreadIds: storedIds }),
           reorderInbox: (input) => {
             const parsed = input as { inboxThreadIds: string[] };

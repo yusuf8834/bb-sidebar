@@ -1,11 +1,16 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { projectColorsById } from "./project-colors";
-import { inbox, defaultSidebarSettings, thread, listProps, deferred, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import {
+  renderReadyInbox,
+  inbox,
+  defaultSidebarSettings,
+  thread,
+  listProps,
+  deferred,
+  loadInboxApp,
+} from "./test-inbox";
 
 await loadInboxApp();
 
@@ -31,12 +36,8 @@ describe("parking threads", () => {
       skipped: [],
       failed: [],
     }));
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: settledThreads,
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: settledThreads,
       rpc: {
         listLifecycle: () => ({
           rows: settledThreads.map((item) => ({
@@ -70,12 +71,8 @@ describe("parking threads", () => {
   it("names a mention-titled workspace owner in a skip reason the way bb shows it", async () => {
     const settled = thread({ id: "thr_settled", title: "Finished" });
     const owner = thread({ id: "thr_owner", title: "Review @thread:thr_x", displayTitle: "Review Login fix" });
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [settled, owner],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [settled, owner],
       rpc: {
         listLifecycle: () => ({
           rows: [{ threadId: "thr_settled", settledAt: 200, snoozedUntil: null, snoozedAt: null }],
@@ -106,15 +103,12 @@ describe("parking threads", () => {
       thread({ id: "thr_b", title: "Also bb" }),
       thread({ id: "thr_c", title: "In Git-Local", projectId: "proj_2" }),
     ];
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: settled,
-        projects: [
-          { id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" },
-          { id: "proj_2", name: "Git-Local", isPersonal: false, href: "", settingsHref: "" },
-        ],
-      },
+    renderReadyInbox({
+      threads: settled,
+      projects: [
+        { id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" },
+        { id: "proj_2", name: "Git-Local", isPersonal: false, href: "", settingsHref: "" },
+      ],
       rpc: {
         getSidebarSettings: () => ({
           ...defaultSidebarSettings,
@@ -150,12 +144,8 @@ describe("parking threads", () => {
   });
 
   it("shows an empty preview without a Clean confirmation button", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_empty", title: "Finished" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "thr_empty", title: "Finished" })],
       rpc: {
         listLifecycle: () => ({
           rows: [{ threadId: "thr_empty", settledAt: 200, snoozedUntil: null, snoozedAt: null }],
@@ -212,12 +202,8 @@ describe("parking threads", () => {
       skipped: never[];
       failed: never[];
     }>();
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_terminal", title: "Check this terminal" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads: [thread({ id: "thr_terminal", title: "Check this terminal" })],
       rpc: {
         listLifecycle: () => ({
           rows: [{ threadId: "thr_terminal", settledAt: 200, snoozedUntil: null, snoozedAt: null }],
@@ -247,12 +233,8 @@ describe("parking threads", () => {
   it("keeps cleanup failures visible after the last thread leaves Settled", async () => {
     const pending = deferred<never>();
     let settled = true;
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_terminal", title: "Last settled thread" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads: [thread({ id: "thr_terminal", title: "Last settled thread" })],
       rpc: {
         listLifecycle: () => ({
           rows: settled ? [{ threadId: "thr_terminal", settledAt: 200, snoozedUntil: null, snoozedAt: null }] : [],

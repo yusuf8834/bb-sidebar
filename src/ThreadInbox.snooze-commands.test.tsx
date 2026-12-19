@@ -1,15 +1,11 @@
-// @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import type { PluginCommandContext, PluginCommandRegistration } from "@get-bb/plugin-sdk/app";
-import { renderSlot } from "./test-slot";
-import { inbox, thread, listProps, toastMocks, loadInboxApp } from "./test-inbox";
+import { renderReadyInbox, thread, toastMocks, loadInboxApp } from "./test-inbox";
 import { registerSnoozeCommands, type SnoozeCommandRequest } from "./lib/snooze-commands";
 import { BROWSER_EVENTS } from "./lib/browser-events";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { DEFAULT_SNOOZE_PRESET_CONFIG, parseConfiguredSnoozePresets, resolveConfiguredSnoozePreset } from "./lifecycle";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -25,21 +21,6 @@ function paletteCommands() {
     run: (id: string, threadId: string) => commands.get(id)!.run(context(threadId)),
   };
 }
-
-function renderInbox(threads: ReturnType<typeof thread>[], rpc: Record<string, (input: unknown) => unknown>) {
-  renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads,
-      projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-    },
-    rpc: { listLifecycle: () => ({ rows: [] }), ...rpc },
-  });
-}
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 describe("palette snooze commands", () => {
   it("lists one self-identifying command per default preset and an unsnooze", () => {
@@ -94,10 +75,13 @@ describe("palette snooze commands", () => {
 
   it("snoozes the thread in view through the inbox", async () => {
     let wakeAt = 0;
-    renderInbox([thread({ id: "quiet", title: "Quiet thread" })], {
-      snooze: (input) => {
-        wakeAt = (input as { snoozedUntil: number }).snoozedUntil;
-        return { ok: true, reclaim: { closedTerminals: 0, keptTerminals: 0, stoppedRuntime: false } };
+    renderReadyInbox({
+      threads: [thread({ id: "quiet", title: "Quiet thread" })],
+      rpc: {
+        snooze: (input) => {
+          wakeAt = (input as { snoozedUntil: number }).snoozedUntil;
+          return { ok: true, reclaim: { closedTerminals: 0, keptTerminals: 0, stoppedRuntime: false } };
+        },
       },
     });
 
@@ -115,7 +99,7 @@ describe("palette snooze commands", () => {
     ["has a queued message", { queuedWork: "waiting" }, "Busy thread has a queued message"],
   ] as const)("refuses to snooze a thread that %s and says why", async (_reason, overrides, description) => {
     const snooze = vi.fn();
-    renderInbox([thread({ id: "busy", title: "Busy thread", ...overrides })], { snooze });
+    renderReadyInbox({ threads: [thread({ id: "busy", title: "Busy thread", ...overrides })], rpc: { snooze } });
     await screen.findByRole("link", { name: "Busy thread" });
 
     paletteCommands().run("snooze-1h", "busy");
@@ -129,14 +113,10 @@ describe("palette snooze commands", () => {
       ok: true,
       reclaim: { closedTerminals: 0, keptTerminals: 0, stoppedRuntime: false },
     }));
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "ci", title: "CI work" }), thread({ id: "free", title: "Free work" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "ci", title: "CI work" }), thread({ id: "free", title: "Free work" })],
       sidebarRowStatuses: { ci: { icon: "Loading", label: "Waiting for CI", tone: "running" } },
-      rpc: { listLifecycle: () => ({ rows: [] }), snooze },
+      rpc: { snooze },
     });
     await screen.findByRole("link", { name: "CI work" });
     const commands = paletteCommands();
@@ -158,11 +138,14 @@ describe("palette snooze commands", () => {
 
   it("unsnoozes only a snoozed thread", async () => {
     const unsnooze = vi.fn(() => ({ ok: true }));
-    renderInbox([thread({ id: "napping", title: "Napping" }), thread({ id: "awake", title: "Awake" })], {
-      listLifecycle: () => ({
-        rows: [{ threadId: "napping", settledAt: null, snoozedUntil: Date.now() + HOUR_MS, snoozedAt: Date.now() }],
-      }),
-      unsnooze,
+    renderReadyInbox({
+      threads: [thread({ id: "napping", title: "Napping" }), thread({ id: "awake", title: "Awake" })],
+      rpc: {
+        listLifecycle: () => ({
+          rows: [{ threadId: "napping", settledAt: null, snoozedUntil: Date.now() + HOUR_MS, snoozedAt: Date.now() }],
+        }),
+        unsnooze,
+      },
     });
     await screen.findByRole("region", { name: "Snoozed" });
     const commands = paletteCommands();
@@ -176,13 +159,13 @@ describe("palette snooze commands", () => {
 
   it("refuses to snooze a child's own row and names the parent that carries it", async () => {
     const snooze = vi.fn();
-    renderInbox(
-      [
+    renderReadyInbox({
+      threads: [
         thread({ id: "parent", title: "Parent work" }),
         thread({ id: "child", title: "Child work", parentThreadId: "parent" }),
       ],
-      { snooze },
-    );
+      rpc: { snooze },
+    });
     await screen.findByRole("link", { name: "Parent work" });
 
     paletteCommands().run("snooze-1h", "child");
@@ -202,13 +185,13 @@ describe("palette snooze commands", () => {
       ok: true,
       reclaim: { closedTerminals: 0, keptTerminals: 0, stoppedRuntime: false },
     }));
-    renderInbox(
-      [
+    renderReadyInbox({
+      threads: [
         thread({ id: "parent", projectId: "proj_2", title: "Parent work" }),
         thread({ id: "child", title: "Child work", parentThreadId: "parent" }),
       ],
-      { snooze },
-    );
+      rpc: { snooze },
+    });
     // With its parent filtered out, the child is a row of its own, with Snooze.
     await screen.findByRole("link", { name: "Child work" });
     const commands = paletteCommands();
@@ -222,18 +205,18 @@ describe("palette snooze commands", () => {
 
   it("names the snoozed parent when asked to unsnooze its child", async () => {
     const unsnooze = vi.fn(() => ({ ok: true }));
-    renderInbox(
-      [
+    renderReadyInbox({
+      threads: [
         thread({ id: "parent", title: "Parent work" }),
         thread({ id: "child", title: "Child work", parentThreadId: "parent" }),
       ],
-      {
+      rpc: {
         listLifecycle: () => ({
           rows: [{ threadId: "parent", settledAt: null, snoozedUntil: Date.now() + HOUR_MS, snoozedAt: Date.now() }],
         }),
         unsnooze,
       },
-    );
+    });
     await screen.findByRole("region", { name: "Snoozed" });
 
     paletteCommands().run("unsnooze", "child");
@@ -251,11 +234,14 @@ describe("palette snooze commands", () => {
 
   it("does not snooze an already snoozed thread again", async () => {
     const snooze = vi.fn();
-    renderInbox([thread({ id: "napping", title: "Napping" })], {
-      listLifecycle: () => ({
-        rows: [{ threadId: "napping", settledAt: null, snoozedUntil: Date.now() + HOUR_MS, snoozedAt: Date.now() }],
-      }),
-      snooze,
+    renderReadyInbox({
+      threads: [thread({ id: "napping", title: "Napping" })],
+      rpc: {
+        listLifecycle: () => ({
+          rows: [{ threadId: "napping", settledAt: null, snoozedUntil: Date.now() + HOUR_MS, snoozedAt: Date.now() }],
+        }),
+        snooze,
+      },
     });
     await screen.findByRole("region", { name: "Snoozed" });
 

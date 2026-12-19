@@ -1,8 +1,6 @@
-// @vitest-environment jsdom
 import { expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
-import { inbox, thread, listProps, loadInboxApp, defaultSidebarSettings, rowLinks } from "./test-inbox";
+import { renderReadyInbox, thread, loadInboxApp, defaultSidebarSettings, rowLinks } from "./test-inbox";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 
 await loadInboxApp();
@@ -16,13 +14,9 @@ const projects = ["Alpha", "Beta", "Gamma"].map((name) => ({
 }));
 
 function renderProjects() {
-  return renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      projects,
-      threads: projects.map(({ id }) => thread({ id, projectId: id, title: `${id} thread` })),
-    },
-    rpc: { listLifecycle: () => ({ rows: [] }) },
+  return renderReadyInbox({
+    threads: projects.map(({ id }) => thread({ id, projectId: id, title: `${id} thread` })),
+    projects,
   });
 }
 
@@ -204,8 +198,9 @@ it("filters every shelf without changing lifecycle or order", async () => {
       }),
     ),
   );
-  const rendered = renderSlot(inbox, listProps, {
-    sidebarThreads: { status: "ready", projects, threads },
+  const rendered = renderReadyInbox({
+    threads,
+    projects,
     rpc: {
       getSidebarSettings: () => ({ ...defaultSidebarSettings, workingShelf: true }),
       listLifecycle: () => ({

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "./test-app-setup";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +12,6 @@ import { deferred, loadInboxApp, thread } from "./test-inbox";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings-values";
 import hashes from "./fixtures/sha256.json";
 
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 await loadInboxApp();
 
 // Future schema changes add a new fixture version; never edit an old one.

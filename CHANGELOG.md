@@ -4,7 +4,7 @@
 
 ### Improved
 
-- Parking or snoozing a pinned thread no longer unpins it. The thread waits on **Parked** or **Snoozed** and returns to **Pinned** in its old position when it wakes, when you resume it, or when you choose Undo. Explicit Park and Snooze still release the thread's idle agent session and unused terminals. Automatic settle and Clean still skip pinned threads, and Settle still unpins.
+- **What’s new** now groups missed highlights by release, newest first. Open the notice or choose **×** to clear the whole batch. Revisit the last ten announcements under **Settings → BB Sidebar → This device**.
 
 ### Fixed
 
@@ -12,6 +12,19 @@
 - An old **Undo** or **Dismiss Woke marker** can no longer overwrite a newer shelf choice.
 - Scheduled **Continue** keeps a thread in **Snoozed** only while it is the only queued message. Adding another message or retry brings the thread back into view.
 - `bb sidebar unsnooze` leaves Parked and Settled threads alone and suggests `bb sidebar resume` instead.
+
+## [0.3.25] - 2026-12-18
+
+### Added
+
+- **What’s new** appears below the project picker when a Sidebar update includes new release notes. Existing users see it with this update. Fresh installs start quietly. Read all the changes in one list or choose **×** to hide the notice on this device until a newer release has notes. You can reopen the notes under **Settings → BB Sidebar → This device**.
+
+### Improved
+
+- Parking or snoozing a pinned thread no longer unpins it. The thread waits on **Parked** or **Snoozed** and returns to **Pinned** in its old position when it wakes, when you resume it, or when you choose Undo. Explicit Park and Snooze still release the thread's idle agent session and unused terminals. Automatic settle and Clean still skip pinned threads, and Settle still unpins.
+
+### Fixed
+
 - **Archive** in a thread's right-click menu no longer stops agent sessions when you cancel bb's confirmation or the archive fails. The sidebar frees the idle sessions of the thread and its children only after bb archives them. Threads that are still working, asking a question, or have queued messages are left for bb to handle.
 - Scheduling **Continue** after a provider limit moves a pinned thread to **Snoozed** until the scheduled time or cancellation. It then returns to its original position in **Pinned** ([#78](https://github.com/yusuf8834/bb-sidebar/issues/78)). **Wake now** brings the thread back early and leaves Continue queued. Use **Cancel** to stop the send.
 

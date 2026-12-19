@@ -1,4 +1,12 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import type { PluginSidebarProject } from "@get-bb/plugin-sdk/app";
 import { Icon } from "./components/Icon";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./components/Popover";
@@ -44,6 +52,7 @@ function pluralCount(count: number, singular: string, plural: string) {
  * live threads, followed by projects, sharing one search field and pin flow.
  */
 export function ProjectScopeSelect({
+  triggerRef,
   scope,
   projects,
   projectIconRevision,
@@ -53,6 +62,7 @@ export function ProjectScopeSelect({
   onToggleProjectPin,
   machineFilter,
 }: {
+  triggerRef: Ref<HTMLButtonElement>;
   scope: readonly string[];
   projects: readonly PluginSidebarProject[];
   projectIconRevision: number;
@@ -301,6 +311,7 @@ export function ProjectScopeSelect({
           until you hover it. */}
           <PopoverTrigger asChild>
             <button
+              ref={triggerRef}
               type="button"
               aria-haspopup="grid"
               aria-expanded={open}

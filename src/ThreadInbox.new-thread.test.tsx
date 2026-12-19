@@ -1,11 +1,7 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
-import { inbox, defaultSidebarSettings, thread, listProps, loadInboxApp } from "./test-inbox";
+import { renderReadyInbox, defaultSidebarSettings, thread, loadInboxApp } from "./test-inbox";
 import { STORAGE_KEYS } from "./lib/storage-keys";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -16,8 +12,9 @@ function renderInbox(threads: ReturnType<typeof thread>[], lifecycleRows: unknow
   // The fixture threads are old, so keep them out of the Inactive shelf.
   const storedSettings = { ...defaultSidebarSettings, inactiveThreadsEnabled: false };
   localStorage.setItem(STORAGE_KEYS.settings.key, JSON.stringify(storedSettings));
-  return renderSlot(inbox, listProps, {
-    sidebarThreads: { status: "ready", threads, projects: [web, personal] },
+  return renderReadyInbox({
+    threads,
+    projects: [web, personal],
     rpc: {
       getSidebarSettings: () => storedSettings,
       listLifecycle: () => ({ rows: lifecycleRows }),

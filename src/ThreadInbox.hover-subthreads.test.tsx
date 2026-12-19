@@ -1,19 +1,14 @@
-// @vitest-environment jsdom
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
 import {
-  inbox,
+  renderReadyInbox,
   defaultSidebarSettings,
   thread,
   defaultProviders,
-  listProps,
   render,
   loadInboxApp,
   pinnedOrderResponse,
 } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -107,10 +102,10 @@ it("binds collapsed-visible sidebar descendants without enabling parent reorder"
   ];
   const before = structuredClone(threads);
   const mutations: string[] = [];
-  const rendered = renderSlot(inbox, listProps, {
-    sidebarThreads: { status: "ready", threads, projects: [] },
+  const rendered = renderReadyInbox({
+    threads,
+    projects: [],
     rpc: {
-      listLifecycle: () => ({ rows: [] }),
       reorderInbox: () => {
         mutations.push("reorderInbox");
         return null;
@@ -150,16 +145,12 @@ it("binds collapsed-visible sidebar descendants without enabling parent reorder"
   expect(threads).toEqual(before);
 });
 it("orders hover card subthreads by the saved child sort", async () => {
-  renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads: [
-        thread({ id: "parent", title: "Parent work" }),
-        thread({ id: "old", parentThreadId: "parent", title: "Old", createdAt: 10 }),
-        thread({ id: "new", parentThreadId: "parent", title: "New", createdAt: 20 }),
-      ],
-      projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-    },
+  renderReadyInbox({
+    threads: [
+      thread({ id: "parent", title: "Parent work" }),
+      thread({ id: "old", parentThreadId: "parent", title: "Old", createdAt: 10 }),
+      thread({ id: "new", parentThreadId: "parent", title: "New", createdAt: 20 }),
+    ],
     providers: { status: "ready", providers: defaultProviders },
     rpc: {
       getSidebarSettings: () => ({
@@ -167,7 +158,6 @@ it("orders hover card subthreads by the saved child sort", async () => {
         inactiveThreadsEnabled: false,
         childSortDirection: "descending",
       }),
-      listLifecycle: () => ({ rows: [] }),
     },
   });
   const row = await screen.findByRole("link", { name: "Parent work" });

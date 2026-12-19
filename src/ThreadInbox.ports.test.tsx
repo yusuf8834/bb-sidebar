@@ -1,39 +1,35 @@
-// @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
-import { inbox, thread, listProps, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, thread, loadInboxApp } from "./test-inbox";
 
 await loadInboxApp();
+
+function portEnvironment() {
+  return {
+    id: "env_ports",
+    name: null,
+    branchName: "main",
+    workspaceDisplayKind: "other" as const,
+    path: null,
+    isWorktree: null,
+    providerId: null,
+  };
+}
 
 it("shows port details in the thread hover card", async () => {
   localStorage.setItem("bb-sidebar:port-link-host:v1", "host_local");
   const openUrl = vi.fn(() => true);
-  renderSlot(inbox, listProps, {
+  renderReadyInbox({
+    threads: [
+      thread({
+        title: "Port details",
+        host: { id: "host_local", name: "Local", experimental_icon: "machine:laptop:apple" },
+        environment: portEnvironment(),
+      }),
+    ],
     openUrl,
-    sidebarThreads: {
-      status: "ready",
-      threads: [
-        thread({
-          title: "Port details",
-          host: { id: "host_local", name: "Local", experimental_icon: "machine:laptop:apple" },
-          environment: {
-            id: "env_ports",
-            name: null,
-            branchName: "main",
-            workspaceDisplayKind: "other",
-            path: null,
-            isWorktree: null,
-            providerId: null,
-          },
-        }),
-      ],
-      projects: [],
-    },
+    projects: [],
     rpc: {
-      listLifecycle: () => ({ rows: [] }),
       getOpenPorts: () => ({
         groups: [
           {
@@ -77,27 +73,15 @@ it("shows port details in the thread hover card", async () => {
   expect(document.activeElement).toBe(row);
 });
 it("keeps a long workspace port list accessible even without local links", async () => {
-  renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      projects: [],
-      threads: [
-        thread({
-          title: "Many ports",
-          environment: {
-            id: "env_ports",
-            name: null,
-            branchName: "main",
-            workspaceDisplayKind: "other",
-            path: null,
-            isWorktree: null,
-            providerId: null,
-          },
-        }),
-      ],
-    },
+  renderReadyInbox({
+    threads: [
+      thread({
+        title: "Many ports",
+        environment: portEnvironment(),
+      }),
+    ],
+    projects: [],
     rpc: {
-      listLifecycle: () => ({ rows: [] }),
       getThreadExecutionDetails: () => null,
       getOpenPorts: () => ({
         groups: [{ environmentId: "env_ports", ports: Array.from({ length: 20 }, (_, i) => ({ port: 8000 + i })) }],
@@ -116,28 +100,16 @@ it("stops a workspace port process only after a second press", async () => {
     { environmentId: "env_ports", ports: [{ port: 3000, processName: "node", pid: 1234, source: "process" as const }] },
   ];
   const getOpenPorts = vi.fn(() => ({ groups }));
-  renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      projects: [],
-      threads: [
-        thread({
-          id: "thr_ports",
-          title: "Stoppable",
-          environment: {
-            id: "env_ports",
-            name: null,
-            branchName: "main",
-            workspaceDisplayKind: "other",
-            path: null,
-            isWorktree: null,
-            providerId: null,
-          },
-        }),
-      ],
-    },
+  renderReadyInbox({
+    threads: [
+      thread({
+        id: "thr_ports",
+        title: "Stoppable",
+        environment: portEnvironment(),
+      }),
+    ],
+    projects: [],
     rpc: {
-      listLifecycle: () => ({ rows: [] }),
       getThreadExecutionDetails: () => null,
       getOpenPorts,
       stopWorkspacePort,
@@ -158,15 +130,7 @@ it("stops a workspace port process only after a second press", async () => {
   await waitFor(() => expect(details.textContent).not.toContain("Workspace ports"));
 });
 it("marks only the owning thread without a count and clears its icon when the port closes", async () => {
-  const environment = {
-    id: "env_ports",
-    name: null,
-    branchName: "main",
-    workspaceDisplayKind: "other" as const,
-    path: null,
-    isWorktree: null,
-    providerId: null,
-  };
+  const environment = portEnvironment();
   let groups = [
     {
       environmentId: environment.id,
@@ -176,18 +140,13 @@ it("marks only the owning thread without a count and clears its icon when the po
       ],
     },
   ];
-  renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads: [
-        thread({ id: "ports_a", environment }),
-        thread({ id: "ports_b", environment }),
-        thread({ id: "no_ports" }),
-      ],
-      projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-    },
+  renderReadyInbox({
+    threads: [
+      thread({ id: "ports_a", environment }),
+      thread({ id: "ports_b", environment }),
+      thread({ id: "no_ports" }),
+    ],
     rpc: {
-      listLifecycle: () => ({ rows: [] }),
       getOpenPorts: () => ({ groups }),
     },
   });
@@ -198,10 +157,10 @@ it("marks only the owning thread without a count and clears its icon when the po
   vi.useFakeTimers();
   // Trigger a fresh provider mount so its next poll uses the fake clock.
   cleanup();
-  renderSlot(inbox, listProps, {
-    sidebarThreads: { status: "ready", threads: [thread({ id: "ports_a", environment })], projects: [] },
+  renderReadyInbox({
+    threads: [thread({ id: "ports_a", environment })],
+    projects: [],
     rpc: {
-      listLifecycle: () => ({ rows: [] }),
       getOpenPorts: () => ({ groups }),
     },
   });

@@ -1,10 +1,6 @@
-// @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { defaultSidebarSettings, deferred, inbox, listProps, loadInboxApp, thread } from "./test-inbox";
-import { renderSlot } from "./test-slot";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, defaultSidebarSettings, deferred, loadInboxApp, thread } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -29,21 +25,16 @@ it.each(["full", "compact-all"])(
       if (threadId === "child") return childRuns();
       return running;
     });
-    const view = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "idle", title: "Idle origin", isPinned: true }),
-          thread({ id: "busy", title: "Busy origin", isPinned: true, indicator: "runtime" }),
-          thread({ id: "failed", title: "Failed origin", isPinned: true, indicator: "unread-error", isUnread: true }),
-          thread({ id: "child", title: "Unrelated child", parentThreadId: "idle" }),
-          thread({ id: "active", title: "Unpinned origin" }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const view = renderReadyInbox({
+      threads: [
+        thread({ id: "idle", title: "Idle origin", isPinned: true }),
+        thread({ id: "busy", title: "Busy origin", isPinned: true, indicator: "runtime" }),
+        thread({ id: "failed", title: "Failed origin", isPinned: true, indicator: "unread-error", isUnread: true }),
+        thread({ id: "child", title: "Unrelated child", parentThreadId: "idle" }),
+        thread({ id: "active", title: "Unpinned origin" }),
+      ],
       rpc: {
         getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false, threadDisplay }),
-        listLifecycle: () => ({ rows: [] }),
         workflowActiveRuns,
       },
     });
@@ -132,13 +123,10 @@ it("prefers running over queued, preserves order within a status, and exposes th
     ],
   }));
   const name = "Release origin";
-  const view = renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads: [thread({ id: "release", title: name, isPinned: true })],
-      projects: [],
-    },
-    rpc: { listLifecycle: () => ({ rows: [] }), workflowActiveRuns },
+  const view = renderReadyInbox({
+    threads: [thread({ id: "release", title: name, isPinned: true })],
+    projects: [],
+    rpc: { workflowActiveRuns },
   });
   const link = await screen.findByRole("link", { name, description: `Workflow running for ${name} · ${phase}` });
   expect(within(badge(name)).queryByText(phase, { selector: "[aria-hidden]" })).toBeNull();
@@ -177,19 +165,15 @@ it("tears down a hidden child's read and keeps exactly one read for a child stil
     const { threadId } = input as { threadId: string };
     return { runs: [{ status: "running", currentPhase: `Check ${threadId}` }] };
   });
-  const view = renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads: [
-        thread({ id: "parent", title: "Parent", isPinned: true }),
-        thread({ id: "quiet", title: "Quiet child", parentThreadId: "parent" }),
-        thread({ id: "visible", title: "Visible child", parentThreadId: "parent", indicator: "runtime" }),
-      ],
-      projects: [],
-    },
+  const view = renderReadyInbox({
+    threads: [
+      thread({ id: "parent", title: "Parent", isPinned: true }),
+      thread({ id: "quiet", title: "Quiet child", parentThreadId: "parent" }),
+      thread({ id: "visible", title: "Visible child", parentThreadId: "parent", indicator: "runtime" }),
+    ],
+    projects: [],
     rpc: {
       getSidebarSettings: () => ({ ...defaultSidebarSettings, showRunningChildrenWhenCollapsed: true }),
-      listLifecycle: () => ({ rows: [] }),
       workflowActiveRuns,
     },
   });
@@ -235,16 +219,13 @@ it("waits for lifecycle before reading and skips children shown under Settled", 
   const pending = deferred<{ rows: Array<typeof settledRow> }>();
   const listLifecycle = vi.fn(() => pending.promise);
   const workflowActiveRuns = vi.fn(() => ({ runs: [{ status: "running", currentPhase: "Probe" }] }));
-  const view = renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads: [
-        thread({ id: "live", title: "Live pin", isPinned: true }),
-        thread({ id: "settled", title: "Settled pin", isPinned: true }),
-        thread({ id: "finished", title: "Finished child", parentThreadId: "settled" }),
-      ],
-      projects: [],
-    },
+  const view = renderReadyInbox({
+    threads: [
+      thread({ id: "live", title: "Live pin", isPinned: true }),
+      thread({ id: "settled", title: "Settled pin", isPinned: true }),
+      thread({ id: "finished", title: "Finished child", parentThreadId: "settled" }),
+    ],
+    projects: [],
     rpc: { listLifecycle, workflowActiveRuns },
   });
   await waitFor(() => expect(listLifecycle).toHaveBeenCalledTimes(1));
@@ -277,13 +258,10 @@ it.each(["succeeds", "fails"])(
     const handlerError = () => Object.assign(new Error("Temporary workflow handler failure"), { status: 500 });
     const workflowActiveRuns = vi.fn<() => typeof response | Promise<typeof response>>(() => response);
     workflowActiveRuns.mockReturnValueOnce(initial.promise).mockReturnValueOnce(recovery.promise);
-    const view = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "retry", title: "Retry origin", isPinned: true })],
-        projects: [],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }), workflowActiveRuns },
+    const view = renderReadyInbox({
+      threads: [thread({ id: "retry", title: "Retry origin", isPinned: true })],
+      projects: [],
+      rpc: { workflowActiveRuns },
     });
     await waitFor(() => expect(workflowActiveRuns).toHaveBeenCalledTimes(1));
     expect(badge("Retry origin").textContent).toBe("");

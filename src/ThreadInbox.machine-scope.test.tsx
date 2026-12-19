@@ -1,11 +1,7 @@
-// @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
-import { defaultProviders, defaultSidebarSettings, inbox, listProps, loadInboxApp, render, thread } from "./test-inbox";
+import { describe, expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { renderReadyInbox, defaultProviders, defaultSidebarSettings, loadInboxApp, render, thread } from "./test-inbox";
 import { STORAGE_KEYS } from "./lib/storage-keys";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -19,8 +15,9 @@ const api = { id: "proj_api", name: "API", isPersonal: false, href: "", settings
 function renderMultiMachine(threads: ReturnType<typeof thread>[], lifecycleRows: unknown[] = []) {
   const settings = { ...defaultSidebarSettings, inactiveThreadsEnabled: false };
   localStorage.setItem(STORAGE_KEYS.settings.key, JSON.stringify(settings));
-  return renderSlot(inbox, listProps, {
-    sidebarThreads: { status: "ready", threads, projects: [web, api] },
+  return renderReadyInbox({
+    threads,
+    projects: [web, api],
     providers: { status: "ready", providers: defaultProviders },
     rpc: {
       getSidebarSettings: () => settings,
@@ -30,12 +27,6 @@ function renderMultiMachine(threads: ReturnType<typeof thread>[], lifecycleRows:
 }
 
 describe("native machine icons and unified machine scope", () => {
-  afterEach(() => {
-    cleanup();
-    sessionStorage.clear();
-    localStorage.clear();
-  });
-
   it("renders bb's native host icon on cards and hover details, falling back to Computer when absent", async () => {
     render([
       thread({

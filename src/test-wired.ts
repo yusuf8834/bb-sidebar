@@ -14,7 +14,6 @@ import { deferred } from "./test-fixtures";
 const disposers: Array<() => Promise<void>> = [];
 afterEach(async () => {
   await Promise.all(disposers.splice(0).map((dispose) => dispose()));
-  vi.useRealTimers();
 });
 
 /** Keep the SDK's validation and JSON wire drivers across the explicit host/app bridge. */

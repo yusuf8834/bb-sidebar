@@ -1,20 +1,16 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { cacheSidebarSettings } from "./sidebar-settings";
 import {
-  inbox,
+  renderReadyInbox,
   sidebarSettings,
   defaultSidebarSettings,
   thread,
-  listProps,
   deferred,
   toastMocks,
   loadInboxApp,
 } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -30,16 +26,12 @@ describe("sidebar settings", () => {
     };
     // A user who turned colors off has them cached that way before settings load.
     cacheSidebarSettings({}, settings);
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-        threads: [
-          thread({ id: "live", title: "Live work" }),
-          thread({ id: "done", title: "Settled work" }),
-          thread({ id: "old", title: "Old work", isArchived: true, archivedAt: 500 }),
-        ],
-      },
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({ id: "live", title: "Live work" }),
+        thread({ id: "done", title: "Settled work" }),
+        thread({ id: "old", title: "Old work", isArchived: true, archivedAt: 500 }),
+      ],
       rpc: {
         getSidebarSettings: () => settings,
         listLifecycle: () => ({ rows: [{ threadId: "done", settledAt: 200, snoozedUntil: null, snoozedAt: null }] }),
@@ -70,12 +62,9 @@ describe("sidebar settings", () => {
   it("uses one continuous stripe for a project group and refreshes its custom color", async () => {
     localStorage.setItem("bb-sidebar:active-sort:v1", "project");
     let colors = { proj_1: "#123456" };
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        projects: [{ id: "proj_1", name: "add_on", isPersonal: false, href: "", settingsHref: "" }],
-        threads: [thread({ id: "a", title: "First" }), thread({ id: "b", title: "Second" })],
-      },
+    const rendered = renderReadyInbox({
+      threads: [thread({ id: "a", title: "First" }), thread({ id: "b", title: "Second" })],
+      projects: [{ id: "proj_1", name: "add_on", isPersonal: false, href: "", settingsHref: "" }],
       rpc: {
         getSidebarSettings: () => ({
           ...defaultSidebarSettings,
@@ -84,7 +73,6 @@ describe("sidebar settings", () => {
           inactiveThreadsEnabled: false,
         }),
         getProjectColors: () => ({ colors }),
-        listLifecycle: () => ({ rows: [] }),
       },
     });
     const group = await screen.findByRole("region", { name: "add_on project" });
@@ -117,34 +105,33 @@ describe("sidebar settings", () => {
       threadDisplay: "compact-working" as const,
       compactWorkingThreads: true,
     };
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        projects: ["group", "single", "busy", "settled"].map((id) => ({
-          id,
-          name: id,
-          isPersonal: false,
-          href: "",
-          settingsHref: "",
-        })),
-        threads: [
-          thread({ id: "a", projectId: "group", title: "First grouped" }),
-          thread({ id: "b", projectId: "group", title: "Second grouped" }),
-          thread({ id: "single", projectId: "single", title: "Full card" }),
-          thread({
-            id: "busy",
-            projectId: "busy",
-            title: "Compact card",
-            indicator: "runtime",
-            indicatorLabel: "Working",
-          }),
-          thread({ id: "settled", projectId: "settled", title: "Settled row" }),
-        ],
-      },
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({ id: "a", projectId: "group", title: "First grouped" }),
+        thread({ id: "b", projectId: "group", title: "Second grouped" }),
+        thread({ id: "single", projectId: "single", title: "Full card" }),
+        thread({
+          id: "busy",
+          projectId: "busy",
+          title: "Compact card",
+          indicator: "runtime",
+          indicatorLabel: "Working",
+        }),
+        thread({ id: "settled", projectId: "settled", title: "Settled row" }),
+      ],
+      projects: ["group", "single", "busy", "settled"].map((id) => ({
+        id,
+        name: id,
+        isPersonal: false,
+        href: "",
+        settingsHref: "",
+      })),
       rpc: {
         getSidebarSettings: () => settings,
         getProjectColors: () => ({ colors: {} }),
-        listLifecycle: () => ({ rows: [{ threadId: "settled", settledAt: 200, snoozedUntil: null, snoozedAt: null }] }),
+        listLifecycle: () => ({
+          rows: [{ threadId: "settled", settledAt: 200, snoozedUntil: null, snoozedAt: null }],
+        }),
       },
     });
     const group = await screen.findByRole("region", { name: "group project" });

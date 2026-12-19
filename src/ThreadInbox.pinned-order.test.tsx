@@ -1,13 +1,11 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { usePinnedReorder } from "./usePinnedReorder";
 import { renderSlot } from "./test-slot";
 import {
-  inbox,
+  renderReadyInbox,
   thread,
-  listProps,
   render,
   loadInboxApp,
   rowLinks,
@@ -17,9 +15,24 @@ import {
   startDrag,
 } from "./test-inbox";
 
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
-
 await loadInboxApp();
+
+function mockReorder(order: string[]) {
+  let lastInput: unknown = null;
+  return {
+    get input() {
+      return lastInput;
+    },
+    sdk: {
+      threads: {
+        reorderPinned: async (input: unknown) => {
+          lastInput = input;
+          return pinnedOrderResponse(order);
+        },
+      },
+    },
+  };
+}
 
 describe("ThreadInbox", () => {
   it("keeps a separate collapsible Pinned shelf above Active", () => {
@@ -52,36 +65,22 @@ describe("ThreadInbox", () => {
   });
 
   it("reorders pinned threads with the keyboard and persists the neighbors", async () => {
-    let reorderInput: unknown = null;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "a", title: "Pin A", isPinned: true }),
-          thread({ id: "b", title: "Pin B", isPinned: true }),
-          thread({ id: "c", title: "Pin C", isPinned: true }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: {
-        listLifecycle: () => ({ rows: [] }),
-      },
-      sdk: {
-        threads: {
-          reorderPinned: async (input) => {
-            reorderInput = input;
-            return pinnedOrderResponse(["b", "a", "c"]);
-          },
-        },
-      },
+    const reorder = mockReorder(["b", "a", "c"]);
+    renderReadyInbox({
+      threads: [
+        thread({ id: "a", title: "Pin A", isPinned: true }),
+        thread({ id: "b", title: "Pin B", isPinned: true }),
+        thread({ id: "c", title: "Pin C", isPinned: true }),
+      ],
+      sdk: reorder.sdk,
     });
 
     const pinB = await screen.findByRole("link", { name: "Pin B" });
     fireEvent.keyDown(pinB, { key: "ArrowUp" });
-    expect(reorderInput).toBeNull();
+    expect(reorder.input).toBeNull();
     fireEvent.keyDown(pinB, { key: "ArrowUp", altKey: true });
     await waitFor(() =>
-      expect(reorderInput).toEqual({
+      expect(reorder.input).toEqual({
         threadId: "b",
         previousThreadId: null,
         nextThreadId: "a",
@@ -98,31 +97,25 @@ describe("ThreadInbox", () => {
   it.each([false, true])(
     "skips provisional null pin keys and retains eligible child roots: child=%s",
     async (withChild) => {
-      const rendered = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [
-            thread({ id: "a", title: "Confirmed A", isPinned: true, pinnedAt: 1, pinSortKey: "A" }),
-            thread({ id: "b", title: "Confirmed B", isPinned: true, pinnedAt: 2, pinSortKey: "C" }),
-            thread({ id: "pending", title: "Provisional pin", isPinned: true, pinnedAt: 3, pinSortKey: null }),
-            ...(withChild
-              ? [
-                  thread({
-                    id: "child",
-                    title: "Keyed child",
-                    parentThreadId: "pending",
-                    isPinned: true,
-                    pinnedAt: 4,
-                    pinSortKey: "D",
-                  }),
-                ]
-              : []),
-          ],
-          projects: [],
-        },
-        rpc: {
-          listLifecycle: () => ({ rows: [] }),
-        },
+      const rendered = renderReadyInbox({
+        threads: [
+          thread({ id: "a", title: "Confirmed A", isPinned: true, pinnedAt: 1, pinSortKey: "A" }),
+          thread({ id: "b", title: "Confirmed B", isPinned: true, pinnedAt: 2, pinSortKey: "C" }),
+          thread({ id: "pending", title: "Provisional pin", isPinned: true, pinnedAt: 3, pinSortKey: null }),
+          ...(withChild
+            ? [
+                thread({
+                  id: "child",
+                  title: "Keyed child",
+                  parentThreadId: "pending",
+                  isPinned: true,
+                  pinnedAt: 4,
+                  pinSortKey: "D",
+                }),
+              ]
+            : []),
+        ],
+        projects: [],
         sdk: {
           threads: {
             reorderPinned: async ({ threadId, previousThreadId, nextThreadId }) => {
@@ -155,32 +148,19 @@ describe("ThreadInbox", () => {
   );
 
   it("sorts pins across projects before choosing reorder neighbors", async () => {
-    let reorderInput: unknown = null;
+    const reorder = mockReorder(["a", "c", "b"]);
     const pin = (id: string, key: string, projectId: string) => ({
       ...thread({ id, title: `Pin ${id.toUpperCase()}`, isPinned: true, projectId }),
       pinSortKey: key,
     });
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        // The SDK flattens project groups, not the global pinned order.
-        threads: [pin("c", "c", "proj_1"), pin("a", "a", "proj_2"), pin("b", "b", "proj_2")],
-        projects: [
-          { id: "proj_1", name: "One", isPersonal: false, href: "", settingsHref: "" },
-          { id: "proj_2", name: "Two", isPersonal: false, href: "", settingsHref: "" },
-        ],
-      },
-      rpc: {
-        listLifecycle: () => ({ rows: [] }),
-      },
-      sdk: {
-        threads: {
-          reorderPinned: async (input) => {
-            reorderInput = input;
-            return pinnedOrderResponse(["a", "c", "b"]);
-          },
-        },
-      },
+    renderReadyInbox({
+      // The SDK flattens project groups, not the global pinned order.
+      threads: [pin("c", "c", "proj_1"), pin("a", "a", "proj_2"), pin("b", "b", "proj_2")],
+      projects: [
+        { id: "proj_1", name: "One", isPersonal: false, href: "", settingsHref: "" },
+        { id: "proj_2", name: "Two", isPersonal: false, href: "", settingsHref: "" },
+      ],
+      sdk: reorder.sdk,
     });
     const pinned = await screen.findByRole("region", { name: "Pinned" });
     expect(
@@ -190,7 +170,7 @@ describe("ThreadInbox", () => {
     ).toEqual([expect.stringContaining("Pin A"), expect.stringContaining("Pin B"), expect.stringContaining("Pin C")]);
     fireEvent.keyDown(screen.getByRole("link", { name: "Pin C" }), { key: "ArrowUp", altKey: true });
     await waitFor(() =>
-      expect(reorderInput).toEqual({
+      expect(reorder.input).toEqual({
         threadId: "c",
         previousThreadId: "a",
         nextThreadId: "b",
@@ -206,33 +186,19 @@ describe("ThreadInbox", () => {
   });
 
   it("allows a pinned child of an unpinned parent to anchor a reorder", async () => {
-    let reorderInput: unknown = null;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "a", title: "Pin A", isPinned: true }),
-          thread({ id: "child", title: "Pinned child", parentThreadId: "unpinned-parent", isPinned: true }),
-          thread({ id: "b", title: "Pin B", isPinned: true }),
-          thread({ id: "c", title: "Pin C", isPinned: true }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: {
-        listLifecycle: () => ({ rows: [] }),
-      },
-      sdk: {
-        threads: {
-          reorderPinned: async (input) => {
-            reorderInput = input;
-            return pinnedOrderResponse(["a", "child", "c", "b"]);
-          },
-        },
-      },
+    const reorder = mockReorder(["a", "child", "c", "b"]);
+    renderReadyInbox({
+      threads: [
+        thread({ id: "a", title: "Pin A", isPinned: true }),
+        thread({ id: "child", title: "Pinned child", parentThreadId: "unpinned-parent", isPinned: true }),
+        thread({ id: "b", title: "Pin B", isPinned: true }),
+        thread({ id: "c", title: "Pin C", isPinned: true }),
+      ],
+      sdk: reorder.sdk,
     });
     fireEvent.keyDown(await screen.findByRole("link", { name: "Pin C" }), { key: "ArrowUp", altKey: true });
     await waitFor(() =>
-      expect(reorderInput).toEqual({
+      expect(reorder.input).toEqual({
         threadId: "c",
         previousThreadId: "child",
         nextThreadId: "b",
@@ -241,41 +207,27 @@ describe("ThreadInbox", () => {
   });
 
   it("never sends a pinned child thread as a reorder neighbor", async () => {
-    let reorderInput: unknown = null;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "a", title: "Pin A", isPinned: true }),
-          // Listed inside A's row, but still in bb's pinned order.
-          thread({
-            id: "child",
-            title: "Pinned child",
-            parentThreadId: "a",
-            isPinned: true,
-          }),
-          thread({ id: "b", title: "Pin B", isPinned: true }),
-          thread({ id: "c", title: "Pin C", isPinned: true }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: {
-        listLifecycle: () => ({ rows: [] }),
-      },
-      sdk: {
-        threads: {
-          reorderPinned: async (input) => {
-            reorderInput = input;
-            return pinnedOrderResponse(["a", "c", "child", "b"]);
-          },
-        },
-      },
+    const reorder = mockReorder(["a", "c", "child", "b"]);
+    renderReadyInbox({
+      threads: [
+        thread({ id: "a", title: "Pin A", isPinned: true }),
+        // Listed inside A's row, but still in bb's pinned order.
+        thread({
+          id: "child",
+          title: "Pinned child",
+          parentThreadId: "a",
+          isPinned: true,
+        }),
+        thread({ id: "b", title: "Pin B", isPinned: true }),
+        thread({ id: "c", title: "Pin C", isPinned: true }),
+      ],
+      sdk: reorder.sdk,
     });
 
     const pinC = await screen.findByRole("link", { name: "Pin C" });
     fireEvent.keyDown(pinC, { key: "ArrowUp", altKey: true });
     await waitFor(() =>
-      expect(reorderInput).toEqual({
+      expect(reorder.input).toEqual({
         threadId: "c",
         previousThreadId: "a",
         nextThreadId: "b",
@@ -290,28 +242,14 @@ describe("ThreadInbox", () => {
   });
 
   it("reorders by dragging the card and exposes no grip control", async () => {
-    let reorderInput: unknown = null;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "a", title: "Pin A", isPinned: true }),
-          thread({ id: "b", title: "Pin B", isPinned: true }),
-          thread({ id: "c", title: "Pin C", isPinned: true }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: {
-        listLifecycle: () => ({ rows: [] }),
-      },
-      sdk: {
-        threads: {
-          reorderPinned: async (input) => {
-            reorderInput = input;
-            return pinnedOrderResponse(["b", "a", "c"]);
-          },
-        },
-      },
+    const reorder = mockReorder(["b", "a", "c"]);
+    renderReadyInbox({
+      threads: [
+        thread({ id: "a", title: "Pin A", isPinned: true }),
+        thread({ id: "b", title: "Pin B", isPinned: true }),
+        thread({ id: "c", title: "Pin C", isPinned: true }),
+      ],
+      sdk: reorder.sdk,
     });
 
     const card = await screen.findByRole("link", { name: "Pin A" });
@@ -326,7 +264,7 @@ describe("ThreadInbox", () => {
     drag.drop();
     expect(list.hasAttribute("data-drag-preview")).toBe(false);
     await waitFor(() =>
-      expect(reorderInput).toEqual({
+      expect(reorder.input).toEqual({
         threadId: "a",
         previousThreadId: "b",
         nextThreadId: "c",
@@ -335,18 +273,11 @@ describe("ThreadInbox", () => {
   });
 
   it("announces the new position after a keyboard reorder", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "a", title: "Pin A", isPinned: true }),
-          thread({ id: "b", title: "Pin B", isPinned: true }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: {
-        listLifecycle: () => ({ rows: [] }),
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "a", title: "Pin A", isPinned: true }),
+        thread({ id: "b", title: "Pin B", isPinned: true }),
+      ],
       sdk: { threads: { reorderPinned: async () => pinnedOrderResponse(["b", "a"]) } },
     });
 

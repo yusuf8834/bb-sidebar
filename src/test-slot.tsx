@@ -44,13 +44,15 @@ document.addEventListener("click", (event) => {
   linkCalls.push({ href: link.getAttribute("href") ?? "", split: event.metaKey || event.ctrlKey });
 });
 
+export type TestSlotOptions = RenderSlotOptions & {
+  archiveThread?: (threadId: string, sdk: ReturnType<typeof useSdk>) => Promise<unknown>;
+};
+
 /** Supply core registrations explicitly: the official fake does not emulate them. */
 export function renderSlot<Props extends object>(
   slot: { component: ComponentType<Props> },
   props: Props,
-  options: RenderSlotOptions & {
-    archiveThread?: (threadId: string, sdk: ReturnType<typeof useSdk>) => Promise<unknown>;
-  } = {},
+  options: TestSlotOptions = {},
 ) {
   const threadActionCalls: Array<{ key: string; threadId: string }> = [];
   const renderedLinkCalls: LinkCall[] = [];
