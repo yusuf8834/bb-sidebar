@@ -218,18 +218,21 @@ access are checked by `src/storage-keys.test.ts`.
 - Keep user-visible changes under `[Unreleased]` in `CHANGELOG.md`. At release
   time, use that section as the source for both the GitHub release and the
   in-app highlights. Check the final list of changes before tagging.
-- For a release worth announcing, update `src/lib/release-notes.ts` in the
-  release commit. Set `releaseVersion` to the tag without the leading `v` and
-  replace `releaseChanges` with concise highlights. Give each change an existing
-  icon, a short title and a sentence explaining what users can do or what
-  changed. The plugin bundles this list and links to the matching GitHub
-  release. It does not fetch or parse release notes at runtime.
-- For maintenance releases with nothing to announce, leave both values alone.
-  This keeps the previous notes in Settings and respects earlier dismissals.
-- Before publishing, check a fresh profile (quiet) and an upgrade (one notice).
-  After opening the notice or choosing ×, reload and confirm it stays hidden.
-  Reopen the list under **Settings → BB Sidebar → This device** and check that
-  the GitHub link targets the intended tag.
+- For a release worth announcing, prepend one entry to `releaseHistory` in
+  `src/lib/release-notes.ts` in the release commit. Use the stable tag without
+  the leading `v` for `version`. Give each item in `changes` an existing icon,
+  a short title and a sentence explaining what users can do or what changed.
+  Keep the newest ten announcements in descending version order, dropping the
+  oldest when adding a new one. The first entry sets the notice version.
+- Leave the history unchanged for maintenance releases with nothing to announce.
+  Sidebar bundles the highlights locally. Users who skip releases see one
+  notice covering the retained entries newer than their last acknowledgement.
+  Keep the existing device key and the pre-tracking baseline (0.3.24) intact.
+- Before publishing, check a fresh profile (quiet), a one-release upgrade
+  (flat list) and a skipped upgrade (combined count, newest group first).
+  Opening the notice or choosing × acknowledges the whole batch across reloads.
+  Verify **Settings → BB Sidebar → This device** still opens the full history.
+  Check the GitHub link for the single tag and the releases page for a group.
 
 ## bb versions: daily check and bump pull request
 

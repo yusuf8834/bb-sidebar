@@ -4,7 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { defaultSidebarSettings, loadInboxApp, render, sidebarSettings } from "./test-inbox";
 import { renderSlot } from "./test-slot";
 import { STORAGE_KEYS } from "./lib/storage-keys";
-import { releaseChanges, releaseVersion } from "./lib/release-notes";
+import { releaseHistory, releaseVersion } from "./lib/release-notes";
 
 await loadInboxApp();
 
@@ -54,6 +54,7 @@ it("offers the first announcement to existing users until they dismiss it", () =
   localStorage.setItem(STORAGE_KEYS.activeSort.key, "manual");
   const slot = render([]);
   expect(screen.getByRole("button", notice).textContent).toContain(releaseVersion);
+  expect(localStorage.getItem(key)).toBe("0.3.24");
   slot.lifecycle.unmount();
   const next = render([]);
   fireEvent.click(screen.getByRole("button", { name: "Dismiss until the next release" }));
@@ -70,22 +71,57 @@ it.each([true, false])("recognizes a previous inbox (%s) when Settings loads fir
   expect(Boolean(screen.queryByRole("button", notice))).toBe(existing);
 });
 
-it("shows all changes together after skipping releases and acknowledges the whole list on open", async () => {
-  localStorage.setItem(key, "0.3.9");
+it("keeps ten distinct announcements in descending numeric order", () => {
+  expect(releaseHistory).toHaveLength(10);
+  const versions = releaseHistory.map(({ version }) => version);
+  expect(versions).toEqual([...new Set(versions)].sort((a, b) => b.localeCompare(a, "en", { numeric: true })));
+  for (const { version, changes } of releaseHistory) {
+    expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(changes.length).toBeGreaterThan(0);
+    expect(new Set(changes.map(({ title }) => title)).size).toBe(changes.length);
+  }
+});
+
+it("keeps a single release flat and links directly to its tag", async () => {
+  const [{ changes }, previous] = releaseHistory;
+  localStorage.setItem(key, previous.version);
+  render([]);
+  const button = screen.getByRole("button", notice);
+  expect(button.textContent).toContain(`${changes.length} change`);
+  fireEvent.click(button);
+  const dialog = within(await screen.findByRole("dialog", reader));
+  expect(dialog.queryByRole("heading", { level: 2 })).toBeNull();
+  expect(dialog.getAllByRole("listitem")).toHaveLength(changes.length);
+  expect(dialog.getByRole("link", { name: "GitHub release" }).getAttribute("href")).toBe(
+    `https://github.com/yusuf8834/bb-sidebar/releases/tag/v${releaseVersion}`,
+  );
+});
+
+it("shows only missed changes in order and acknowledges the whole list on open", async () => {
+  const missed = releaseHistory.slice(0, 3);
+  const previous = releaseHistory[3].version;
+  const changes = missed.flatMap((release) => release.changes);
+  localStorage.setItem(key, previous);
   const slot = render([]);
   const button = screen.getByRole("button", notice);
-  expect(button.textContent).toContain(`${releaseChanges.length} change`);
-  expect(localStorage.getItem(key)).toBe("0.3.9");
+  expect(button.textContent).toContain(`${changes.length} changes`);
+  expect(localStorage.getItem(key)).toBe(previous);
   fireEvent.click(button);
   const dialog = within(await screen.findByRole("dialog", reader));
   expect(localStorage.getItem(key)).toBe(releaseVersion);
-  expect(dialog.getAllByRole("listitem")).toHaveLength(releaseChanges.length);
-  for (const change of releaseChanges) {
-    expect(dialog.getByRole("heading", { name: change.title })).toBeDefined();
-    expect(dialog.getByText(change.description)).toBeDefined();
+  expect(dialog.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(
+    missed.map(({ version }) => `v${version}`),
+  );
+  expect(dialog.getAllByRole("listitem")).toHaveLength(changes.length);
+  for (const release of missed) {
+    const group = within(dialog.getByRole("list", { name: `v${release.version}` }));
+    for (const change of release.changes) {
+      expect(group.getByRole("heading", { name: change.title })).toBeDefined();
+      expect(group.getByText(change.description)).toBeDefined();
+    }
   }
-  expect(dialog.getByRole("link", { name: "GitHub release" }).getAttribute("href")).toBe(
-    `https://github.com/yusuf8834/bb-sidebar/releases/tag/v${releaseVersion}`,
+  expect(dialog.getByRole("link", { name: "GitHub releases" }).getAttribute("href")).toBe(
+    "https://github.com/yusuf8834/bb-sidebar/releases",
   );
   fireEvent.click(dialog.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Project scope:/ })));
@@ -95,8 +131,17 @@ it("shows all changes together after skipping releases and acknowledges the whol
   expect(screen.queryByRole("button", notice)).toBeNull();
 });
 
+it("limits an upgrade from before the retained history to the ten bundled releases", async () => {
+  localStorage.setItem(key, "0.3.9");
+  render([]);
+  fireEvent.click(screen.getByRole("button", notice));
+  const dialog = within(await screen.findByRole("dialog", reader));
+  expect(dialog.getAllByRole("list")).toHaveLength(10);
+  expect(dialog.getAllByRole("listitem")).toHaveLength(releaseHistory.flatMap(({ changes }) => changes).length);
+});
+
 it("dismisses without opening and allows reading again through This device", async () => {
-  localStorage.setItem(key, "0.3.23");
+  localStorage.setItem(key, releaseHistory[2].version);
   render([]);
   fireEvent.click(screen.getByRole("button", { name: "Dismiss until the next release" }));
   expect(screen.queryByRole("dialog", reader)).toBeNull();
@@ -105,6 +150,11 @@ it("dismisses without opening and allows reading again through This device", asy
   const settings = await openSettings();
   fireEvent.click(settings);
   const dialog = await screen.findByRole("dialog", reader);
+  expect(
+    within(dialog)
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent),
+  ).toEqual(releaseHistory.map(({ version }) => `v${version}`));
   fireEvent.keyDown(dialog, { key: "Escape" });
   await waitFor(() => expect(document.activeElement).toBe(settings));
   expect(screen.queryByRole("dialog", reader)).toBeNull();
@@ -132,9 +182,10 @@ it("honors dismissal in another window without closing an open reader", () => {
   };
   update(releaseVersion);
   expect(screen.queryByRole("button", notice)).toBeNull();
-  update("0.3.23");
+  update(releaseHistory[2].version);
   fireEvent.click(screen.getByRole("button", notice));
   update("99.0.0");
+  expect(within(screen.getByRole("dialog", reader)).getAllByRole("list")).toHaveLength(2);
   fireEvent.click(
     within(screen.getByRole("dialog", reader)).getByRole("button", { name: "Dismiss until the next release" }),
   );
