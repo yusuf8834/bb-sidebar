@@ -8,11 +8,11 @@ import { paperwork } from "./paperwork";
 type Animation = Exclude<SettleChoice, "random">;
 type Scene = Exclude<Animation, "ink" | "sweep">;
 const duration: Record<Animation, number> = {
-  sweep: 520,
-  ink: 180,
-  tube: 700,
-  stamp: 1070,
-  crane: 1410,
+  sweep: 840,
+  ink: 720,
+  tube: 1500,
+  stamp: 1960,
+  crane: 2180,
   crew: 2740,
   "event-horizon": 2250,
   paperwork: 4060,
@@ -21,9 +21,9 @@ const duration: Record<Animation, number> = {
 // The card can clear its slot before the illustration lands or fades out.
 // Keep the CSS effects in place until their overlay is removed.
 const exitAt: Record<Scene, number> = {
-  tube: 400, // capsule in flight
-  stamp: 850, // stamped card has dropped
-  crane: 750, // folded and flying
+  tube: 880, // capsule in flight
+  stamp: 1600, // stamped card has dropped
+  crane: 1190, // folded and flying
   crew: 1620, // demolition complete
   "event-horizon": 1380, // last strip absorbed
   paperwork: 1100, // card lifted behind the curtain

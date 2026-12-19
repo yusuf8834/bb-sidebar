@@ -97,7 +97,7 @@
     color-mix(in oklab, var(--bb-sidebar-settle-accent) 6%, transparent)
   );
   transform-origin: right;
-  animation: bb-sidebar-settle-wash 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: bb-sidebar-settle-wash 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .bb-sidebar-settle-sweep::after {
@@ -112,11 +112,11 @@
     transparent
   );
   transform: translateX(240%) skewX(-20deg);
-  animation: bb-sidebar-settle-glint 560ms 60ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation: bb-sidebar-settle-glint 740ms 80ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
 [data-settling="sweep"] [data-settle-fade] {
-  animation: bb-sidebar-settle-fade 380ms 160ms cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
+  animation: bb-sidebar-settle-fade 520ms 220ms cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -155,11 +155,11 @@
 /* Only the overlay allowed by shouldAnimateSettle has data-settling.
    Hover and focus motion above still follow the system preference. */
 .bb-sidebar-settle[data-settling] .bb-sidebar-settle-check {
-  animation: bb-sidebar-settle-pop 380ms var(--bb-sidebar-settle-spring) forwards;
+  animation: bb-sidebar-settle-pop 480ms var(--bb-sidebar-settle-spring) forwards;
 }
 
 .bb-sidebar-settle[data-settling] .bb-sidebar-settle-star {
-  animation: bb-sidebar-settle-star-fly 520ms var(--bb-sidebar-settle-ease) forwards;
+  animation: bb-sidebar-settle-star-fly 680ms var(--bb-sidebar-settle-ease) forwards;
 }
 
 @keyframes bb-sidebar-settle-star-in {
@@ -229,7 +229,7 @@
 }
 
 [data-settling="ink"] [data-settle-fade] {
-  animation: bb-sidebar-ink-fade 180ms ease-out forwards;
+  animation: bb-sidebar-ink-fade 420ms ease-out forwards;
 }
 /* The check replaces the time or status beside the project or title. */
 [data-settling="ink"] [data-settle-fade] ~ span {
@@ -245,7 +245,7 @@
   height: 16px;
   background: var(--bb-sidebar-settle-active);
   clip-path: polygon(5% 48%, 16% 37%, 39% 60%, 85% 14%, 96% 25%, 39% 82%);
-  animation: bb-sidebar-ink 180ms linear both;
+  animation: bb-sidebar-ink 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   pointer-events: none;
 }
 @keyframes bb-sidebar-ink {

@@ -20,9 +20,9 @@ const { PI, sin, cos, abs } = Math;
 export function tube(draw: Drawing, t: number) {
   const { ctx, shelf, card, transform, fade, rect, oval, glow, check, burst } = draw;
 
-  const compress = smooth(progress(t, 0, 210)),
-    travel = progress(t, 258, 552),
-    land = progress(t, 525, 700),
+  const compress = smooth(progress(t, 0, 480)),
+    travel = progress(t, 580, 1200),
+    land = progress(t, 1140, 1500),
     distance = smooth(travel);
 
   const position = (fraction: number) => [
@@ -72,13 +72,13 @@ export function tube(draw: Drawing, t: number) {
 export function rubberStamp(draw: Drawing, t: number) {
   const { ctx, shelf, card, target, transform, fade, rect, oval, check, burst, stamp } = draw;
 
-  const windup = progress(t, 0, 237),
-    impact = progress(t, 237, 493),
-    drop = progress(t, 545, 916),
+  const windup = progress(t, 0, 440),
+    impact = progress(t, 440, 820),
+    drop = progress(t, 1140, 1700),
     recoil = sin(impact * PI * 5) * (1 - impact),
     top = rowY - 120;
 
-  if (drop > 0) fade(1 - progress(t, 920, 1070), () => rect(9, shelf - 3, 330, 6, "#070707", 3));
+  if (drop > 0) fade(1 - progress(t, 1700, 1960), () => rect(9, shelf - 3, 330, 6, "#070707", 3));
   ctx.save();
   rect(0, top, width, shelf - top, null);
   ctx.clip();
@@ -218,10 +218,10 @@ export function origamiCrane(draw: Drawing, t: number) {
     );
   }
 
-  const fold = smooth(progress(t, 0, 440)),
-    flight = progress(t, 400, 1210),
+  const fold = smooth(progress(t, 0, 760)),
+    flight = progress(t, 690, 1840),
     distance = smooth(flight),
-    land = progress(t, 1160, 1410),
+    land = progress(t, 1750, 2180),
     x = center - 26 * sin(distance * PI) + 52 * sin(distance * TAU) - 56 * distance,
     y = rowY + (shelf - rowY - 8) * distance + 10 * sin(flight * PI) - 9 * sin(flight * PI * 4);
 
@@ -273,7 +273,7 @@ export function origamiCrane(draw: Drawing, t: number) {
       1 - progress(fold, 0.8, 1),
     );
   if (fold > 0.25) {
-    fade(1 - progress(t, 350, 605), () => {
+    fade(1 - progress(t, 600, 1020), () => {
       oval(checkX, checkY, 10, 10, "#b04237", gold);
       check(checkX, checkY, 0.9, gold);
     });

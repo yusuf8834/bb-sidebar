@@ -96,7 +96,7 @@ for (const effect of ["ink", "sweep", "paperwork"]) {
     await expect(button.locator(".bb-sidebar-settle-star").first()).toHaveCSS("animation-name", "none");
     await expect(button.locator(".bb-sidebar-settle-check")).toHaveCSS("transform", "none");
 
-    // Ink lasts just 180 ms. Capture the actual CSS animation even on a slow runner.
+    // Capture the actual CSS animation event so slow runners do not miss short effects.
     await page.locator("[data-bb-sidebar-root]").evaluate((root) => {
       window.settleAnimations = [];
       root.addEventListener("animationstart", (event) => window.settleAnimations.push(event.animationName));
