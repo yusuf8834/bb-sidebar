@@ -1,10 +1,10 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings-values";
 import { DEFAULT_SNOOZE_PRESET_CONFIG } from "./lifecycle";
 import {
+  renderReadyInbox,
   inbox,
   defaultSidebarSettings,
   thread,
@@ -16,18 +16,13 @@ import {
   loadInboxApp,
 } from "./test-inbox";
 
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
-
 await loadInboxApp();
 
 describe("row context menu", () => {
   it("regenerates from the menu and disables repeated clicks while waiting", async () => {
     const result = deferred<{ title: string; changed: boolean }>();
     const regenerateTitle = vi.fn((_input: unknown) => result.promise);
-    renderSlot(inbox, listProps, {
-      sidebarThreads: { status: "ready", threads: [thread({ title: "Original title" })], projects: [] },
-      rpc: { listLifecycle: () => ({ rows: [] }), regenerateTitle },
-    });
+    renderReadyInbox({ threads: [thread({ title: "Original title" })], projects: [], rpc: { regenerateTitle } });
     fireEvent.contextMenu(await screen.findByText("Original title"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Regenerate title" }));
     await waitFor(() => expect(regenerateTitle).toHaveBeenCalledTimes(1));
@@ -45,10 +40,10 @@ describe("row context menu", () => {
   });
 
   it("says when bb keeps the current title", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: { status: "ready", threads: [thread({ title: "Original title" })], projects: [] },
+    renderReadyInbox({
+      threads: [thread({ title: "Original title" })],
+      projects: [],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         regenerateTitle: () => ({ title: "Original title", changed: false }),
       },
     });
@@ -62,10 +57,10 @@ describe("row context menu", () => {
   });
 
   it("shows regeneration errors and keeps the existing title", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: { status: "ready", threads: [thread({ title: "Original title" })], projects: [] },
+    renderReadyInbox({
+      threads: [thread({ title: "Original title" })],
+      projects: [],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         regenerateTitle: () => {
           throw new Error("Title service unavailable");
         },
@@ -225,13 +220,9 @@ describe("row context menu", () => {
       configurable: true,
       value: { writeText },
     });
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_personal", title: "Personal thread", projectId: "proj_personal" })],
-        projects: [{ id: "proj_personal", name: "Personal", isPersonal: true, href: "/", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }) },
+    const rendered = renderReadyInbox({
+      threads: [thread({ id: "thr_personal", title: "Personal thread", projectId: "proj_personal" })],
+      projects: [{ id: "proj_personal", name: "Personal", isPersonal: true, href: "/", settingsHref: "" }],
     });
     fireEvent.contextMenu(await screen.findByText("Personal thread"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy" }));
@@ -245,18 +236,14 @@ describe("row context menu", () => {
   it("confirms deletion with the thread title, project and bb's delete cascade before deleting", async () => {
     const cascade = deferred<{ threads: Array<{ threadId: string; cascadeThreadIds: string[] }> }>();
     const listCascade = vi.fn((_input: unknown) => cascade.promise);
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "thr_del", title: "Delete me" }),
-          thread({ id: "thr_child", title: "Child", parentThreadId: "thr_del" }),
-          thread({ id: "thr_grandchild", title: "Grandchild", parentThreadId: "thr_child" }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({ id: "thr_del", title: "Delete me" }),
+        thread({ id: "thr_child", title: "Child", parentThreadId: "thr_del" }),
+        thread({ id: "thr_grandchild", title: "Grandchild", parentThreadId: "thr_child" }),
+      ],
       providers: { status: "ready", providers: defaultProviders },
-      rpc: { listLifecycle: () => ({ rows: [] }), deleteThread: () => ({ ok: true }) },
+      rpc: { deleteThread: () => ({ ok: true }) },
       sdk: { threads: { experimental_listCascade: listCascade } },
     });
     fireEvent.contextMenu(await screen.findByText("Delete me"));
@@ -317,14 +304,11 @@ describe("row context menu", () => {
   });
 
   it("closes the delete confirmation when bb cannot count the threads it deletes", async () => {
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_del", title: "Delete me" })],
-        projects: [],
-      },
+    const rendered = renderReadyInbox({
+      threads: [thread({ id: "thr_del", title: "Delete me" })],
+      projects: [],
       providers: { status: "ready", providers: defaultProviders },
-      rpc: { listLifecycle: () => ({ rows: [] }), deleteThread: () => ({ ok: true }) },
+      rpc: { deleteThread: () => ({ ok: true }) },
       sdk: { threads: { experimental_listCascade: async () => Promise.reject(new Error("offline")) } },
     });
     fireEvent.contextMenu(await screen.findByText("Delete me"));
@@ -360,15 +344,10 @@ describe("row context menu", () => {
     localStorage.setItem("bb-sidebar:settings-cache:v1", JSON.stringify(storedSettings));
 
     let snoozed: { threadId: string; snoozedUntil: number } | null = null;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_snooze", title: "Snooze me" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "thr_snooze", title: "Snooze me" })],
       rpc: {
         getSidebarSettings: () => storedSettings,
-        listLifecycle: () => ({ rows: [] }),
         snooze: (input) => {
           snoozed = input as { threadId: string; snoozedUntil: number };
           return { ok: true };
@@ -396,15 +375,11 @@ describe("row context menu", () => {
     vi.setSystemTime(new Date(2026, 0, 5, 22));
     try {
       const snooze = vi.fn(() => ({ ok: true }));
-      renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [thread({ id: "thr_calendar", title: "Calendar snooze", updatedAt: Date.now() })],
-          projects: [],
-        },
+      renderReadyInbox({
+        threads: [thread({ id: "thr_calendar", title: "Calendar snooze", updatedAt: Date.now() })],
+        projects: [],
         rpc: {
           getSidebarSettings: () => ({ ...defaultSidebarSettings, snoozePresets: DEFAULT_SNOOZE_PRESET_CONFIG }),
-          listLifecycle: () => ({ rows: [] }),
           snooze,
         },
       });

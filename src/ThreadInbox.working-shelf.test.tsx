@@ -1,15 +1,12 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
 import type { ThreadWorking } from "./child-status";
 import { isThreadWorkingForDisplay, isWorkingTree } from "./working-tree";
 import {
-  inbox,
+  renderReadyInbox,
   SETTLED_NOTHING,
   defaultSidebarSettings,
   thread,
-  listProps,
   toastMocks,
   loadInboxApp,
   rowLinks,
@@ -17,18 +14,12 @@ import {
 
 const noRowStatus: ThreadWorking = (candidate) => isThreadWorkingForDisplay(candidate, null);
 
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
-
 await loadInboxApp();
 
 describe("parking threads", () => {
   it("moves a settled thread to the Settled shelf", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_done", title: "Finished work" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "thr_done", title: "Finished work" })],
       rpc: {
         listLifecycle: () => ({
           rows: [
@@ -54,24 +45,20 @@ describe("parking threads", () => {
   });
 
   it("keeps a working thread out of the shelves and offers no park action", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({
-            id: "thr_busy",
-            title: "Still running",
-            indicator: "runtime",
-            activity: {
-              workflows: 0,
-              backgroundAgents: 0,
-              backgroundCommands: 0,
-              planMode: 0,
-            },
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({
+          id: "thr_busy",
+          title: "Still running",
+          indicator: "runtime",
+          activity: {
+            workflows: 0,
+            backgroundAgents: 0,
+            backgroundCommands: 0,
+            planMode: 0,
+          },
+        }),
+      ],
       // Settled in the store, but still working: it must stay visible.
       rpc: {
         listLifecycle: () => ({
@@ -99,12 +86,8 @@ describe("parking threads", () => {
     ["a message waiting to send", { queuedWork: "waiting" as const }],
     ["a message that failed to send", { queuedWork: "failed" as const }],
   ])("keeps %s out of the shelves and offers no park action", async (_, overrides) => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_busy", title: "Not done", ...overrides })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "thr_busy", title: "Not done", ...overrides })],
       rpc: {
         listLifecycle: () => ({
           rows: [
@@ -126,14 +109,7 @@ describe("parking threads", () => {
   it("offers Park thread below the snooze times and allows parking again after Undo", async () => {
     const park = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING }));
     const resume = vi.fn(() => ({ ok: true }));
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_park", title: "Quiet" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }), park, resume },
-    });
+    const rendered = renderReadyInbox({ threads: [thread({ id: "thr_park", title: "Quiet" })], rpc: { park, resume } });
     // Rendered (not merely accepted as props): a card whose park controls
     // never mount leaves the whole feature unreachable.
     expect(await screen.findByLabelText("Settle thread")).toBeDefined();
@@ -167,32 +143,28 @@ describe("parking threads", () => {
   it("keeps status rows actionable through snooze, settle, and unpin controls", async () => {
     const snooze = vi.fn(() => ({ ok: true }));
     const settle = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING }));
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({
-            id: "thr_failed",
-            title: "Failed work",
-            indicator: "unread-error",
-            indicatorLabel: "Failed",
-            isPinned: true,
-          }),
-          thread({
-            id: "thr_unread",
-            title: "Unread work",
-            indicator: "unread-success",
-            indicatorLabel: "Unread",
-          }),
-          thread({
-            id: "thr_idle",
-            title: "Idle work",
-            updatedAt: Date.now() - 2 * 60_000,
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }), snooze, settle },
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({
+          id: "thr_failed",
+          title: "Failed work",
+          indicator: "unread-error",
+          indicatorLabel: "Failed",
+          isPinned: true,
+        }),
+        thread({
+          id: "thr_unread",
+          title: "Unread work",
+          indicator: "unread-success",
+          indicatorLabel: "Unread",
+        }),
+        thread({
+          id: "thr_idle",
+          title: "Idle work",
+          updatedAt: Date.now() - 2 * 60_000,
+        }),
+      ],
+      rpc: { snooze, settle },
     });
 
     expect(await screen.findByText("Failed")).toBeDefined();
@@ -222,16 +194,12 @@ describe("parking threads", () => {
   it.each([false, true])(
     "folds working threads to one line only when the experiment is on (%s)",
     async (compactWorkingThreads) => {
-      renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [
-            thread({ id: "busy", title: "Busy work", indicator: "runtime", indicatorLabel: "Working" }),
-            thread({ id: "asking", title: "Asking work", indicator: "runtime", hasPendingInteraction: true }),
-            thread({ id: "idle", title: "Idle work" }),
-          ],
-          projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-        },
+      renderReadyInbox({
+        threads: [
+          thread({ id: "busy", title: "Busy work", indicator: "runtime", indicatorLabel: "Working" }),
+          thread({ id: "asking", title: "Asking work", indicator: "runtime", hasPendingInteraction: true }),
+          thread({ id: "idle", title: "Idle work" }),
+        ],
         rpc: {
           // Fixture threads are old; keep them all in Active.
           getSidebarSettings: () => ({
@@ -240,7 +208,6 @@ describe("parking threads", () => {
             threadDisplay: compactWorkingThreads ? "compact-working" : "full",
             compactWorkingThreads,
           }),
-          listLifecycle: () => ({ rows: [] }),
         },
       });
       const card = (title: string) => screen.getByRole("link", { name: title }).closest("[data-parent-card]")!;
@@ -258,15 +225,11 @@ describe("parking threads", () => {
   it.each([false, true])(
     "keeps a compact row's working children folded until expanded (compact %s)",
     async (compactWorkingThreads) => {
-      renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [
-            thread({ id: "parent", title: "Parent work", indicator: "runtime" }),
-            thread({ id: "child", parentThreadId: "parent", title: "Child work", indicator: "runtime" }),
-          ],
-          projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-        },
+      renderReadyInbox({
+        threads: [
+          thread({ id: "parent", title: "Parent work", indicator: "runtime" }),
+          thread({ id: "child", parentThreadId: "parent", title: "Child work", indicator: "runtime" }),
+        ],
         rpc: {
           getSidebarSettings: () => ({
             ...defaultSidebarSettings,
@@ -275,7 +238,6 @@ describe("parking threads", () => {
             threadDisplay: compactWorkingThreads ? "compact-working" : "full",
             compactWorkingThreads,
           }),
-          listLifecycle: () => ({ rows: [] }),
         },
       });
       await screen.findByRole("link", { name: "Parent work" });
@@ -290,24 +252,20 @@ describe("parking threads", () => {
   );
 
   it("keeps a row compact until its children and agents are done", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "waiting-on-child", title: "Waiting on child" }),
-          thread({ id: "child", parentThreadId: "waiting-on-child", title: "Child work", indicator: "runtime" }),
-          thread({ id: "asking", title: "Asking parent", hasPendingInteraction: true }),
-          thread({ id: "asking-child", parentThreadId: "asking", title: "Asking child", indicator: "runtime" }),
-          thread({
-            id: "agent",
-            title: "Agent parent",
-            activity: { workflows: 0, backgroundAgents: 1, backgroundCommands: 0, planMode: 0 },
-          }),
-          thread({ id: "done", title: "Done parent" }),
-          thread({ id: "done-child", parentThreadId: "done", title: "Done child" }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "waiting-on-child", title: "Waiting on child" }),
+        thread({ id: "child", parentThreadId: "waiting-on-child", title: "Child work", indicator: "runtime" }),
+        thread({ id: "asking", title: "Asking parent", hasPendingInteraction: true }),
+        thread({ id: "asking-child", parentThreadId: "asking", title: "Asking child", indicator: "runtime" }),
+        thread({
+          id: "agent",
+          title: "Agent parent",
+          activity: { workflows: 0, backgroundAgents: 1, backgroundCommands: 0, planMode: 0 },
+        }),
+        thread({ id: "done", title: "Done parent" }),
+        thread({ id: "done-child", parentThreadId: "done", title: "Done child" }),
+      ],
       rpc: {
         getSidebarSettings: () => ({
           ...defaultSidebarSettings,
@@ -315,7 +273,6 @@ describe("parking threads", () => {
           threadDisplay: "compact-working",
           compactWorkingThreads: true,
         }),
-        listLifecycle: () => ({ rows: [] }),
       },
     });
     const isCompact = (title: string) =>
@@ -347,22 +304,17 @@ describe("parking threads", () => {
   });
 
   it("keeps Unpin clickable on a parent compacted by child work", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "parent", title: "Pinned parent", isPinned: true }),
-          thread({ id: "child", parentThreadId: "parent", indicator: "runtime" }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Pinned parent", isPinned: true }),
+        thread({ id: "child", parentThreadId: "parent", indicator: "runtime" }),
+      ],
       rpc: {
         getSidebarSettings: () => ({
           ...defaultSidebarSettings,
           threadDisplay: "compact-working",
           compactWorkingThreads: true,
         }),
-        listLifecycle: () => ({ rows: [] }),
       },
     });
     const button = await screen.findByRole("button", { name: "Unpin Pinned parent" });
@@ -372,27 +324,22 @@ describe("parking threads", () => {
   it.each([true, false])(
     "moves threads with work running under them to a Working shelf (enabled %s)",
     async (workingShelf) => {
-      renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [
-            thread({ id: "busy", title: "Busy work", indicator: "runtime" }),
-            thread({ id: "waiting", title: "Waiting on child" }),
-            thread({ id: "child", parentThreadId: "waiting", title: "Child work", indicator: "runtime" }),
-            thread({ id: "asking", title: "Asking parent", hasPendingInteraction: true }),
-            thread({ id: "asking-child", parentThreadId: "asking", title: "Asking child", indicator: "runtime" }),
-            thread({ id: "done", title: "Done work", indicator: "unread-success", isUnread: true }),
-            thread({ id: "pinned", title: "Pinned busy", indicator: "runtime", isPinned: true }),
-          ],
-          projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-        },
+      renderReadyInbox({
+        threads: [
+          thread({ id: "busy", title: "Busy work", indicator: "runtime" }),
+          thread({ id: "waiting", title: "Waiting on child" }),
+          thread({ id: "child", parentThreadId: "waiting", title: "Child work", indicator: "runtime" }),
+          thread({ id: "asking", title: "Asking parent", hasPendingInteraction: true }),
+          thread({ id: "asking-child", parentThreadId: "asking", title: "Asking child", indicator: "runtime" }),
+          thread({ id: "done", title: "Done work", indicator: "unread-success", isUnread: true }),
+          thread({ id: "pinned", title: "Pinned busy", indicator: "runtime", isPinned: true }),
+        ],
         rpc: {
           getSidebarSettings: () => ({
             ...defaultSidebarSettings,
             inactiveThreadsEnabled: false,
             workingShelf,
           }),
-          listLifecycle: () => ({ rows: [] }),
         },
       });
       await screen.findByRole("link", { name: "Busy work" });
@@ -418,12 +365,8 @@ describe("parking threads", () => {
   );
 
   it.each([true, false])("docks the shelves after Active to the bottom when enabled (%s)", async (dockShelves) => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "open", title: "Open work" }), thread({ id: "done", title: "Settled work" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "open", title: "Open work" }), thread({ id: "done", title: "Settled work" })],
       rpc: {
         getSidebarSettings: () => ({
           ...defaultSidebarSettings,

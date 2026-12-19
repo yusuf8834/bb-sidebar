@@ -1,8 +1,8 @@
-// @vitest-environment jsdom
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import {
+  renderReadyInbox,
   inbox,
   defaultSidebarSettings,
   thread,
@@ -15,9 +15,17 @@ import {
   startDrag,
 } from "./test-inbox";
 
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
-
 await loadInboxApp();
+
+async function renderDragTargets() {
+  const rendered = renderReadyInbox({
+    threads: [thread({ id: "a", title: "Pin A", isPinned: true }), thread({ id: "b", title: "Pin B", isPinned: true })],
+  });
+
+  const card = await screen.findByRole("link", { name: "Pin A" });
+  const target = screen.getByText("Pin B").closest("li")!;
+  return { rendered, card, target };
+}
 
 describe("ThreadInbox", () => {
   it.each(["Pinned", "Active", "Working", "Inactive", "Snoozed", "Parked", "Settled"])(
@@ -25,20 +33,17 @@ describe("ThreadInbox", () => {
     async (shelf) => {
       const now = Date.now();
       const id = "thr_source";
-      const rendered = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          projects: [],
-          threads: [
-            thread({
-              id,
-              title: "Drag me",
-              isPinned: shelf === "Pinned",
-              indicator: shelf === "Working" ? "runtime" : "none",
-              updatedAt: shelf === "Inactive" ? now - 86_400_000 : now,
-            }),
-          ],
-        },
+      const rendered = renderReadyInbox({
+        threads: [
+          thread({
+            id,
+            title: "Drag me",
+            isPinned: shelf === "Pinned",
+            indicator: shelf === "Working" ? "runtime" : "none",
+            updatedAt: shelf === "Inactive" ? now - 86_400_000 : now,
+          }),
+        ],
+        projects: [],
         rpc: {
           getSidebarSettings: () => ({ ...defaultSidebarSettings, workingShelf: true }),
           listLifecycle: () => ({
@@ -151,17 +156,12 @@ describe("ThreadInbox", () => {
       const movingId = direction === "down" ? "a" : "b";
       const neighbourId = movingId === "a" ? "b" : "a";
       const finalOrder = ["b", "a"];
-      const rendered = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [
-            thread({ id: "a", title: "Row A", isPinned: pinned }),
-            thread({ id: "b", title: "Row B", isPinned: pinned }),
-          ],
-          projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-        },
+      const rendered = renderReadyInbox({
+        threads: [
+          thread({ id: "a", title: "Row A", isPinned: pinned }),
+          thread({ id: "b", title: "Row B", isPinned: pinned }),
+        ],
         rpc: {
-          listLifecycle: () => ({ rows: [] }),
           listInboxOrder: () => ({ inboxThreadIds: ["a", "b"] }),
           reorderInbox: () => ({ inboxThreadIds: finalOrder }),
         },
@@ -256,20 +256,8 @@ describe("ThreadInbox", () => {
   it.each(["Escape", "blur", "pointercancel", "unmount"])(
     "cleans up the drag preview on %s without saving",
     async (reason) => {
-      const rendered = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [
-            thread({ id: "a", title: "Pin A", isPinned: true }),
-            thread({ id: "b", title: "Pin B", isPinned: true }),
-          ],
-          projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-        },
-        rpc: { listLifecycle: () => ({ rows: [] }) },
-      });
-      const card = await screen.findByRole("link", { name: "Pin A" });
+      const { rendered, card, target } = await renderDragTargets();
       const list = card.closest("ul")!;
-      const target = screen.getByText("Pin B").closest("li")!;
       const previousCursor = document.body.style.cursor;
       const previousSelect = document.body.style.userSelect;
       const drag = startDrag(card, target);
@@ -287,22 +275,7 @@ describe("ThreadInbox", () => {
   );
 
   it("cancels shelf reordering when bb takes over a split drag", async () => {
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "a", title: "Pin A", isPinned: true }),
-          thread({ id: "b", title: "Pin B", isPinned: true }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: {
-        listLifecycle: () => ({ rows: [] }),
-      },
-    });
-
-    const card = await screen.findByRole("link", { name: "Pin A" });
-    const target = screen.getByText("Pin B").closest("li")!;
+    const { rendered, card, target } = await renderDragTargets();
     const drag = startDrag(card, target);
     await waitFor(() =>
       expect(within(screen.getByRole("region", { name: "Pinned" })).getAllByRole("listitem")[0]!.textContent).toContain(
@@ -322,20 +295,7 @@ describe("ThreadInbox", () => {
   });
 
   it("stops suppressing clicks once the drag's own click is swallowed", async () => {
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "a", title: "Pin A", isPinned: true }),
-          thread({ id: "b", title: "Pin B", isPinned: true }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }) },
-    });
-
-    const card = await screen.findByRole("link", { name: "Pin A" });
-    const target = screen.getByText("Pin B").closest("li")!;
+    const { rendered, card, target } = await renderDragTargets();
     startDrag(card, target).drop();
 
     const openCalls = () => rendered.linkCalls.length;
@@ -352,20 +312,7 @@ describe("ThreadInbox", () => {
   });
 
   it("leaves a touch gesture to the scroller instead of reordering", async () => {
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "a", title: "Pin A", isPinned: true }),
-          thread({ id: "b", title: "Pin B", isPinned: true }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }) },
-    });
-
-    const card = await screen.findByRole("link", { name: "Pin A" });
-    const target = screen.getByText("Pin B").closest("li")!;
+    const { rendered, card, target } = await renderDragTargets();
     vi.mocked(document.elementFromPoint).mockReturnValue(target);
 
     fireEvent.pointerDown(card, {
@@ -396,20 +343,7 @@ describe("ThreadInbox", () => {
   });
 
   it("does not open the thread when a drag is cancelled with Escape", async () => {
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "a", title: "Pin A", isPinned: true }),
-          thread({ id: "b", title: "Pin B", isPinned: true }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }) },
-    });
-
-    const card = await screen.findByRole("link", { name: "Pin A" });
-    const target = screen.getByText("Pin B").closest("li")!;
+    const { rendered, card, target } = await renderDragTargets();
     const drag = startDrag(card, target);
     fireEvent.keyDown(window, { key: "Escape" });
     drag.drop();

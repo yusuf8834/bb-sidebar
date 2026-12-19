@@ -3,8 +3,9 @@ import { cleanup } from "@testing-library/react";
 import { resetProjectFaviconsForTests } from "./ProjectFavicon";
 import { resetTitleGenerationForTests } from "./title-generation-state";
 import { resetWorkingEmptyLineForTests } from "./working-empty-lines";
+import { toastMocks } from "./test-toasts";
 
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+vi.mock("sonner", async () => ({ toast: (await import("./test-toasts")).toastMocks }));
 
 function resetAppState() {
   resetProjectFaviconsForTests();
@@ -18,6 +19,7 @@ function resetAppState() {
 beforeEach(resetAppState);
 afterEach(() => {
   cleanup();
+  for (const mock of Object.values(toastMocks)) mock.mockReset();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   resetAppState();

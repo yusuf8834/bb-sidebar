@@ -1,20 +1,15 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { renderSlot } from "./test-slot";
 import {
+  renderReadyInbox,
   defaultSidebarSettings,
-  inbox,
-  listProps,
   loadInboxApp,
   rowLinks,
   SETTLED_NOTHING,
   thread,
   toastMocks,
 } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -39,8 +34,9 @@ function renderInbox(
     rpc?: Record<string, (input: never) => unknown>;
   } = {},
 ) {
-  return renderSlot(inbox, listProps, {
-    sidebarThreads: { status: "ready", threads, projects },
+  return renderReadyInbox({
+    threads,
+    projects,
     sidebarRowStatuses: rowStatuses,
     rpc: {
       getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false, ...settings }),

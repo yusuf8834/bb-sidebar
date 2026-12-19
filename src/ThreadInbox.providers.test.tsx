@@ -1,10 +1,6 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
-import { inbox, defaultSidebarSettings, thread, listProps, render, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, defaultSidebarSettings, thread, render, loadInboxApp } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -12,12 +8,8 @@ describe("ThreadInbox", () => {
   it.each(["full", "compact-working", "compact-all", "working-shelf"])(
     "renders provider names, and logos and theme tints through bb's provider icon (%s)",
     async (display) => {
-      const view = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [thread({ providerId: "pi", title: "Pi thread", indicator: "runtime", indicatorLabel: "Working" })],
-          projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-        },
+      const view = renderReadyInbox({
+        threads: [thread({ providerId: "pi", title: "Pi thread", indicator: "runtime", indicatorLabel: "Working" })],
         providers: {
           status: "ready",
           providers: [
@@ -54,7 +46,6 @@ describe("ThreadInbox", () => {
           ],
         },
         rpc: {
-          listLifecycle: () => ({ rows: [] }),
           getSidebarSettings: () => ({
             ...defaultSidebarSettings,
             inactiveThreadsEnabled: false,

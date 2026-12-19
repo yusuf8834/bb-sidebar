@@ -1,49 +1,58 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import "./test-app-setup";
+import { expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { deferred } from "./test-fixtures";
 import { renderSlot } from "./test-slot";
 import { SidebarSettings } from "./SidebarSettings";
 import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettingsValues } from "./sidebar-settings";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-  vi.useRealTimers();
-});
 const extraRpc = {
   listProjects: () => ({ projects: [] }),
   listProjectIconSettings: () => ({ projects: [] }),
   getProjectColors: () => ({ colors: {} }),
 };
 
-it.each([false, true])("drains an edit made during a pending save, unmounted=%s", async (unmount) => {
-  let stored = { ...DEFAULT_SIDEBAR_SETTINGS };
-  const pending = deferred<void>();
-  const writes: Partial<SidebarSettingsValues>[] = [];
+function renderSettings({
+  initial,
+  firstWrite,
+}: {
+  initial?: Partial<SidebarSettingsValues>;
+  firstWrite?: Promise<void>;
+} = {}) {
+  const store = { settings: { ...DEFAULT_SIDEBAR_SETTINGS, ...initial } };
+  const writes: unknown[] = [];
+  function save(input: unknown) {
+    store.settings = { ...store.settings, ...(input as Partial<SidebarSettingsValues>) };
+    return store.settings;
+  }
+
   const slot = renderSlot(
     { component: SidebarSettings },
     {},
     {
       rpc: {
         ...extraRpc,
-        getSidebarSettings: () => stored,
-        updateSidebarSettings: async (input) => {
-          writes.push(input as Partial<SidebarSettingsValues>);
-          if (writes.length === 1) await pending.promise;
-          stored = { ...stored, ...(input as Partial<SidebarSettingsValues>) };
-          return stored;
-        },
+        getSidebarSettings: () => store.settings,
+        updateSidebarSettings: firstWrite
+          ? async (input) => {
+              writes.push(input);
+              if (writes.length === 1) await firstWrite;
+              return save(input);
+            }
+          : (input) => {
+              writes.push(input);
+              return save(input);
+            },
       },
     },
   );
+  return { slot, store, writes };
+}
+
+it.each([false, true])("drains an edit made during a pending save, unmounted=%s", async (unmount) => {
+  const pending = deferred<void>();
+  const { slot, store, writes } = renderSettings({ firstWrite: pending.promise });
   await screen.findByRole("switch", { name: "Working shelf" });
   vi.useFakeTimers();
   fireEvent.click(screen.getByRole("switch", { name: "Dock shelves to the bottom" }));
@@ -63,29 +72,12 @@ it.each([false, true])("drains an edit made during a pending save, unmounted=%s"
     });
   }
   expect(writes).toEqual([{ dockShelves: false }, { workingShelf: true }]);
-  expect(stored).toMatchObject({ dockShelves: false, workingShelf: true });
+  expect(store.settings).toMatchObject({ dockShelves: false, workingShelf: true });
 });
 
 it("saves a reversal of the same field made while its first write is pending", async () => {
-  let stored = { ...DEFAULT_SIDEBAR_SETTINGS };
   const pending = deferred<void>();
-  const writes: unknown[] = [];
-  const slot = renderSlot(
-    { component: SidebarSettings },
-    {},
-    {
-      rpc: {
-        ...extraRpc,
-        getSidebarSettings: () => stored,
-        updateSidebarSettings: async (input) => {
-          writes.push(input);
-          if (writes.length === 1) await pending.promise;
-          stored = { ...stored, ...(input as Partial<SidebarSettingsValues>) };
-          return stored;
-        },
-      },
-    },
-  );
+  const { slot, store, writes } = renderSettings({ firstWrite: pending.promise });
   const toggle = await screen.findByRole("switch", { name: "Working shelf" });
   vi.useFakeTimers();
   fireEvent.click(toggle);
@@ -98,59 +90,29 @@ it("saves a reversal of the same field made while its first write is pending", a
     pending.resolve();
   });
   expect(writes).toEqual([{ workingShelf: true }, { workingShelf: false }]);
-  expect(stored.workingShelf).toBe(false);
+  expect(store.settings.workingShelf).toBe(false);
 });
 
 it.each([false, true])("preserves an unrelated remote edit, realtime delivered=%s", async (realtime) => {
-  let stored = { ...DEFAULT_SIDEBAR_SETTINGS };
-  const writes: unknown[] = [];
-  const slot = renderSlot(
-    { component: SidebarSettings },
-    {},
-    {
-      rpc: {
-        ...extraRpc,
-        getSidebarSettings: () => stored,
-        updateSidebarSettings: (input) => {
-          writes.push(input);
-          stored = { ...stored, ...(input as Partial<SidebarSettingsValues>) };
-          return stored;
-        },
-      },
-    },
-  );
+  const { slot, store, writes } = renderSettings();
   const toggle = await screen.findByRole("switch", { name: "Working shelf" });
   vi.useFakeTimers();
   fireEvent.click(toggle);
-  stored = { ...stored, childSortDirection: "descending" };
+  store.settings = { ...store.settings, childSortDirection: "descending" };
   if (realtime) await slot.behavior.emitRealtime("sidebar-settings", {});
   await act(async () => {
     await vi.advanceTimersByTimeAsync(500);
   });
   expect(writes).toEqual([{ workingShelf: true }]);
-  expect(stored).toMatchObject({ workingShelf: true, childSortDirection: "descending" });
+  expect(store.settings).toMatchObject({ workingShelf: true, childSortDirection: "descending" });
   expect(screen.getByLabelText("Child threads sort direction")).toHaveProperty("value", "descending");
 });
 
 it("flushes a valid edit when leaving before the debounce expires", async () => {
-  let stored = { ...DEFAULT_SIDEBAR_SETTINGS };
-  const slot = renderSlot(
-    { component: SidebarSettings },
-    {},
-    {
-      rpc: {
-        ...extraRpc,
-        getSidebarSettings: () => stored,
-        updateSidebarSettings: (input) => {
-          stored = { ...stored, ...(input as Partial<SidebarSettingsValues>) };
-          return stored;
-        },
-      },
-    },
-  );
+  const { slot, store } = renderSettings();
   fireEvent.click(await screen.findByRole("switch", { name: "Working shelf" }));
   slot.lifecycle.unmount();
-  await waitFor(() => expect(stored.workingShelf).toBe(true));
+  await waitFor(() => expect(store.settings.workingShelf).toBe(true));
 });
 
 it("removes obsolete archive-preview cache keys before an early save", async () => {
@@ -185,25 +147,8 @@ it("removes obsolete archive-preview cache keys before an early save", async () 
 
 it("keeps the typing debounce when an earlier settings save finishes", async () => {
   // The days field shows only while quiet threads settle automatically.
-  let stored = { ...DEFAULT_SIDEBAR_SETTINGS, autoSettleInactive: true };
   const pending = deferred<void>();
-  const writes: unknown[] = [];
-  renderSlot(
-    { component: SidebarSettings },
-    {},
-    {
-      rpc: {
-        ...extraRpc,
-        getSidebarSettings: () => stored,
-        updateSidebarSettings: async (input) => {
-          writes.push(input);
-          if (writes.length === 1) await pending.promise;
-          stored = { ...stored, ...(input as Partial<SidebarSettingsValues>) };
-          return stored;
-        },
-      },
-    },
-  );
+  const { writes } = renderSettings({ initial: { autoSettleInactive: true }, firstWrite: pending.promise });
   const toggle = await screen.findByRole("switch", { name: "Working shelf" });
   vi.useFakeTimers();
   fireEvent.click(toggle);
@@ -229,23 +174,7 @@ it("keeps the typing debounce when an earlier settings save finishes", async () 
 });
 
 it("replaces the compact switch with a thread display choice", async () => {
-  let stored = { ...DEFAULT_SIDEBAR_SETTINGS };
-  const writes: Partial<SidebarSettingsValues>[] = [];
-  renderSlot(
-    { component: SidebarSettings },
-    {},
-    {
-      rpc: {
-        ...extraRpc,
-        getSidebarSettings: () => stored,
-        updateSidebarSettings: (input) => {
-          writes.push(input as Partial<SidebarSettingsValues>);
-          stored = { ...stored, ...(input as Partial<SidebarSettingsValues>) };
-          return stored;
-        },
-      },
-    },
-  );
+  const { store, writes } = renderSettings();
   const picker = await screen.findByRole("combobox", { name: "Thread display" });
   const projectIconOnly = screen.getByRole("switch", { name: "Hide project names in compact cards" });
   expect(projectIconOnly.getAttribute("aria-checked")).toBe("false");
@@ -265,7 +194,7 @@ it("replaces the compact switch with a thread display choice", async () => {
   fireEvent.click(screen.getByRole("switch", { name: "Keep woken threads full" }));
   fireEvent.click(projectIconOnly);
   await waitFor(() =>
-    expect(stored).toMatchObject({
+    expect(store.settings).toMatchObject({
       threadDisplay: "compact-all",
       compactProjectIconOnly: true,
       keepPinnedThreadsFull: true,
@@ -275,23 +204,7 @@ it("replaces the compact switch with a thread display choice", async () => {
 });
 
 it("offers archiving settled threads, off by default, with a validated day count", async () => {
-  let stored = { ...DEFAULT_SIDEBAR_SETTINGS };
-  const writes: Partial<SidebarSettingsValues>[] = [];
-  renderSlot(
-    { component: SidebarSettings },
-    {},
-    {
-      rpc: {
-        ...extraRpc,
-        getSidebarSettings: () => stored,
-        updateSidebarSettings: (input) => {
-          writes.push(input as Partial<SidebarSettingsValues>);
-          stored = { ...stored, ...(input as Partial<SidebarSettingsValues>) };
-          return stored;
-        },
-      },
-    },
-  );
+  const { writes } = renderSettings();
   const toggle = await screen.findByRole("switch", { name: "Archive settled threads" });
   expect(toggle.getAttribute("aria-checked")).toBe("false");
   expect(screen.queryByLabelText("Days before auto-archive")).toBeNull();

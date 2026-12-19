@@ -1,10 +1,16 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
-import { inbox, defaultSidebarSettings, thread, listProps, render, deferred, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import {
+  renderReadyInbox,
+  inbox,
+  defaultSidebarSettings,
+  thread,
+  listProps,
+  render,
+  deferred,
+  loadInboxApp,
+} from "./test-inbox";
 
 await loadInboxApp();
 
@@ -12,20 +18,16 @@ describe("ThreadInbox", () => {
   it("rereads settings changed while a load is in flight instead of keeping its older answer", async () => {
     const stale = deferred<typeof defaultSidebarSettings>();
     let loads = 0;
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "parent", title: "Parent" }),
-          thread({
-            id: "working",
-            title: "Working child",
-            parentThreadId: "parent",
-            indicator: "runtime",
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent" }),
+        thread({
+          id: "working",
+          title: "Working child",
+          parentThreadId: "parent",
+          indicator: "runtime",
+        }),
+      ],
       rpc: {
         getSidebarSettings: () => {
           loads += 1;
@@ -36,7 +38,6 @@ describe("ThreadInbox", () => {
                 showRunningChildrenWhenCollapsed: false,
               };
         },
-        listLifecycle: () => ({ rows: [] }),
       },
     });
 

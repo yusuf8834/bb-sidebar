@@ -1,10 +1,6 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
-import { inbox, defaultSidebarSettings, thread, listProps, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, defaultSidebarSettings, thread, loadInboxApp } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -19,16 +15,13 @@ describe("Compact project display", () => {
         workingShelf: display === "working-shelf",
         keepPinnedThreadsFull: true,
       };
-      const view = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          projects: [{ id: "proj_1", name: "Sidebar project", isPersonal: false, href: "", settingsHref: "" }],
-          threads: [
-            thread({ id: "working", title: "Working thread", indicator: "runtime", indicatorLabel: "Working" }),
-            thread({ id: "pinned", title: "Full pinned thread", isPinned: true }),
-            thread({ id: "parked", title: "Parked thread" }),
-          ],
-        },
+      const view = renderReadyInbox({
+        threads: [
+          thread({ id: "working", title: "Working thread", indicator: "runtime", indicatorLabel: "Working" }),
+          thread({ id: "pinned", title: "Full pinned thread", isPinned: true }),
+          thread({ id: "parked", title: "Parked thread" }),
+        ],
+        projects: [{ id: "proj_1", name: "Sidebar project", isPersonal: false, href: "", settingsHref: "" }],
         rpc: {
           getSidebarSettings: () => settings,
           listLifecycle: () => ({ rows: [{ threadId: "parked", parkedAt: Date.now() }] }),
@@ -60,20 +53,17 @@ describe("Compact project display", () => {
 
   it("limits icon-only projects to Active, Pinned, and Working when all cards are compact", async () => {
     const now = Date.now();
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        projects: [{ id: "proj_1", name: "Sidebar project", isPersonal: false, href: "", settingsHref: "" }],
-        threads: [
-          thread({ id: "active", title: "Active thread", updatedAt: now }),
-          thread({ id: "pinned", title: "Pinned thread", isPinned: true, updatedAt: now }),
-          thread({ id: "working", title: "Working thread", indicator: "runtime", updatedAt: now }),
-          thread({ id: "inactive", title: "Inactive thread", updatedAt: now - 7 * 60 * 60_000 }),
-          thread({ id: "parked", title: "Parked thread", updatedAt: now }),
-          thread({ id: "snoozed", title: "Snoozed thread", updatedAt: now }),
-          thread({ id: "settled", title: "Settled thread", updatedAt: now }),
-        ],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "active", title: "Active thread", updatedAt: now }),
+        thread({ id: "pinned", title: "Pinned thread", isPinned: true, updatedAt: now }),
+        thread({ id: "working", title: "Working thread", indicator: "runtime", updatedAt: now }),
+        thread({ id: "inactive", title: "Inactive thread", updatedAt: now - 7 * 60 * 60_000 }),
+        thread({ id: "parked", title: "Parked thread", updatedAt: now }),
+        thread({ id: "snoozed", title: "Snoozed thread", updatedAt: now }),
+        thread({ id: "settled", title: "Settled thread", updatedAt: now }),
+      ],
+      projects: [{ id: "proj_1", name: "Sidebar project", isPersonal: false, href: "", settingsHref: "" }],
       rpc: {
         getSidebarSettings: () => ({
           ...defaultSidebarSettings,

@@ -1,15 +1,12 @@
-// @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadLimitState } from "./contract";
 import type { BbPluginApi, PluginSidebarThread } from "@get-bb/plugin-sdk";
 import { makeQueueEntry, makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { createWired } from "./test-wired";
-import { renderSlot } from "./test-slot";
 import {
+  renderReadyInbox,
   defaultSidebarSettings,
-  inbox,
-  listProps,
   loadInboxApp,
   thread,
   toastMocks,
@@ -81,12 +78,8 @@ function mount({
     parentThreadId: child ? "parent" : null,
     ...overrides,
   });
-  const slot = renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads: child ? [thread({ id: "parent", title: "Parent work" }), limited] : [limited],
-      projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-    },
+  const slot = renderReadyInbox({
+    threads: child ? [thread({ id: "parent", title: "Parent work" }), limited] : [limited],
     rpc: {
       getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false, threadDisplay: display }),
       listLifecycle: () => ({

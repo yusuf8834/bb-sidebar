@@ -1,11 +1,8 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings-values";
-import { inbox, thread, listProps, render, loadInboxApp, rowLinks } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, inbox, thread, listProps, render, loadInboxApp, rowLinks } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -52,30 +49,26 @@ describe("ThreadInbox", () => {
     localStorage.setItem("bb-sidebar:settings-cache:v1", JSON.stringify(storedSettings));
 
     const now = Date.now();
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({
-            id: "recent",
-            title: "Recent work",
-            updatedAt: now - 60 * 60 * 1_000,
-          }),
-          thread({
-            id: "stale",
-            title: "Stale work",
-            updatedAt: now - 7 * 60 * 60 * 1_000,
-          }),
-          thread({
-            id: "stale-pin",
-            title: "Pinned old work",
-            isPinned: true,
-            updatedAt: now - 7 * 60 * 60 * 1_000,
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { getSidebarSettings: () => storedSettings, listLifecycle: () => ({ rows: [] }) },
+    renderReadyInbox({
+      threads: [
+        thread({
+          id: "recent",
+          title: "Recent work",
+          updatedAt: now - 60 * 60 * 1_000,
+        }),
+        thread({
+          id: "stale",
+          title: "Stale work",
+          updatedAt: now - 7 * 60 * 60 * 1_000,
+        }),
+        thread({
+          id: "stale-pin",
+          title: "Pinned old work",
+          isPinned: true,
+          updatedAt: now - 7 * 60 * 60 * 1_000,
+        }),
+      ],
+      rpc: { getSidebarSettings: () => storedSettings },
     });
 
     const active = screen.getByRole("region", { name: "Active" });
@@ -101,19 +94,15 @@ describe("ThreadInbox", () => {
     };
     localStorage.setItem("bb-sidebar:settings-cache:v1", JSON.stringify(storedSettings));
 
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({
-            id: "stale",
-            title: "Still active",
-            updatedAt: Date.now() - 24 * 60 * 60 * 1_000,
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { getSidebarSettings: () => storedSettings, listLifecycle: () => ({ rows: [] }) },
+    renderReadyInbox({
+      threads: [
+        thread({
+          id: "stale",
+          title: "Still active",
+          updatedAt: Date.now() - 24 * 60 * 60 * 1_000,
+        }),
+      ],
+      rpc: { getSidebarSettings: () => storedSettings },
     });
 
     expect(within(screen.getByRole("region", { name: "Active" })).getByText("Still active")).toBeDefined();
@@ -131,24 +120,20 @@ describe("ThreadInbox", () => {
     localStorage.setItem("bb-sidebar:settings-cache:v1", JSON.stringify(storedSettings));
 
     const now = Date.now();
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({
-            id: "seven-hours",
-            title: "Seven hours old",
-            updatedAt: now - 7 * 60 * 60 * 1_000,
-          }),
-          thread({
-            id: "nine-hours",
-            title: "Nine hours old",
-            updatedAt: now - 9 * 60 * 60 * 1_000,
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { getSidebarSettings: () => storedSettings, listLifecycle: () => ({ rows: [] }) },
+    renderReadyInbox({
+      threads: [
+        thread({
+          id: "seven-hours",
+          title: "Seven hours old",
+          updatedAt: now - 7 * 60 * 60 * 1_000,
+        }),
+        thread({
+          id: "nine-hours",
+          title: "Nine hours old",
+          updatedAt: now - 9 * 60 * 60 * 1_000,
+        }),
+      ],
+      rpc: { getSidebarSettings: () => storedSettings },
     });
 
     expect(within(screen.getByRole("region", { name: "Active" })).getByText("Seven hours old")).toBeDefined();
@@ -164,16 +149,12 @@ describe("ThreadInbox", () => {
 
     const now = Date.now();
     const staleAt = now - 7 * 60 * 60 * 1_000;
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "stale-unread", title: "Unread work", isUnread: true, updatedAt: staleAt }),
-          thread({ id: "stale-read", title: "Read work", isUnread: false, updatedAt: staleAt }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { getSidebarSettings: () => storedSettings, listLifecycle: () => ({ rows: [] }) },
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({ id: "stale-unread", title: "Unread work", isUnread: true, updatedAt: staleAt }),
+        thread({ id: "stale-read", title: "Read work", isUnread: false, updatedAt: staleAt }),
+      ],
+      rpc: { getSidebarSettings: () => storedSettings },
     });
 
     const inactive = await screen.findByRole("region", { name: "Inactive" });
@@ -191,13 +172,9 @@ describe("ThreadInbox", () => {
     rendered.lifecycle.unmount();
     storedSettings = { ...storedSettings, keepUnreadThreadsActive: true };
     localStorage.setItem("bb-sidebar:settings-cache:v1", JSON.stringify(storedSettings));
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "stale-unread", title: "Now read work", isUnread: false, updatedAt: staleAt })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { getSidebarSettings: () => storedSettings, listLifecycle: () => ({ rows: [] }) },
+    renderReadyInbox({
+      threads: [thread({ id: "stale-unread", title: "Now read work", isUnread: false, updatedAt: staleAt })],
+      rpc: { getSidebarSettings: () => storedSettings },
     });
     expect(screen.queryByRole("region", { name: "Active" })).toBeNull();
     expect(within(screen.getByRole("region", { name: "Inactive" })).getByText("Inactive (1)")).toBeDefined();

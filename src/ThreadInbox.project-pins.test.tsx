@@ -1,8 +1,6 @@
-// @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import { createEvent, fireEvent, screen, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
-import { inbox, thread, listProps, loadInboxApp } from "./test-inbox";
+import { renderReadyInbox, thread, loadInboxApp } from "./test-inbox";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 
 await loadInboxApp();
@@ -16,13 +14,9 @@ const projects = ["Alpha", "Beta", "Empty"].map((name) => ({
 }));
 
 function renderProjects() {
-  return renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      projects,
-      threads: ["Alpha", "Beta"].map((id) => thread({ id, projectId: id, title: `${id} thread` })),
-    },
-    rpc: { listLifecycle: () => ({ rows: [] }) },
+  return renderReadyInbox({
+    threads: ["Alpha", "Beta"].map((id) => thread({ id, projectId: id, title: `${id} thread` })),
+    projects,
   });
 }
 

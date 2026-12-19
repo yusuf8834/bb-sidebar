@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { defaultSidebarSettings, loadInboxApp, render, sidebarSettings } from "./test-inbox";
