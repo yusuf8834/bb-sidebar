@@ -8,6 +8,26 @@ interface Release {
 // Prepend new announcements here and keep the ten most recent. See AGENTS.md.
 export const releaseHistory: Release[] = [
   {
+    version: "0.3.27",
+    changes: [
+      {
+        icon: "ListTodo",
+        title: "Reorganized sidebar settings",
+        description: "Snooze shortcuts are now under Shelves. Automatic settling and archiving are under Automation.",
+      },
+      {
+        icon: "Meditation",
+        title: "Settle animations with Reduce Motion",
+        description: "In Appearance, you can turn on Settle animations for this device while keeping Reduce Motion on.",
+      },
+      {
+        icon: "Check",
+        title: "More reliable autosave",
+        description: "Your other changes still save if a snooze shortcut or time limit is invalid.",
+      },
+    ],
+  },
+  {
     version: "0.3.26",
     changes: [
       {
@@ -165,21 +185,6 @@ export const releaseHistory: Release[] = [
         icon: "Pulse",
         title: "Spot work in collapsed groups",
         description: "Hover over a group’s blue dot to see how many hidden threads are running.",
-      },
-    ],
-  },
-  {
-    version: "0.3.17",
-    changes: [
-      {
-        icon: "Filter",
-        title: "Filter from a project heading",
-        description: "In Project view, hover over or focus a heading to filter by that project or pin its shortcut.",
-      },
-      {
-        icon: "FolderGit",
-        title: "Keep your place in the list",
-        description: "Project headings stay in place when you collapse or expand a project.",
       },
     ],
   },
