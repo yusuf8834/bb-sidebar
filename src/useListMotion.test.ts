@@ -114,6 +114,26 @@ describe("inbox list motion", () => {
     expect(register).toHaveBeenCalledOnce();
   });
 
+  it("reveals an empty shelf near its destination instead of flying in from the viewport origin", async () => {
+    const controller = createListAnimationController();
+    const shelves = list();
+    const settled = document.createElement("section");
+    settled.hidden = true;
+    geometry(settled, () => (settled.hidden ? 0 : 450));
+    shelves.append(settled);
+    const detach = controller.register(shelves);
+    settled.hidden = false;
+    await flush();
+    expect(animate).toHaveBeenCalledWith(
+      [
+        { transform: "translate(0px, -4px)", opacity: 0 },
+        { transform: "translate(0, 0)", opacity: 1 },
+      ],
+      expect.anything(),
+    );
+    detach();
+  });
+
   it("batches list changes into one frame and never animates layout dimensions", async () => {
     const controller = createListAnimationController();
     const first = list(2);

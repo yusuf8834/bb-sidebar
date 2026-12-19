@@ -35,7 +35,9 @@ export function createListAnimationController(enabled = true) {
   const read = (parent: HTMLElement, scroller: HTMLElement, origin: Position, offsets: Map<HTMLElement, Position>) =>
     new Map(
       Array.from(parent.children)
-        .filter((node): node is HTMLElement => node instanceof HTMLElement)
+        // The empty Settled shelf stays mounted but has no layout box. Its
+        // zero rect would make the header fly in from the viewport origin.
+        .filter((node): node is HTMLElement => node instanceof HTMLElement && !node.hidden)
         .map((node) => {
           const rect = node.getBoundingClientRect();
           const offset = inheritedTranslation(node, scroller, offsets);

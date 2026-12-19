@@ -18,6 +18,7 @@
 - An old **Undo** or **Dismiss Woke marker** can no longer overwrite a newer shelf choice.
 - Scheduled **Continue** keeps a thread in **Snoozed** only while it is the only queued message. Adding another message or retry brings the thread back into view.
 - `bb sidebar unsnooze` leaves Parked and Settled threads alone and suggests `bb sidebar resume` instead.
+- When you **Settle** a thread, the next row waits for the departing card to clear its space before sliding up.
 
 ## [0.3.25] - 2026-12-18
 

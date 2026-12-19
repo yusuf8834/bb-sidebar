@@ -60,7 +60,7 @@ export const SlimRow = memo(function SlimRow({
   const projectIconUrl = iconUrl(thread.projectId, projectIconRevision);
   const onPark = () => parkThread(thread);
   const rowRef = useRef<HTMLLIElement>(null);
-  const onSettle = useSettleAnimation(thread, rowRef);
+  const { startSettle, slotProps } = useSettleAnimation(thread, rowRef);
   const onSnooze = (until: number) => snoozeThread(thread, until);
   const onRestore = () =>
     shelf === "parked"
@@ -81,7 +81,7 @@ export const SlimRow = memo(function SlimRow({
       thread={thread}
       onPark={canShelve && shelf !== "parked" ? onPark : undefined}
       onResume={shelf === "parked" ? onRestore : undefined}
-      onSettle={canShelve && shelf !== "settled" ? onSettle : undefined}
+      onSettle={canShelve && shelf !== "settled" ? startSettle : undefined}
       canSnooze={canShelve && shelf !== "snoozed"}
       snoozePresets={snoozePresets}
       onSnooze={onSnooze}
@@ -89,7 +89,7 @@ export const SlimRow = memo(function SlimRow({
       onUnsettle={shelf === "settled" ? onRestore : undefined}
       onRename={() => setIsRenaming(true)}
     >
-      <li ref={rowRef} className="list-none">
+      <li ref={rowRef} className="list-none" {...slotProps}>
         <CompactRow
           thread={thread}
           tone="muted"

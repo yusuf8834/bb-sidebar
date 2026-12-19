@@ -18,6 +18,17 @@ const duration: Record<Animation, number> = {
   paperwork: 4060,
 };
 
+// The card can clear its slot before the illustration lands or fades out.
+// Keep the CSS effects in place until their overlay is removed.
+const exitAt: Record<Scene, number> = {
+  tube: 400, // capsule in flight
+  stamp: 850, // stamped card has dropped
+  crane: 750, // folded and flying
+  crew: 1620, // demolition complete
+  "event-horizon": 1380, // last strip absorbed
+  paperwork: 1100, // card lifted behind the curtain
+};
+
 // Render the thread once for the narrow strips that spiral into the black hole.
 function rowImage(title: string, project: string, branch: string) {
   const sheet = document.createElement("canvas");
@@ -80,6 +91,9 @@ export function prepareAnimation(effect: Animation, card: HTMLElement, title: st
   // cancels only this attempt, even if another thread has since settled.
   const controller = new AbortController();
   const { signal } = controller;
+  const slot = new AbortController();
+  const release = () => slot.abort();
+  signal.addEventListener("abort", release, { once: true });
   const cancel = controller.abort.bind(controller, undefined);
   const options = { signal, passive: true, capture: true };
   // If the user moves on while the RPC is pending, skip the stale animation.
@@ -116,10 +130,10 @@ export function prepareAnimation(effect: Animation, card: HTMLElement, title: st
       { once: true },
     );
     if (effect !== "sweep" && effect !== "ink") {
-      playScene(effect, { root, overlay, box, row }, { title, project, branch }, cancel);
+      playScene(effect, { root, overlay, box, row }, { title, project, branch }, cancel, release);
     }
   }
-  return { play, cancel };
+  return { play, cancel, slot: slot.signal };
 }
 
 function playScene(
@@ -127,6 +141,7 @@ function playScene(
   { root, overlay, box, row }: { root: HTMLElement; overlay: HTMLElement; box: DOMRect; row: DOMRect },
   { title, project, branch }: { title: string; project: string; branch: string },
   stop: () => void,
+  release: () => void,
 ) {
   if (!box.width || !box.height) return stop();
   const canvas = document.createElement("canvas");
@@ -149,11 +164,16 @@ function playScene(
   canvas.className = "pointer-events-none absolute inset-0 z-30 size-full";
   overlay.append(canvas);
   const started = performance.now();
+  let released = false;
   const frame = (now: number) => {
     const elapsed = Math.max(0, now - started);
     if (!canvas.isConnected || elapsed >= duration[scene]) {
       stop();
       return;
+    }
+    if (!released && elapsed >= exitAt[scene]) {
+      released = true;
+      release();
     }
     ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     ctx.clearRect(0, 0, width, height);

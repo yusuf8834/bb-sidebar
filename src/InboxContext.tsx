@@ -36,6 +36,7 @@ interface InboxContextInputs {
   activeThreadId: string | null;
   now: number;
   onNavigate: () => void;
+  reserveSettleSlot: (threadId: string, until: AbortSignal) => void;
   parkThread: (thread: PluginSidebarThread) => void;
   settleThread: (thread: PluginSidebarThread, onUndo?: () => void) => Promise<boolean>;
   snoozeThread: (thread: PluginSidebarThread, until: number) => void;
@@ -62,6 +63,7 @@ export function useInboxContextValues({
   activeThreadId,
   now,
   onNavigate,
+  reserveSettleSlot,
   parkThread,
   settleThread,
   snoozeThread,
@@ -100,6 +102,7 @@ export function useInboxContextValues({
   const actions = useMemo(
     () => ({
       onNavigate,
+      reserveSettleSlot,
       parkThread,
       settleThread,
       snoozeThread,
@@ -114,6 +117,7 @@ export function useInboxContextValues({
     }),
     [
       onNavigate,
+      reserveSettleSlot,
       parkThread,
       settleThread,
       snoozeThread,

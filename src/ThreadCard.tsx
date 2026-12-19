@@ -155,7 +155,7 @@ export function ThreadCard({
   }, [thread.id]);
   const compactAtRenameStart = useRef(false);
   const [isSnoozeOpen, setIsSnoozeOpen] = useState(false);
-  const startSettle = useSettleAnimation(thread, rowRef);
+  const { startSettle, slotProps } = useSettleAnimation(thread, rowRef);
   const childListId = useId();
   // Keep busy trees compact until a failure, question, or wake needs attention.
   const working = useWorkingForDisplay();
@@ -226,6 +226,7 @@ export function ThreadCard({
     >
       <li
         ref={rowRef}
+        {...slotProps}
         className={cn(
           "list-none",
           // The row stays in the flow — the list reorders around it — but it
