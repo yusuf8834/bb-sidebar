@@ -47,6 +47,7 @@ import { parseInactiveAfterHours } from "./inactive";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
 import { useWorkingForDisplay } from "./StatusSlot";
 import { useScrollFade } from "./useScrollFade";
+import { useSettleSlot } from "./useSettleSlot";
 import { useShelveActions } from "./useShelveActions";
 import { usePersistedPreference } from "./lib/use-persisted-preference";
 import { activeSortCodec, childExpansionCodec, shelfExpansionCodec } from "./lib/inbox-preference-codecs";
@@ -151,18 +152,7 @@ function ThreadInboxContent({
     });
   }, []);
 
-  const {
-    activeListThreadId,
-    pinnedBase,
-    inboxBase,
-    workingBase,
-    inactiveBase,
-    allPinnedBase,
-    allInboxBase,
-    parked,
-    snoozed,
-    settled,
-  } = useInboxShelfThreads({
+  const shelves = useInboxShelfThreads({
     activeThreadId,
     childrenByParentId,
     inactiveAfterHours,
@@ -176,7 +166,7 @@ function ThreadInboxContent({
     threads,
     workingShelfEnabled,
   });
-  useCollapseChildrenOnSettle(settled, lifecycle, setExpandedChildParentIds);
+  const { activeListThreadId, pinnedBase, inboxBase, workingBase, inactiveBase, allPinnedBase, allInboxBase } = shelves;
 
   const pinnedReorder = usePinnedReorder(allPinnedBase);
   const inboxReorder = useInboxReorder(allInboxBase);
@@ -207,15 +197,22 @@ function ThreadInboxContent({
     );
     if (!survives) activeReorderCancelRef.current?.();
   }, [dragOrder, threads]);
-  const pinned = useMemo(() => {
+  const orderedPins = useMemo(() => {
     const ordered = orderPinnedThreads(pinnedBase, pinnedReorder.ids);
     return orderPinnedThreads(ordered, dragOrder?.shelf === "pinned" ? dragOrder.ids : null);
   }, [dragOrder, pinnedBase, pinnedReorder.ids]);
-  const orderedInbox = useMemo(() => orderPinnedThreads(inboxBase, inboxReorder.ids), [inboxBase, inboxReorder.ids]);
-  // Working and Inactive keep Active's manual order, so a thread that leaves
-  // for either comes back to the slot it left.
-  const working = useMemo(() => orderPinnedThreads(workingBase, inboxReorder.ids), [workingBase, inboxReorder.ids]);
-  const inactive = useMemo(() => orderPinnedThreads(inactiveBase, inboxReorder.ids), [inactiveBase, inboxReorder.ids]);
+  // Working and Inactive share Active's manual order so returning threads keep their place.
+  const order = inboxReorder.ids;
+  const { pinned, orderedInbox, working, inactive, parked, snoozed, settled, reserveSettleSlot } = useSettleSlot({
+    pinned: orderedPins,
+    orderedInbox: useMemo(() => orderPinnedThreads(inboxBase, order), [inboxBase, order]),
+    working: useMemo(() => orderPinnedThreads(workingBase, order), [workingBase, order]),
+    inactive: useMemo(() => orderPinnedThreads(inactiveBase, order), [inactiveBase, order]),
+    parked: shelves.parked,
+    snoozed: shelves.snoozed,
+    settled: shelves.settled,
+  });
+  useCollapseChildrenOnSettle(settled, lifecycle, setExpandedChildParentIds);
   // Keep the root of an attention path reachable when its shelf is folded.
   const isWorking = useWorkingForDisplay();
   const attentionParentIds = useMemo(() => {
@@ -440,6 +437,7 @@ function ThreadInboxContent({
     now,
     onNavigate,
     parkThread,
+    reserveSettleSlot,
     settleThread,
     snoozeThread,
     toggleChildExpansion,

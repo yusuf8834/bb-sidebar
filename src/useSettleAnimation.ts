@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { useInboxEnvironment, useInboxActions } from "./InboxContext";
 import { threadDisplayTitle } from "./inbox";
@@ -12,9 +12,10 @@ export function pickAnimation(choice: SettleChoice) {
 
 export function useSettleAnimation(thread: PluginSidebarThread, row: RefObject<HTMLElement | null>) {
   const { sidebarSettings, projectNameById } = useInboxEnvironment();
-  const { settleThread } = useInboxActions();
+  const { settleThread, reserveSettleSlot } = useInboxActions();
   const pending = useRef(false);
-  return async function startSettle() {
+  const [height, setHeight] = useState<number>();
+  async function startSettle() {
     if (pending.current) return;
     const card = row.current?.querySelector<HTMLElement>("[data-parent-card]");
     const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -28,6 +29,10 @@ export function useSettleAnimation(thread: PluginSidebarThread, row: RefObject<H
             thread.environment?.branchName ?? "",
           )
         : undefined;
+    // The lifecycle invalidation can beat the RPC response. Reserve the
+    // original position now, but leave the card intact until success.
+    const slotHeight = animation ? row.current?.getBoundingClientRect().height : undefined;
+    if (animation) reserveSettleSlot(thread.id, animation.slot);
     pending.current = true;
     let settled = false;
     try {
@@ -36,6 +41,19 @@ export function useSettleAnimation(thread: PluginSidebarThread, row: RefObject<H
       pending.current = false;
       if (!settled) animation?.cancel();
     }
-    if (settled) animation?.play();
-  };
+    if (settled && animation && !animation.slot.aborted) {
+      if (!row.current?.isConnected) return animation.cancel();
+      setHeight(slotHeight);
+      animation.slot.addEventListener("abort", () => setHeight(undefined), { once: true });
+      animation.play();
+    }
+  }
+  const slotProps =
+    height === undefined
+      ? undefined
+      : {
+          inert: true,
+          style: { height, visibility: "hidden" as const, overflow: "hidden" },
+        };
+  return { startSettle, slotProps };
 }
