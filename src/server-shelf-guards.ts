@@ -1,28 +1,35 @@
 import { randomUUID } from "node:crypto";
+import type { StoredLifecycleRow } from "./server-lifecycle";
+
+interface ShelfRevision {
+  revision: string;
+  previousActive?: StoredLifecycleRow;
+  tree?: ReadonlySet<string>;
+}
 
 // Toasts can outlive a newer shelf choice, even in another client. Use a
 // fresh identity rather than the clock: two identical writes can share a
-// millisecond, and Wake now deletes its row entirely. Reloads fail closed.
+// millisecond. Reloads invalidate outstanding Undo actions.
 export function createShelfGuards() {
   // Woke can be dismissed long after a toast expires. Keep one identity
   // per visible snooze until the corresponding row changes.
-  const snoozes = new Map<string, string>();
-  const recent = new Map<string, { revision: string; tree?: ReadonlySet<string> }>();
+  const snoozes = new Map<string, ShelfRevision>();
+  const recent = new Map<string, ShelfRevision>();
 
-  function snoozeRevision(threadId: string) {
-    let revision = snoozes.get(threadId);
-    if (!revision) {
-      revision = randomUUID();
-      snoozes.set(threadId, revision);
+  function snoozeRevision(threadId: string, previousActive?: StoredLifecycleRow) {
+    let entry = snoozes.get(threadId);
+    if (!entry) {
+      entry = { revision: randomUUID(), previousActive };
+      snoozes.set(threadId, entry);
     }
-    return revision;
+    return entry.revision;
   }
 
-  function remember(threadId: string, tree?: ReadonlySet<string>) {
+  function remember(threadId: string, snapshot: Omit<ShelfRevision, "revision"> = {}) {
     // Only Undo needs these, including for rows removed by Wake now.
     while (recent.size >= 100) recent.delete(recent.keys().next().value!);
     const revision = randomUUID();
-    recent.set(threadId, { revision, tree });
+    recent.set(threadId, { revision, ...snapshot });
     return revision;
   }
 
@@ -42,7 +49,11 @@ export function createShelfGuards() {
       const previous = entry?.tree;
       if (entry?.revision === expected && previous?.size === tree.size && [...tree].every((id) => previous.has(id)))
         return;
-    } else if (snoozes.get(threadId) === expected || entry?.revision === expected) return;
+    } else {
+      const snooze = snoozes.get(threadId);
+      if (snooze?.revision === expected) return snooze.previousActive;
+      if (entry?.revision === expected) return entry.previousActive;
+    }
     throw new Error("This thread has changed. Your newer shelf choice was kept.");
   }
 

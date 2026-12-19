@@ -192,8 +192,11 @@ export function createServerSettleActions(
               !matchesSettle(readOne(thread.id), undo.settledAt)
             )
               continue;
-            if (previous.row) write(previous.row, false);
-            else lifecycle.clear(thread.id, false);
+            // A delayed open from before Settle must not dismiss the restored return.
+            if (previous.row) {
+              const row = previous.row;
+              write(row.returnToken ? { ...row, returnToken: randomUUID() } : row, false);
+            } else lifecycle.clear(thread.id, false);
             ids.push(thread.id);
           }
           return ids;
@@ -225,7 +228,17 @@ export function createServerSettleActions(
       ctx.db.transaction(() => {
         for (const thread of restoring) {
           if (thread.id === threadId) {
-            write({ threadId, settledAt: null, settledOverride: "active", snoozedUntil: null, snoozedAt: null }, false);
+            write(
+              {
+                threadId,
+                settledAt: null,
+                settledOverride: "active",
+                snoozedUntil: null,
+                snoozedAt: null,
+                returnToken: readOne(threadId)?.settledAt != null ? randomUUID() : undefined,
+              },
+              false,
+            );
           } else {
             // Returning the parent is not an independent permanent Active choice
             // for every descendant. They resume their ordinary automatic rules.
@@ -234,7 +247,7 @@ export function createServerSettleActions(
         }
       })();
       publishLifecycleChanges(restoring.map((thread) => thread.id));
-      const revision = lifecycle.guards.remember(threadId, new Set(tree.map((thread) => thread.id)));
+      const revision = lifecycle.guards.remember(threadId, { tree: new Set(tree.map((thread) => thread.id)) });
       await wakeAncestors(tree.find((thread) => thread.id === threadId)!, {
         threadsById: new Map(threads.map((thread) => [thread.id, thread])),
       });

@@ -35,6 +35,8 @@ Park threads while waiting on someone else. Use **Park thread** in the context m
 
 Parking or snoozing a pinned thread keeps its pin. It waits on Parked or Snoozed, then returns to Pinned in its old position when it wakes, resumes, gets new activity, or you choose Undo. Other threads return to Active. Settle still unpins.
 
+**Wake now**, **Resume** and **Un-settle** keep an old thread out of Inactive until you open it. This survives a reload and adds no Woke badge. The command palette can snooze or wake the open thread even when your project or machine filter hides it. For nested threads, it names the parent to act on.
+
 Use **Parent** in a thread's context menu to search threads in the same project, choose a parent, or select **None** to remove it. The current parent is checked; the thread itself and its descendants are excluded.
 
 ## Install

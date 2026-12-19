@@ -28,6 +28,7 @@ export interface StoredLifecycleRow {
   snoozedUntil: number | null;
   snoozedAt: number | null;
   continueMessageId?: string;
+  returnToken?: string;
 }
 interface LifecycleDbRow {
   thread_id: string;
@@ -37,10 +38,11 @@ interface LifecycleDbRow {
   snoozed_until: number | null;
   snoozed_at: number | null;
   continue_message_id: string | null;
+  return_token: string | null;
 }
 
 const selectLifecycle = `SELECT thread_id, settled_at, settled_override,
-                         snoozed_until, snoozed_at, parked_at, continue_message_id
+                         snoozed_until, snoozed_at, parked_at, continue_message_id, return_token
                     FROM thread_lifecycle`;
 
 function lifecycleRow(row: LifecycleDbRow): StoredLifecycleRow {
@@ -51,6 +53,7 @@ function lifecycleRow(row: LifecycleDbRow): StoredLifecycleRow {
     settledOverride: row.settled_override,
     snoozedUntil: row.snoozed_until,
     snoozedAt: row.snoozed_at,
+    ...(row.return_token !== null && { returnToken: row.return_token }),
     ...(row.continue_message_id !== null && { continueMessageId: row.continue_message_id }),
   };
 }
@@ -69,15 +72,16 @@ export function createServerLifecycle(ctx: ServerContext) {
     ctx.db
       .prepare(
         `INSERT INTO thread_lifecycle
-         (thread_id, settled_at, settled_override, snoozed_until, snoozed_at, parked_at, continue_message_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+         (thread_id, settled_at, settled_override, snoozed_until, snoozed_at, parked_at, continue_message_id, return_token)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(thread_id) DO UPDATE SET
          settled_at = excluded.settled_at,
          settled_override = excluded.settled_override,
          snoozed_until = excluded.snoozed_until,
          snoozed_at = excluded.snoozed_at,
          parked_at = excluded.parked_at,
-         continue_message_id = excluded.continue_message_id`,
+         continue_message_id = excluded.continue_message_id,
+         return_token = excluded.return_token`,
       )
       .run(
         row.threadId,
@@ -87,6 +91,7 @@ export function createServerLifecycle(ctx: ServerContext) {
         row.snoozedAt,
         row.parkedAt ?? null,
         row.continueMessageId ?? null,
+        row.returnToken ?? null,
       );
     guards.changed(row.threadId);
     if (publish) {
@@ -107,6 +112,21 @@ export function createServerLifecycle(ctx: ServerContext) {
     ctx.db.prepare(`DELETE FROM thread_lifecycle WHERE thread_id = ?`).run(threadId);
     guards.changed(threadId);
     if (publish) ctx.bb.rpc.experimental_invalidate([LIFECYCLE_TAG]);
+  };
+
+  // Acknowledging visibility is not a new shelf choice. Leave Undo valid,
+  // and only consume the exact return this client saw. Wake now has no
+  // override to keep, while Resume and Un-settle keep their Active override.
+  const acknowledgeReturn = (threadId: string, token: string) => {
+    const row = readOne(threadId);
+    if (row?.returnToken !== token || row.settledAt !== null || row.parkedAt != null || row.snoozedUntil !== null)
+      return;
+    const sql =
+      row.settledOverride === null
+        ? "DELETE FROM thread_lifecycle WHERE thread_id = ? AND return_token = ?"
+        : "UPDATE thread_lifecycle SET return_token = NULL WHERE thread_id = ? AND return_token = ?";
+    ctx.db.prepare(sql).run(threadId, token);
+    publishLifecycleChanges([threadId]);
   };
 
   const clearSettlingState = (threadId: string): boolean => {
@@ -444,6 +464,7 @@ export function createServerLifecycle(ctx: ServerContext) {
     writeMany,
     publishLifecycleChanges,
     clear,
+    acknowledgeReturn,
     clearSettlingState,
     sameLifecycle,
     wakeAncestors,

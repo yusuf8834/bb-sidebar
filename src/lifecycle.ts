@@ -22,6 +22,8 @@ export interface ThreadLifecycleRow {
   snoozedAt: number | null;
   /** Identifies the exact snooze a Woke marker refers to. */
   revision?: string;
+  /** A manual return stays out of Inactive until this thread is opened. */
+  returnToken?: string;
   /** Present only when scheduling this queued Continue created the wait. */
   continueMessageId?: string;
 }

@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
-import { test, fixture, cli, rpc, shelf, link, menu, expand, reset, open } from "./helpers.mjs";
+import { seededTest as test } from "./seeds.mjs";
+import { fixture, cli, rpc, shelf, link, menu, expand, reset, open } from "./helpers.mjs";
 
 test.beforeEach(async ({ request, page }) => {
   await reset(request);
@@ -99,27 +100,27 @@ test("Clean preview shows zero resources and empty cleanup changes nothing", asy
   }
 });
 
+async function runCommand(page, title) {
+  // bb hands commands the thread in view as the palette opens, and only once
+  // the thread's page has rendered; a palette opened right after a click on
+  // a row lists no thread commands.
+  await expect(page.getByRole("textbox", { name: /^Ask for a follow-up/ })).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+K");
+  const palette = page.getByRole("dialog");
+  await expect(palette).toBeVisible();
+  // The palette can open on thread search, where Escape returns to its
+  // commands; on the commands themselves Escape would close it.
+  const search = palette.getByRole("combobox", { name: "Search commands" });
+  if (!(await search.isVisible())) await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+  await search.fill(title);
+  await palette.getByRole("option", { name: title }).click();
+}
+
 test("palette commands snooze and unsnooze the thread in view", async ({ page, request }) => {
   const thread = fixture.threads[0];
   const snoozedUntil = async () =>
     (await rpc(request, "listLifecycle")).rows.find((row) => row.threadId === thread.id)?.snoozedUntil ?? null;
-  const runCommand = async (title) => {
-    // bb hands commands the thread in view as the palette opens, and only once
-    // the thread's page has rendered; a palette opened right after a click on
-    // a row lists no thread commands.
-    await expect(page.getByRole("textbox", { name: /^Ask for a follow-up/ })).toBeVisible();
-    await page.keyboard.press("ControlOrMeta+K");
-    const palette = page.getByRole("dialog");
-    await expect(palette).toBeVisible();
-    // The palette can open on thread search, where Escape returns to its
-    // commands; on the commands themselves Escape would close it.
-    const search = palette.getByRole("combobox", { name: "Search commands" });
-    if (!(await search.isVisible())) await page.keyboard.press("Escape");
-    await expect(search).toBeFocused();
-    await search.fill(title);
-    await palette.getByRole("option", { name: title }).click();
-  };
-
   test.setTimeout(120_000);
   await link(page, thread.title).click();
   await expect(page).toHaveURL(new RegExp(thread.id));
@@ -131,7 +132,7 @@ test("palette commands snooze and unsnooze the thread in view", async ({ page, r
   await expect(async () => {
     if (await working.count()) await cli(["thread", "stop", thread.id]);
     await expect(working).toHaveCount(0);
-    await runCommand("BB Sidebar: Snooze this thread for 1 hour");
+    await runCommand(page, "BB Sidebar: Snooze this thread for 1 hour");
     await expect.poll(snoozedUntil, { timeout: 3_000 }).not.toBeNull();
   }).toPass({ timeout: 60_000 });
   await expand(page, "Snoozed");
@@ -141,7 +142,32 @@ test("palette commands snooze and unsnooze the thread in view", async ({ page, r
 
   await link(page, thread.title, "Snoozed").click();
   await expect(page).toHaveURL(new RegExp(thread.id));
-  await runCommand("BB Sidebar: Unsnooze this thread");
+  await runCommand(page, "BB Sidebar: Unsnooze this thread");
   await expect(link(page, thread.title)).toBeVisible();
   await expect.poll(snoozedUntil).toBeNull();
+});
+
+test("palette wakes an open thread outside the project filter", async ({ page, request, secondProject }) => {
+  const { id: threadId, title } = fixture.threads[0];
+  await rpc(request, "snooze", { threadId, snoozedUntil: Date.now() + 3_600_000 });
+  await expand(page, "Snoozed");
+  await link(page, title, "Snoozed").click();
+  await expect(page).toHaveURL(new RegExp(threadId));
+  await page.getByRole("button", { name: "Project scope: All projects", exact: true }).click();
+  await page.getByRole("row", { name: secondProject.name, exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  const scope = page.getByRole("button", { name: `Project scope: ${secondProject.name}`, exact: true });
+  await expect(scope).toBeVisible();
+  await expect(shelf(page, "Snoozed")).toHaveCount(0);
+  await runCommand(page, "BB Sidebar: Unsnooze this thread");
+  await expect
+    .poll(
+      async () =>
+        (await rpc(request, "listLifecycle")).rows.find((row) => row.threadId === threadId)?.snoozedUntil ?? null,
+    )
+    .toBeNull();
+  await expect(scope).toBeVisible();
+  await expect(link(page, title)).toHaveCount(0);
+  await expect(link(page, secondProject.thread.title)).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(threadId));
 });

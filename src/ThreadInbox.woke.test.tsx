@@ -255,3 +255,36 @@ it("keeps parked threads parked when opened and offers Resume with Undo", async 
   act(() => toast![1].action.onClick());
   await waitFor(() => expect(park).toHaveBeenCalledWith({ threadId: "waiting", expectedRevision: "resume-revision" }));
 });
+
+it("holds manual returns out of Inactive without a Woke badge or moving pinned rows", async () => {
+  const threads = [
+    thread({ id: "old", title: "Returned", isUnread: false }),
+    thread({ id: "pin", title: "Pinned return", isPinned: true }),
+    thread({ id: "idle", title: "Still inactive", isUnread: false }),
+  ];
+  let rows = ["old", "pin"].map((threadId) => ({
+    threadId,
+    returnToken: threadId,
+    settledAt: null,
+    snoozedUntil: null,
+    snoozedAt: null,
+  }));
+  const rendered = renderReadyInbox({
+    threads,
+    rpc: {
+      getSidebarSettings: () => ({ ...DEFAULT_SIDEBAR_SETTINGS, inactiveThreadsEnabled: true }),
+      listLifecycle: () => ({ rows }),
+    },
+  });
+  const inactive = await screen.findByRole("region", { name: "Inactive" });
+  await within(inactive).findByText("Inactive (1)");
+  expect(within(screen.getByRole("region", { name: "Active" })).getByText("Returned")).toBeDefined();
+  expect(within(screen.getByRole("region", { name: "Pinned" })).getByText("Pinned return")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Dismiss Woke marker" })).toBeNull();
+  expect(rendered.rpcCalls.some(({ method }) => method === "acknowledgeReturn")).toBe(false);
+  // Another window opened the thread.
+  rows = rows.filter((row) => row.threadId !== "old");
+  await rendered.experimental_invalidateRpc(["lifecycle"]);
+  await within(inactive).findByText("Inactive (2)");
+  expect(screen.queryByText("Returned")).toBeNull();
+});

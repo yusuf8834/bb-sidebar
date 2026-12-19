@@ -54,7 +54,9 @@ describe("bb sidebar CLI", () => {
     });
     await harness.behavior.runCli(["snooze", "1h", "--thread", "thr_1"]);
     await harness.behavior.runCli(["resume", "--thread", "thr_1"]);
-    expect(await harness.behavior.callRpc("listLifecycle", {})).toEqual({ rows: [] });
+    expect(await harness.behavior.callRpc("listLifecycle", {})).toMatchObject({
+      rows: [{ threadId: "thr_1", snoozedUntil: null, returnToken: expect.any(String) }],
+    });
     expect(await harness.behavior.runCli(["resume", "--thread", "thr_1"])).toMatchObject({
       stdout: "thr_1 is already active\n",
     });

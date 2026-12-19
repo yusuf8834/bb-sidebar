@@ -72,6 +72,9 @@ export type ClosePortsResult = z.infer<typeof closePortsResultSchema>;
 const threadIdSchema = z.object({ threadId: z.string().trim().min(1) });
 const revisionSchema = z.string().uuid();
 const shelfInput = threadIdSchema.extend({ expectedRevision: revisionSchema.optional() }).strict();
+const returnInput = shelfInput
+  .extend({ undo: z.literal(true).optional() })
+  .refine(({ undo, expectedRevision }) => !undo || expectedRevision !== undefined, "Undo requires a shelf revision");
 const shelfResult = z.object({ ok: z.boolean(), revision: revisionSchema });
 /** bb's own queued retry of the failed turn (`payload.kind === "retry"`), such as provider-retry's. */
 const queuedRetrySchema = z.object({ id: z.string(), sendAt: z.number().nullable(), failed: z.boolean() });
@@ -330,6 +333,7 @@ export const bbSidebarRpcContract = defineRpcContract({
           snoozedUntil: z.number().nullable(),
           snoozedAt: z.number().nullable(),
           revision: revisionSchema.optional(),
+          returnToken: revisionSchema.optional(),
           continueMessageId: z.string().optional(),
         }),
       ),
@@ -344,7 +348,7 @@ export const bbSidebarRpcContract = defineRpcContract({
     input: shelfInput,
     output: shelfResult.extend({ reclaim: reclaimSchema }),
   },
-  resume: { input: shelfInput, output: shelfResult },
+  resume: { input: returnInput, output: shelfResult },
   unsettle: {
     input: threadIdSchema.extend({ undoToken: z.string().uuid().optional() }).strict(),
     output: shelfResult.partial({ revision: true }),
@@ -361,7 +365,11 @@ export const bbSidebarRpcContract = defineRpcContract({
     input: z.object({ threadIds: threadIdsSchema }).strict(),
     output: z.object({ ok: z.boolean() }),
   },
-  unsnooze: { input: shelfInput, output: shelfResult },
+  unsnooze: { input: returnInput, output: shelfResult },
+  acknowledgeReturn: {
+    input: threadIdSchema.extend({ returnToken: revisionSchema }).strict(),
+    output: z.object({ ok: z.boolean() }),
+  },
   acknowledgeWake: {
     input: shelfInput.required(),
     output: z.object({ ok: z.boolean() }),

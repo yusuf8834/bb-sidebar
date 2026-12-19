@@ -74,7 +74,7 @@ export function useInboxShelfThreads({
       // A queue that interrupted a snooze must not disappear again just
       // because the thread was already old when the message was queued.
       const queuedDuringSnooze = thread.queuedWork === "waiting" && lifecycle.wakeAtFor(thread) !== null;
-      if (needsAttention || lockedShelf === "active") {
+      if (needsAttention || lifecycle.returnedFor(thread) || lockedShelf === "active") {
         activeUnpinned.push(thread);
         continue;
       }

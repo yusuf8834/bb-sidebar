@@ -94,7 +94,7 @@ describe("row context menu", () => {
     await waitFor(() =>
       expect(rendered.rpcCalls).toContainEqual({
         method: "unsnooze",
-        input: { threadId: "dedupe", expectedRevision: "snoozed" },
+        input: { threadId: "dedupe", expectedRevision: "snoozed", undo: true },
       }),
     );
   });

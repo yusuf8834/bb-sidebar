@@ -42,6 +42,13 @@ const quietThread: AutoSettleThread = {
 const settings = { afterDays: 3, onMerge: true };
 
 describe("automatic settle policy", () => {
+  it("waits until a manual return has been opened before settling it again", () => {
+    const returned = lifecycle({ returnToken: "waiting" });
+    expect(autoSettleNeedsPullRequest(returned, quietThread)).toBe(false);
+    const input = { thread: quietThread, settings, now: NOW, pullRequest: { outcome: "absent" as const } };
+    expect(decideAutoSettle({ ...input, lifecycle: returned })).toBe("keep");
+    expect(decideAutoSettle({ ...input, lifecycle: null })).toBe("settle");
+  });
   it("looks up pull requests only for threads the policy can change", () => {
     expect(autoSettleNeedsPullRequest(null, quietThread)).toBe(true);
     expect(
