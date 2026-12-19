@@ -1,10 +1,7 @@
-// @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, screen } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { inbox, thread, listProps, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -23,10 +20,6 @@ describe("thread list loading state", () => {
   function loadingStatus() {
     return screen.queryAllByRole("status").find((region) => region.textContent === "Loading threads…");
   }
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
 
   it("stays quiet while a load is still fast", () => {
     vi.useFakeTimers();

@@ -13,7 +13,7 @@ import {
 import { activeRepresentativeThreadId } from "./inbox-layout";
 import { isInactiveThread } from "./inactive";
 import { isWorkingTree } from "./working-tree";
-import { threadNeedsAttention, threadsWithAskingDescendants } from "./child-status";
+import { ancestorsOfAskingThreads, threadNeedsAttention } from "./child-status";
 import { useWorkingForDisplay } from "./StatusSlot";
 
 interface InboxShelfThreadsOptions {
@@ -62,31 +62,33 @@ export function useInboxShelfThreads({
       else active.push(thread);
     }
     const split = partitionPinned(active);
-    // A child's question shows only inside its parent's tree, so the tree
-    // answers for it in Active, as it would for the parent's own question.
-    const askingParentIds = threadsWithAskingDescendants(threads);
+    // Apply failure visibility only after shelf resolution. A historical
+    // failure in a child must not reopen a deliberately settled tree.
+    const attentionParents = ancestorsOfAskingThreads(threads, threadNeedsAttention);
     const activeUnpinned: typeof split.inbox = [];
     const working: typeof split.inbox = [];
     const inactive: typeof split.inbox = [];
     for (const thread of split.inbox) {
       const lockedShelf = renamingShelfLocks.get(thread.id);
-      const needsAttention = threadNeedsAttention(thread) || askingParentIds.has(thread.id);
-      if (lockedShelf === "active") {
+      const needsAttention = threadNeedsAttention(thread) || attentionParents.has(thread.id);
+      // A queue that interrupted a snooze must not disappear again just
+      // because the thread was already old when the message was queued.
+      const queuedDuringSnooze = thread.queuedWork === "waiting" && lifecycle.wakeAtFor(thread) !== null;
+      if (needsAttention || lockedShelf === "active") {
         activeUnpinned.push(thread);
         continue;
       }
-      if (lockedShelf === "working" && workingShelfEnabled && !needsAttention && !lifecycle.wokeFor(thread)) {
+      if (lockedShelf === "working" && workingShelfEnabled && !lifecycle.wokeFor(thread)) {
         working.push(thread);
         continue;
       }
-      if (lockedShelf === "inactive" && !needsAttention) {
+      if (lockedShelf === "inactive" && !queuedDuringSnooze) {
         inactive.push(thread);
         continue;
       }
       // A thread with work running anywhere under it waits on the Working
       // shelf, unless it just woke from a snooze: that is news for Active,
       // and stays there until opened or dismissed, however long it slept.
-      // A child's question is news too, however long the parent sat idle.
       if (
         workingShelfEnabled &&
         !lifecycle.wokeFor(thread) &&
@@ -94,7 +96,7 @@ export function useInboxShelfThreads({
       ) {
         working.push(thread);
       } else if (
-        !askingParentIds.has(thread.id) &&
+        !queuedDuringSnooze &&
         !lifecycle.wokeFor(thread) &&
         isInactiveThread(thread, now, inactiveAfterHours, keepUnreadThreadsActive)
       ) {

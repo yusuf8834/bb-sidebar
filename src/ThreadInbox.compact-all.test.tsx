@@ -1,11 +1,7 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { renderSlot } from "./test-slot";
-import { inbox, defaultSidebarSettings, thread, listProps, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, defaultSidebarSettings, thread, loadInboxApp } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -18,8 +14,9 @@ function renderCompactAll(
   { rows = [], ...settings }: { rows?: unknown[]; keepPinnedThreadsFull?: boolean; keepWokeThreadsFull?: boolean } = {},
   acknowledgeWake?: (threadId: string) => void,
 ) {
-  return renderSlot(inbox, listProps, {
-    sidebarThreads: { status: "ready", threads, projects },
+  return renderReadyInbox({
+    threads,
+    projects,
     rpc: {
       getSidebarSettings: () => ({
         ...defaultSidebarSettings,
@@ -104,7 +101,15 @@ describe("Compact all threads", () => {
       ],
       {
         keepWokeThreadsFull,
-        rows: [{ threadId: "woke", settledAt: null, snoozedUntil: now - 1, snoozedAt: now - 60_000 }],
+        rows: [
+          {
+            threadId: "woke",
+            revision: "wake-revision",
+            settledAt: null,
+            snoozedUntil: now - 1,
+            snoozedAt: now - 60_000,
+          },
+        ],
       },
       (threadId) => acknowledged.push(threadId),
     );
@@ -118,12 +123,9 @@ describe("Compact all threads", () => {
 
   // bb numbers compact cards and shelf rows too; each announces the key it shows.
   it("announces the jump key on compact cards and shelf rows", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "compact", title: "Compact work" }), thread({ id: "settled", title: "Settled work" })],
-        projects,
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "compact", title: "Compact work" }), thread({ id: "settled", title: "Settled work" })],
+      projects,
       sidebarShortcuts: {
         compact: { label: "⌘1", ariaKeyshortcuts: "Meta+1" },
         settled: { label: "⌘2", ariaKeyshortcuts: "Meta+2" },

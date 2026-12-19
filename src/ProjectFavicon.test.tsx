@@ -1,6 +1,5 @@
-// @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render } from "@testing-library/react";
 import { ProjectFavicon } from "./ProjectFavicon";
 
 /** The status the icon route answers when the sidebar asks why an image failed. */
@@ -18,12 +17,6 @@ beforeEach(() => {
   markedMissing = true;
   fetchIcon.mockClear();
   vi.stubGlobal("fetch", fetchIcon);
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 /** Let the status check after an image error settle. */

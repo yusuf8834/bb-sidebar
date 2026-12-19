@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings-values";
 import {
+  renderReadyInbox,
   inbox,
   SETTLED_NOTHING,
   thread,
@@ -12,8 +12,6 @@ import {
   toastMocks,
   loadInboxApp,
 } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -46,14 +44,12 @@ describe("parking threads", () => {
       threadId: candidate.id,
       settledAt: null,
       snoozedUntil: candidate.id === "pending" ? now + 60_000 : now - 1,
+      revision: "wake-revision",
       snoozedAt: now - 60_000,
     }));
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads,
-        projects: [{ id: "proj_1", name: "A very long project name", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads,
+      projects: [{ id: "proj_1", name: "A very long project name", isPersonal: false, href: "", settingsHref: "" }],
       rpc: {
         listLifecycle: () => ({ rows: lifecycleRows }),
         acknowledgeWake: (input) => {
@@ -81,6 +77,10 @@ describe("parking threads", () => {
     const pendingRow = screen.getByText("Pending wake").closest("li")!;
     fireEvent.click(within(pendingRow).getByRole("button", { name: "Dismiss Woke marker" }));
     await waitFor(() => expect(acknowledged).toEqual(["pending"]));
+    expect(rendered.rpcCalls).toContainEqual({
+      method: "acknowledgeWake",
+      input: { threadId: "pending", expectedRevision: "wake-revision" },
+    });
     await rendered.experimental_invalidateRpc(["lifecycle"]);
     await waitFor(() =>
       expect(
@@ -114,6 +114,7 @@ describe("parking threads", () => {
         threadId: "woke",
         settledAt: null,
         snoozedUntil: now - 1,
+        revision: "wake-revision",
         snoozedAt: now - 60_000,
       },
     ];
@@ -185,17 +186,19 @@ describe("parking threads", () => {
     const now = Date.now();
     const staleAt = now - 7 * 86_400_000;
     let lifecycleRows = [
-      { threadId: "woke", settledAt: null, snoozedUntil: now - 1_000, snoozedAt: now - 5 * 86_400_000 },
-    ];
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "woke", title: "Woke work", isUnread: false, updatedAt: staleAt }),
-          thread({ id: "stale", title: "Stale work", isUnread: false, updatedAt: staleAt }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
+      {
+        threadId: "woke",
+        revision: "wake-revision",
+        settledAt: null,
+        snoozedUntil: now - 1_000,
+        snoozedAt: now - 5 * 86_400_000,
       },
+    ];
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({ id: "woke", title: "Woke work", isUnread: false, updatedAt: staleAt }),
+        thread({ id: "stale", title: "Stale work", isUnread: false, updatedAt: staleAt }),
+      ],
       rpc: {
         getSidebarSettings: () => storedSettings,
         listLifecycle: () => ({ rows: lifecycleRows }),
@@ -219,14 +222,10 @@ describe("parking threads", () => {
   });
 });
 it("keeps parked threads parked when opened and offers Resume with Undo", async () => {
-  const resume = vi.fn(() => ({ ok: true }));
+  const resume = vi.fn(() => ({ ok: true, revision: "resume-revision" }));
   const park = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING }));
-  const rendered = renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads: [thread({ id: "waiting", title: "Awaiting review", isPinned: true })],
-      projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-    },
+  const rendered = renderReadyInbox({
+    threads: [thread({ id: "waiting", title: "Awaiting review", isPinned: true })],
     rpc: {
       listLifecycle: () => ({
         rows: [
@@ -254,5 +253,5 @@ it("keeps parked threads parked when opened and offers Resume with Undo", async 
   const toast = toastMocks.success.mock.calls.find(([message]) => message === "Thread returned to the inbox");
   expect(toast).toBeDefined();
   act(() => toast![1].action.onClick());
-  await waitFor(() => expect(park).toHaveBeenCalled());
+  await waitFor(() => expect(park).toHaveBeenCalledWith({ threadId: "waiting", expectedRevision: "resume-revision" }));
 });

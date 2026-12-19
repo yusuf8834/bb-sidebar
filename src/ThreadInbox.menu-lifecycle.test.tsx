@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { formatSnoozeWakeTime } from "./lifecycle";
 import {
+  renderReadyInbox,
   inbox,
   SETTLED_NOTHING,
   thread,
@@ -16,21 +16,14 @@ import {
   loadInboxApp,
 } from "./test-inbox";
 
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
-
 await loadInboxApp();
 
 describe("row context menu", () => {
   it("appends the reclaim reminder after the snooze wake time", async () => {
     let wakeAt = 0;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "loud", title: "Loud snooze" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "loud", title: "Loud snooze" })],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         snooze: (input) => {
           wakeAt = (input as { snoozedUntil: number }).snoozedUntil;
           return {
@@ -62,16 +55,11 @@ describe("row context menu", () => {
   });
 
   it("deduplicates snooze, confirms the wake time, and supports Undo", async () => {
-    const pendingSnooze = deferred<{ ok: true; reclaim: typeof SETTLED_NOTHING }>();
+    const pendingSnooze = deferred<{ ok: true; revision: string; reclaim: typeof SETTLED_NOTHING }>();
     let wakeAt = 0;
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "dedupe", title: "Dedupe snooze" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads: [thread({ id: "dedupe", title: "Dedupe snooze" })],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         snooze: (input) => {
           wakeAt = (input as { snoozedUntil: number }).snoozedUntil;
           return pendingSnooze.promise;
@@ -89,7 +77,7 @@ describe("row context menu", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Wait refresh (5 hours)" }));
     await waitFor(() => expect(rendered.rpcCalls.filter((call) => call.method === "snooze")).toHaveLength(1));
 
-    pendingSnooze.resolve({ ok: true, reclaim: SETTLED_NOTHING });
+    pendingSnooze.resolve({ ok: true, revision: "snoozed", reclaim: SETTLED_NOTHING });
     await waitFor(() =>
       expect(toastMocks.success).toHaveBeenCalledWith(
         "Thread snoozed",
@@ -106,28 +94,23 @@ describe("row context menu", () => {
     await waitFor(() =>
       expect(rendered.rpcCalls).toContainEqual({
         method: "unsnooze",
-        input: { threadId: "dedupe" },
+        input: { threadId: "dedupe", expectedRevision: "snoozed" },
       }),
     );
   });
 
   it("names a busy mention-titled thread in a settle error the way bb shows it", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "thr_parent", title: "Parent" }),
-          thread({
-            id: "thr_busy",
-            title: "Review @thread:thr_x",
-            displayTitle: "Review Login fix",
-            parentThreadId: "thr_parent",
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "thr_parent", title: "Parent" }),
+        thread({
+          id: "thr_busy",
+          title: "Review @thread:thr_x",
+          displayTitle: "Review Login fix",
+          parentThreadId: "thr_parent",
+        }),
+      ],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         settle: () => {
           throw new Error("Cannot settle while Review @thread:thr_x is working or waiting for input");
         },
@@ -145,14 +128,9 @@ describe("row context menu", () => {
   it("asks to close owned ports after settling, and only closes on confirmation", async () => {
     const ports = [{ port: 3000, pid: 123 }];
     const close = vi.fn(() => ({ signalled: [3000], skipped: [], failed: [] }));
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_ports", title: "Port owner" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "thr_ports", title: "Port owner" })],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         settle: () => ({ ok: true, reclaim: SETTLED_NOTHING }),
         getThreadPorts: () => ({ ports }),
         closeThreadPorts: close,
@@ -170,14 +148,9 @@ describe("row context menu", () => {
 
   it("ends snapshot Undo without offering an unrestricted tree redo", async () => {
     const undoToken = "cfb8bb71-7a2a-4d81-a3ab-c497bbd3a154";
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "round-trip", title: "Round trip" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads: [thread({ id: "round-trip", title: "Round trip" })],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         settle: () => ({ ok: true, reclaim: SETTLED_NOTHING, undoToken }),
         unsettle: () => ({ ok: true }),
       },
@@ -212,12 +185,8 @@ describe("row context menu", () => {
 
   it("restores the original wake time when undoing an unsnooze", async () => {
     const wakeAt = Date.now() + 3_600_000;
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "wake", title: "Wake round trip" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads: [thread({ id: "wake", title: "Wake round trip" })],
       rpc: {
         listLifecycle: () => ({
           rows: [
@@ -229,7 +198,7 @@ describe("row context menu", () => {
             },
           ],
         }),
-        unsnooze: () => ({ ok: true }),
+        unsnooze: () => ({ ok: true, revision: "awake" }),
         snooze: () => ({ ok: true, reclaim: SETTLED_NOTHING }),
       },
     });
@@ -253,7 +222,7 @@ describe("row context menu", () => {
     await waitFor(() =>
       expect(rendered.rpcCalls).toContainEqual({
         method: "snooze",
-        input: { threadId: "wake", snoozedUntil: wakeAt },
+        input: { threadId: "wake", snoozedUntil: wakeAt, expectedRevision: "awake" },
       }),
     );
   });
@@ -291,12 +260,8 @@ describe("row context menu", () => {
 
   it("offers Un-settle on settled rows and Wake now on snoozed rows", async () => {
     const calls: string[] = [];
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "settled", title: "Settled row" }), thread({ id: "snoozed", title: "Snoozed row" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads: [thread({ id: "settled", title: "Settled row" }), thread({ id: "snoozed", title: "Snoozed row" })],
       rpc: {
         listLifecycle: () => ({
           rows: [

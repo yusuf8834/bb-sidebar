@@ -1,14 +1,10 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
 import type { ThreadWorking } from "./child-status";
 import { isThreadWorkingForDisplay, isWorkingTree } from "./working-tree";
-import { defaultSidebarSettings, inbox, listProps, loadInboxApp, thread } from "./test-inbox";
+import { renderReadyInbox, defaultSidebarSettings, loadInboxApp, thread } from "./test-inbox";
 
 const noRowStatus: ThreadWorking = (candidate) => isThreadWorkingForDisplay(candidate, null);
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -17,34 +13,30 @@ const projects = [{ id: "proj_1", name: "bb", isPersonal: false, href: "", setti
 describe("a child waiting on the user", () => {
   it("keeps its tree out of Working even while a sibling still works", async () => {
     const now = Date.now();
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        projects,
-        threads: [
-          thread({ id: "asking-tree", title: "Asking tree", updatedAt: now }),
-          thread({
-            id: "worker",
-            title: "Worker",
-            parentThreadId: "asking-tree",
-            indicator: "runtime",
-            updatedAt: now,
-          }),
-          thread({
-            id: "asker",
-            title: "Asker",
-            parentThreadId: "worker",
-            hasPendingInteraction: true,
-            indicator: "waiting-for-input",
-            updatedAt: now,
-          }),
-          thread({ id: "busy-tree", title: "Busy tree", updatedAt: now }),
-          thread({ id: "busy-child", parentThreadId: "busy-tree", indicator: "runtime", updatedAt: now }),
-        ],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "asking-tree", title: "Asking tree", updatedAt: now }),
+        thread({
+          id: "worker",
+          title: "Worker",
+          parentThreadId: "asking-tree",
+          indicator: "runtime",
+          updatedAt: now,
+        }),
+        thread({
+          id: "asker",
+          title: "Asker",
+          parentThreadId: "worker",
+          hasPendingInteraction: true,
+          indicator: "waiting-for-input",
+          updatedAt: now,
+        }),
+        thread({ id: "busy-tree", title: "Busy tree", updatedAt: now }),
+        thread({ id: "busy-child", parentThreadId: "busy-tree", indicator: "runtime", updatedAt: now }),
+      ],
+      projects,
       rpc: {
         getSidebarSettings: () => ({ ...defaultSidebarSettings, workingShelf: true, inactiveThreadsEnabled: false }),
-        listLifecycle: () => ({ rows: [] }),
       },
     });
 
@@ -60,19 +52,15 @@ describe("a child waiting on the user", () => {
   });
 
   it("keeps an idle parent in Active instead of Inactive", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        projects,
-        threads: [
-          thread({ id: "old-tree", title: "Old tree" }),
-          thread({ id: "old-asker", parentThreadId: "old-tree", hasPendingInteraction: true }),
-          thread({ id: "old-quiet", title: "Old quiet" }),
-        ],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "old-tree", title: "Old tree" }),
+        thread({ id: "old-asker", parentThreadId: "old-tree", hasPendingInteraction: true }),
+        thread({ id: "old-quiet", title: "Old quiet" }),
+      ],
+      projects,
       rpc: {
         getSidebarSettings: () => defaultSidebarSettings,
-        listLifecycle: () => ({ rows: [] }),
       },
     });
 
@@ -83,22 +71,62 @@ describe("a child waiting on the user", () => {
     expect(within(active).queryByText("Old quiet")).toBeNull();
   });
 
+  it("keeps old questions and failures in Active, including failures under a working parent", async () => {
+    renderReadyInbox({
+      projects,
+      threads: [
+        thread({ id: "question", title: "Needs an answer", hasPendingInteraction: true }),
+        thread({ id: "error", title: "Unread failure", indicator: "unread-error" }),
+        thread({ id: "queue", title: "Failed send", queuedWork: "failed" }),
+        thread({ id: "idle", title: "Idle parent" }),
+        thread({ id: "middle", parentThreadId: "idle" }),
+        thread({ id: "grandchild", parentThreadId: "middle", indicator: "unread-error" }),
+        thread({ id: "busy", title: "Working parent", indicator: "runtime" }),
+        thread({ id: "child", parentThreadId: "busy", queuedWork: "failed" }),
+        thread({ id: "quiet", title: "Old quiet" }),
+      ],
+      rpc: {
+        getSidebarSettings: () => ({ ...defaultSidebarSettings, workingShelf: true, keepUnreadThreadsActive: false }),
+      },
+    });
+    const inactive = await screen.findByRole("region", { name: "Inactive" });
+    expect(within(inactive).getByText(/Inactive \(1\)/)).toBeDefined();
+    const active = within(screen.getByRole("region", { name: "Active" }));
+    for (const title of ["Needs an answer", "Unread failure", "Failed send", "Idle parent", "Working parent"]) {
+      expect(active.getByText(title)).toBeDefined();
+    }
+  });
+
+  it("leaves a settled tree alone when a child still has an older failure", async () => {
+    renderReadyInbox({
+      projects,
+      threads: [
+        thread({ id: "done", title: "Finished work" }),
+        thread({ id: "failed-child", parentThreadId: "done", indicator: "unread-error" }),
+      ],
+      rpc: {
+        listLifecycle: () => ({
+          rows: [{ threadId: "done", settledAt: Date.now(), snoozedAt: null, snoozedUntil: null }],
+        }),
+      },
+    });
+    expect(await screen.findByRole("region", { name: "Settled" })).toBeDefined();
+    expect(screen.queryByText("Finished work")).toBeNull();
+  });
+
   it("brings a shelved parent back, and a snoozed one wakes", async () => {
     const now = Date.now();
     const shelved = ["snoozed", "parked", "settled"] as const;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        projects,
-        threads: [
-          ...shelved.flatMap((shelf) => [
-            thread({ id: shelf, title: `${shelf} parent`, updatedAt: now }),
-            thread({ id: `${shelf}-asker`, parentThreadId: shelf, hasPendingInteraction: true, updatedAt: now }),
-          ]),
-          thread({ id: "quiet-snoozed", title: "Quiet snoozed", updatedAt: now }),
-          thread({ id: "quiet-child", parentThreadId: "quiet-snoozed", updatedAt: now }),
-        ],
-      },
+    renderReadyInbox({
+      threads: [
+        ...shelved.flatMap((shelf) => [
+          thread({ id: shelf, title: `${shelf} parent`, updatedAt: now }),
+          thread({ id: `${shelf}-asker`, parentThreadId: shelf, hasPendingInteraction: true, updatedAt: now }),
+        ]),
+        thread({ id: "quiet-snoozed", title: "Quiet snoozed", updatedAt: now }),
+        thread({ id: "quiet-child", parentThreadId: "quiet-snoozed", updatedAt: now }),
+      ],
+      projects,
       rpc: {
         getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false }),
         listLifecycle: () => ({

@@ -6,6 +6,17 @@
 
 - Choose a **Settle animation** in **Thread behavior**. Keep the green sweep, try seven new animations, or choose **Random** to pick one each time you settle a thread. Reduced motion skips the animations.
 
+### Improved
+
+- **What’s new** now groups missed highlights by release, newest first. Open the notice or choose **×** to clear the whole batch. Revisit the last ten announcements under **Settings → BB Sidebar → This device**.
+
+### Fixed
+
+- Questions, unread failures and failed sends keep a thread in **Active**, even when it is old or the alert comes from a nested thread.
+- An old **Undo** or **Dismiss Woke marker** can no longer overwrite a newer shelf choice.
+- Scheduled **Continue** keeps a thread in **Snoozed** only while it is the only queued message. Adding another message or retry brings the thread back into view.
+- `bb sidebar unsnooze` leaves Parked and Settled threads alone and suggests `bb sidebar resume` instead.
+
 ## [0.3.25] - 2026-12-18
 
 ### Added

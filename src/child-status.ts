@@ -156,7 +156,7 @@ export function threadAsksForInput(thread: PluginSidebarThread): boolean {
 }
 
 /** Whether a thread's last turn or its queued work failed. */
-export function threadFailed(thread: PluginSidebarThread): boolean {
+function threadFailed(thread: PluginSidebarThread): boolean {
   return thread.indicator === "unread-error" || thread.queuedWork === "failed";
 }
 

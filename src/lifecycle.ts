@@ -20,6 +20,8 @@ export interface ThreadLifecycleRow {
   snoozedUntil: number | null;
   /** When the snooze was set — used to detect activity since. */
   snoozedAt: number | null;
+  /** Identifies the exact snooze a Woke marker refers to. */
+  revision?: string;
   /** Present only when scheduling this queued Continue created the wait. */
   continueMessageId?: string;
 }
@@ -212,8 +214,8 @@ export function resolveShelf(
  * work, or a Continue that failed, keeps the thread visible.
  */
 export function waitsForScheduledContinue(
-  row: Pick<ThreadLifecycleRow, "snoozedUntil"> | undefined,
-  scheduled: { sendAt: number; failed: boolean } | null | undefined,
+  row: Pick<ThreadLifecycleRow, "snoozedUntil" | "continueMessageId"> | undefined,
+  scheduled: { id: string; sendAt: number; failed: boolean; hasOtherMessages?: boolean } | null | undefined,
   queuedWork: string,
   now: number,
 ): boolean {
@@ -221,6 +223,8 @@ export function waitsForScheduledContinue(
     !!scheduled &&
     scheduled.sendAt > now &&
     !scheduled.failed &&
+    !scheduled.hasOtherMessages &&
+    (!row?.continueMessageId || row.continueMessageId === scheduled.id) &&
     queuedWork !== "failed" &&
     row?.snoozedUntil === scheduled.sendAt
   );

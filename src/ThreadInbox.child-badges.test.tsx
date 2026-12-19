@@ -1,11 +1,7 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
 import { cacheSidebarSettings } from "./sidebar-settings";
-import { inbox, defaultSidebarSettings, thread, defaultProviders, listProps, render, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, defaultSidebarSettings, thread, defaultProviders, render, loadInboxApp } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -210,26 +206,21 @@ describe("ThreadInbox", () => {
   });
 
   it("can hide children that need attention while their section is collapsed", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "parent", title: "Parent" }),
-          thread({
-            id: "working",
-            title: "Working child",
-            parentThreadId: "parent",
-            indicator: "runtime",
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent" }),
+        thread({
+          id: "working",
+          title: "Working child",
+          parentThreadId: "parent",
+          indicator: "runtime",
+        }),
+      ],
       rpc: {
         getSidebarSettings: () => ({
           ...defaultSidebarSettings,
           showRunningChildrenWhenCollapsed: false,
         }),
-        listLifecycle: () => ({ rows: [] }),
       },
     });
 
@@ -237,28 +228,24 @@ describe("ThreadInbox", () => {
   });
 
   it("orders child rows by the saved child sort", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "parent", title: "Parent" }),
-          thread({
-            id: "old",
-            title: "Old child",
-            parentThreadId: "parent",
-            createdAt: 10,
-            indicator: "runtime",
-          }),
-          thread({
-            id: "new",
-            title: "New child",
-            parentThreadId: "parent",
-            createdAt: 20,
-            indicator: "runtime",
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent" }),
+        thread({
+          id: "old",
+          title: "Old child",
+          parentThreadId: "parent",
+          createdAt: 10,
+          indicator: "runtime",
+        }),
+        thread({
+          id: "new",
+          title: "New child",
+          parentThreadId: "parent",
+          createdAt: 20,
+          indicator: "runtime",
+        }),
+      ],
       providers: { status: "ready", providers: defaultProviders },
       rpc: {
         getSidebarSettings: () => ({
@@ -266,7 +253,6 @@ describe("ThreadInbox", () => {
           inactiveThreadsEnabled: false,
           childSortDirection: "descending",
         }),
-        listLifecycle: () => ({ rows: [] }),
       },
     });
 
@@ -277,28 +263,24 @@ describe("ThreadInbox", () => {
   });
 
   it("shows provider icons for child threads when chosen", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "parent", title: "Parent" }),
-          thread({
-            id: "codex-child",
-            title: "Codex child",
-            parentThreadId: "parent",
-            providerId: "codex",
-            indicator: "runtime",
-          }),
-          thread({
-            id: "claude-child",
-            title: "Claude child",
-            parentThreadId: "parent",
-            providerId: "claude-code",
-            indicator: "runtime",
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent" }),
+        thread({
+          id: "codex-child",
+          title: "Codex child",
+          parentThreadId: "parent",
+          providerId: "codex",
+          indicator: "runtime",
+        }),
+        thread({
+          id: "claude-child",
+          title: "Claude child",
+          parentThreadId: "parent",
+          providerId: "claude-code",
+          indicator: "runtime",
+        }),
+      ],
       providers: { status: "ready", providers: defaultProviders },
       rpc: {
         getSidebarSettings: () => ({
@@ -306,7 +288,6 @@ describe("ThreadInbox", () => {
           inactiveThreadsEnabled: false,
           childIconStyle: "provider",
         }),
-        listLifecycle: () => ({ rows: [] }),
       },
     });
 
@@ -319,23 +300,19 @@ describe("ThreadInbox", () => {
 
   // Moved from the removed header chip's tests: the badge's provider dots.
   it("shows each provider once, at most three, on the badge", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "parent", title: "Parent" }),
-          ...["codex", "codex", "claude-code", "acp-opencode", "acp-cursor"].map((providerId, index) =>
-            thread({
-              id: `child-${index}`,
-              title: `Child ${index}`,
-              parentThreadId: "parent",
-              providerId,
-              createdAt: 101 + index,
-            }),
-          ),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent" }),
+        ...["codex", "codex", "claude-code", "acp-opencode", "acp-cursor"].map((providerId, index) =>
+          thread({
+            id: `child-${index}`,
+            title: `Child ${index}`,
+            parentThreadId: "parent",
+            providerId,
+            createdAt: 101 + index,
+          }),
+        ),
+      ],
       providers: { status: "ready", providers: childProviders },
       rpc: {
         getSidebarSettings: () => ({
@@ -345,7 +322,6 @@ describe("ThreadInbox", () => {
           // The badge follows the child order; oldest first puts Codex first.
           childSortDirection: "ascending",
         }),
-        listLifecycle: () => ({ rows: [] }),
       },
     });
     await waitFor(() => {
@@ -363,17 +339,13 @@ describe("ThreadInbox", () => {
   // rows that are already on screen.
   it("reorders open child rows when the saved child sort changes", async () => {
     let remoteSettings = { ...defaultSidebarSettings, inactiveThreadsEnabled: false, childSortDirection: "descending" };
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "parent", title: "Parent" }),
-          thread({ id: "old", title: "Old child", parentThreadId: "parent", createdAt: 101 }),
-          thread({ id: "new", title: "New child", parentThreadId: "parent", createdAt: 102 }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { getSidebarSettings: () => remoteSettings, listLifecycle: () => ({ rows: [] }) },
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent" }),
+        thread({ id: "old", title: "Old child", parentThreadId: "parent", createdAt: 101 }),
+        thread({ id: "new", title: "New child", parentThreadId: "parent", createdAt: 102 }),
+      ],
+      rpc: { getSidebarSettings: () => remoteSettings },
     });
     fireEvent.click(await screen.findByRole("button", { name: "2 child threads" }));
     const rowNames = () =>
@@ -389,19 +361,15 @@ describe("ThreadInbox", () => {
 
   it("switches badge and child row icons when the icon setting changes", async () => {
     let childIconStyle = "disc";
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "parent", title: "Parent" }),
-          thread({ id: "child", title: "Child", parentThreadId: "parent", hasPendingInteraction: true }),
-        ],
-        projects: [],
-      },
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent" }),
+        thread({ id: "child", title: "Child", parentThreadId: "parent", hasPendingInteraction: true }),
+      ],
+      projects: [],
       providers: { status: "ready", providers: childProviders },
       rpc: {
         getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false, childIconStyle }),
-        listLifecycle: () => ({ rows: [] }),
       },
     });
     const badge = await screen.findByRole("button", { name: /^1 child thread/ });

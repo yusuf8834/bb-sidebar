@@ -48,14 +48,15 @@ export interface LifecycleApi {
 }
 
 type LifecycleMutation = "park" | "resume" | "settle" | "unsettle" | "snooze" | "unsnooze" | "acknowledgeWake";
-type LifecycleMutationRequest =
+type LifecycleMutationRequest = { expectedRevision?: string } & (
   | { method: "snooze"; threadId: string; snoozedUntil: number }
   | { method: "settle"; threadId: string; onUndo?: () => void }
   | { method: "unsettle"; threadId: string; undoToken?: string }
   | {
       method: Exclude<LifecycleMutation, "snooze" | "unsettle" | "settle">;
       threadId: string;
-    };
+    }
+);
 
 const SUCCESS_MESSAGE: Record<Exclude<LifecycleMutation, "snooze" | "acknowledgeWake">, string> = {
   park: "Thread parked",
@@ -192,26 +193,32 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
       toast.dismiss(`settled-ports:${threadId}`);
       let parkReminder: string | undefined;
       let settleUndoToken: string | undefined;
-      // Capture the original deadline before unsnooze clears the row.
-      const unsnoozeWakeAt = method === "unsnooze" ? (rows.get(threadId)?.snoozedUntil ?? null) : null;
+      let revision: string | undefined;
+      const row = rows.get(threadId);
+      const unsnoozeWakeAt = method === "unsnooze" ? (row?.snoozedUntil ?? null) : null;
+      const expectedRevision = request.expectedRevision ?? (method === "unsnooze" ? row?.revision : undefined);
+      const input = { threadId, ...(expectedRevision && { expectedRevision }) };
       try {
-        if (method === "snooze") {
-          const { reclaim } = await rpc.call("snooze", {
-            threadId,
-            snoozedUntil: request.snoozedUntil,
-          });
-          parkReminder = describeReclaim(reclaim);
+        if (method === "snooze" || method === "park") {
+          const result =
+            method === "snooze"
+              ? await rpc.call("snooze", { ...input, snoozedUntil: request.snoozedUntil })
+              : await rpc.call("park", input);
+          revision = result.revision;
+          parkReminder = describeReclaim(result.reclaim);
         } else if (method === "settle") {
-          const { reclaim, undoToken } = await rpc.call("settle", { threadId });
+          const { reclaim, undoToken } = await rpc.call("settle", input);
           settleUndoToken = undoToken;
           parkReminder = describeReclaim(reclaim);
-        } else if (method === "park") {
-          const { reclaim } = await rpc.call("park", { threadId });
-          parkReminder = describeReclaim(reclaim);
         } else if (method === "unsettle") {
-          await rpc.call("unsettle", { threadId, ...(request.undoToken ? { undoToken: request.undoToken } : {}) });
+          revision = (
+            await rpc.call("unsettle", { threadId, ...(request.undoToken ? { undoToken: request.undoToken } : {}) })
+          ).revision;
+        } else if (method === "acknowledgeWake") {
+          if (!row?.revision) throw new Error("Refresh the sidebar to dismiss this marker.");
+          await rpc.call(method, { threadId, expectedRevision: row.revision });
         } else {
-          await rpc.call(method, { threadId });
+          revision = (await rpc.call(method, input)).revision;
         }
       } catch (error) {
         const description = errorDetail(error);
@@ -224,18 +231,21 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
         inFlightThreadIds.current.delete(threadId);
       }
 
+      // Capture the server's revision before the next list refresh. Never
+      // offer an unguarded Undo during an app/server version mismatch.
+      const undo = (action: LifecycleMutationRequest) =>
+        revision
+          ? {
+              label: "Undo",
+              onClick: () => void mutate({ ...action, expectedRevision: revision }),
+            }
+          : undefined;
+
       if (method === "park" || method === "resume") {
         toast.success(SUCCESS_MESSAGE[method], {
           description: parkReminder,
           duration: parkReminder === undefined ? undefined : PARK_REMINDER_TOAST_MS,
-          action: {
-            label: "Undo",
-            onClick: () =>
-              void mutate({
-                method: method === "park" ? "resume" : "park",
-                threadId,
-              }),
-          },
+          action: undo({ method: method === "park" ? "resume" : "park", threadId }),
         });
       } else if (method === "snooze") {
         // The wake time is the headline; the reminder follows it, because a
@@ -244,10 +254,7 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
         toast.success("Thread snoozed", {
           description: parkReminder === undefined ? wakes : `${wakes} · ${parkReminder}`,
           duration: parkReminder === undefined ? undefined : PARK_REMINDER_TOAST_MS,
-          action: {
-            label: "Undo",
-            onClick: () => void mutate({ method: "unsnooze", threadId }),
-          },
+          action: undo({ method: "unsnooze", threadId }),
         });
       } else if (method === "settle") {
         void promptToCloseSettledPorts(
@@ -280,12 +287,7 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
         // A snapshot Undo is final: a generic redo would overwrite children
         // deliberately preserved by the selective restore.
         toast.success(request.undoToken ? "Settling undone" : SUCCESS_MESSAGE.unsettle, {
-          action: request.undoToken
-            ? undefined
-            : {
-                label: "Undo",
-                onClick: () => void mutate({ method: "settle", threadId }),
-              },
+          action: request.undoToken ? undefined : undo({ method: "settle", threadId }),
         });
       } else if (method === "unsnooze") {
         // Undo is only offered while the captured wake time is still ahead;
@@ -298,26 +300,14 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
           scheduled.sendAt === undoWakeAt &&
           rows.get(threadId)?.continueMessageId === scheduled.id
         ) {
-          // Wake leaves the send queued. A manual Snooze via Undo could lose
-          // the pin or recreate this wait after the user cancels Continue.
+          // Wake leaves the send queued. Undo could recreate a wait after cancellation.
           toast.success(SUCCESS_MESSAGE.unsnooze, {
             description: "Wake now doesn’t cancel Continue.",
           });
           return true;
         }
         toast.success(SUCCESS_MESSAGE.unsnooze, {
-          action:
-            undoWakeAt === null
-              ? undefined
-              : {
-                  label: "Undo",
-                  onClick: () =>
-                    void mutate({
-                      method: "snooze",
-                      threadId,
-                      snoozedUntil: undoWakeAt,
-                    }),
-                },
+          action: undoWakeAt === null ? undefined : undo({ method: "snooze", threadId, snoozedUntil: undoWakeAt }),
         });
       }
       return true;

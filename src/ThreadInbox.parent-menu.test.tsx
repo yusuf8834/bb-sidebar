@@ -1,20 +1,16 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { renderSlot } from "./test-slot";
 import {
-  inbox,
+  renderReadyInbox,
   defaultSidebarSettings,
   thread,
-  listProps,
   toastMocks,
   loadInboxApp,
   PolicyMenu,
   deferred,
 } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -22,43 +18,44 @@ describe("parent thread menu", () => {
   it("orders parent choices by recent activity regardless of pin, shelf, or sidebar sort", async () => {
     const now = Date.now();
     localStorage.setItem("bb-sidebar:active-sort:v1", "created");
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "child", title: "Choose my parent", updatedAt: now }),
-          thread({ id: "settled", title: "Settled parent", updatedAt: now - 1_000 }),
-          thread({ id: "active", title: "Active parent", updatedAt: now - 4_000, createdAt: now - 4_000 }),
-          thread({ id: "inactive", title: "Older parent" }),
-          thread({ id: "pinned", title: "Pinned parent", isPinned: true, updatedAt: now - 9_000 }),
-          thread({ id: "snoozed", title: "Snoozed parent", updatedAt: now - 3_000 }),
-          thread({ id: "pinned-2", title: "Pinned second", isPinned: true, updatedAt: now - 7_000 }),
-          thread({ id: "parked", title: "Parked parent", updatedAt: now - 5_000 }),
-          thread({ id: "hidden", title: "Nested work", parentThreadId: "settled", updatedAt: now - 2_000 }),
-          thread({
-            id: "nested-active",
-            title: "Nested active work",
-            parentThreadId: "active",
-            updatedAt: now - 6_000,
-          }),
-          thread({
-            id: "nested-pinned",
-            title: "Nested pinned work",
-            parentThreadId: "settled",
-            isPinned: true,
-            updatedAt: now - 8_000,
-          }),
-          thread({ id: "orphan", title: "Orphan parent", parentThreadId: "missing", updatedAt: now - 10_000 }),
-          thread({ id: "descendant", title: "Forbidden pinned child", parentThreadId: "child", isPinned: true }),
-          thread({ id: "other", title: "Foreign pinned thread", projectId: "proj_other", isPinned: true }),
-        ],
-        projects: [
-          { id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" },
-          { id: "proj_other", name: "docs", isPersonal: false, href: "", settingsHref: "" },
-        ],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "child", title: "Choose my parent", updatedAt: now }),
+        thread({ id: "settled", title: "Settled parent", updatedAt: now - 1_000 }),
+        thread({ id: "active", title: "Active parent", updatedAt: now - 4_000, createdAt: now - 4_000 }),
+        thread({ id: "inactive", title: "Older parent" }),
+        thread({ id: "pinned", title: "Pinned parent", isPinned: true, updatedAt: now - 9_000 }),
+        thread({ id: "snoozed", title: "Snoozed parent", updatedAt: now - 3_000 }),
+        thread({ id: "pinned-2", title: "Pinned second", isPinned: true, updatedAt: now - 7_000 }),
+        thread({ id: "parked", title: "Parked parent", updatedAt: now - 5_000 }),
+        thread({ id: "hidden", title: "Nested work", parentThreadId: "settled", updatedAt: now - 2_000 }),
+        thread({
+          id: "nested-active",
+          title: "Nested active work",
+          parentThreadId: "active",
+          updatedAt: now - 6_000,
+        }),
+        thread({
+          id: "nested-pinned",
+          title: "Nested pinned work",
+          parentThreadId: "settled",
+          isPinned: true,
+          updatedAt: now - 8_000,
+        }),
+        thread({ id: "orphan", title: "Orphan parent", parentThreadId: "missing", updatedAt: now - 10_000 }),
+        thread({ id: "descendant", title: "Forbidden pinned child", parentThreadId: "child", isPinned: true }),
+        thread({ id: "other", title: "Foreign pinned thread", projectId: "proj_other", isPinned: true }),
+      ],
+      projects: [
+        { id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" },
+        { id: "proj_other", name: "docs", isPersonal: false, href: "", settingsHref: "" },
+      ],
       rpc: {
-        getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: true, inactiveAfterHours: 6 }),
+        getSidebarSettings: () => ({
+          ...defaultSidebarSettings,
+          inactiveThreadsEnabled: true,
+          inactiveAfterHours: 6,
+        }),
         listLifecycle: () => ({
           rows: [
             { threadId: "settled", settledAt: now, snoozedUntil: null, snoozedAt: null },
@@ -128,20 +125,16 @@ describe("parent thread menu", () => {
   });
 
   async function openParentMenu(setThreadParent = vi.fn(() => ({ ok: true }))) {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "child", title: "Choose my parent", parentThreadId: "old" }),
-          thread({ id: "old", title: "Current parent", isArchived: true }),
-          thread({ id: "next", title: "Next parent" }),
-          thread({ id: "descendant", title: "Forbidden child", parentThreadId: "child" }),
-          thread({ id: "grandchild", title: "Forbidden grandchild", parentThreadId: "descendant" }),
-          thread({ id: "other", title: "Other project", projectId: "proj_other" }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }), setThreadParent },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "child", title: "Choose my parent", parentThreadId: "old" }),
+        thread({ id: "old", title: "Current parent", isArchived: true }),
+        thread({ id: "next", title: "Next parent" }),
+        thread({ id: "descendant", title: "Forbidden child", parentThreadId: "child" }),
+        thread({ id: "grandchild", title: "Forbidden grandchild", parentThreadId: "descendant" }),
+        thread({ id: "other", title: "Other project", projectId: "proj_other" }),
+      ],
+      rpc: { setThreadParent },
     });
     fireEvent.contextMenu(await screen.findByText("Choose my parent"));
     const trigger = within(await screen.findByRole("menu", { name: "Thread actions" })).getByText("Parent");

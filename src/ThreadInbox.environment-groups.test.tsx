@@ -1,11 +1,9 @@
-// @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { renderSlot } from "./test-slot";
 import { inbox, thread, listProps, loadInboxApp, rowLinks, startDrag } from "./test-inbox";
 
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 await loadInboxApp();
 
 function worktree(id: string, branchName = id): NonNullable<PluginSidebarThread["environment"]> {

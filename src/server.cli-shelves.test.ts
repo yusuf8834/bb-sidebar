@@ -144,6 +144,28 @@ describe("bb sidebar list places children on their parent's shelf", () => {
     expect(await shelves()).toEqual({ scheduled: "snoozed", "other-time": "active", "someone-else": "active" });
   });
 
+  it("keeps a thread visible while anything else is queued with Continue", async () => {
+    const wake = Date.now() + HOUR_MS;
+    const scheduled = makeQueueEntry({
+      id: "continue",
+      sendAt: wake,
+      originPluginId: "bb-sidebar",
+      content: [{ type: "text", text: "Continue", mentions: [] }],
+    });
+    const queue = [scheduled];
+    const { shelves } = await loadWith(
+      [projectThread({ id: "waiting", queuedWork: "waiting", latestAttentionAt: 50 })],
+      { waiting: { snoozedUntil: wake, snoozedAt: 60 } },
+      { waiting: queue },
+    );
+    for (const sendAt of [null, wake - 1, wake + 1]) {
+      queue.push(makeQueueEntry({ id: "other", sendAt }));
+      expect(await shelves()).toEqual({ waiting: "active" });
+      queue.pop();
+      expect(await shelves()).toEqual({ waiting: "snoozed" });
+    }
+  });
+
   it("lists a snoozed thread as Active when its limit lookup fails", async () => {
     const wake = Date.now() + HOUR_MS;
     const threads = [projectThread({ id: "waiting", status: "error", queuedWork: "waiting", latestAttentionAt: 50 })];
@@ -182,6 +204,83 @@ describe("bb sidebar list places children on their parent's shelf", () => {
       "pinned-settled": { settledAt: 100, settledOverride: "settled" },
     });
     expect(await shelves()).toEqual({ pinned: "active", "pinned-settled": "settled" });
+  });
+});
+
+function loadSnoozed(threads: ProjectThread[]) {
+  const wake = Date.now() + HOUR_MS;
+  const rows: Record<string, Row> = {};
+  const queues: Record<string, Queue> = {};
+  for (const { id, queuedWork } of threads) {
+    rows[id] = { snoozedUntil: wake, snoozedAt: 60 };
+    if (queuedWork === "waiting") {
+      queues[id] = [
+        makeQueueEntry({
+          threadId: id,
+          sendAt: wake,
+          originPluginId: "bb-sidebar",
+          content: [{ type: "text", text: "Continue", mentions: [] }],
+        }),
+      ];
+    }
+  }
+  return loadWith(threads, rows, queues);
+}
+
+describe.each(["unsnooze", "resume"])("bb sidebar %s queue lookups", (command) => {
+  it("skips all recovery reads for a manual snooze among scheduled Continues", async () => {
+    const others = Array.from({ length: 20 }, (_, index) =>
+      projectThread({ id: `other-${index}`, queuedWork: "waiting", latestAttentionAt: 50 }),
+    );
+    const threads = [projectThread({ id: "manual", latestAttentionAt: 50 }), ...others];
+    const { harness } = await loadSnoozed(threads);
+
+    expect(await harness.behavior.runCli([command, "--thread", "manual"])).toMatchObject({ exitCode: 0 });
+    for (const method of ["threads.get", "threads.queuedMessages.list", "threads.events.list"] as const) {
+      expect(harness.inspection.sdk.callsTo(method)).toHaveLength(0);
+    }
+  });
+
+  it("checks only the owning row when a child is nested under a scheduled parent", async () => {
+    const threads = [
+      projectThread({ id: "parent", queuedWork: "waiting", latestAttentionAt: 50 }),
+      projectThread({ id: "child", parentThreadId: "parent", queuedWork: "waiting", latestAttentionAt: 40 }),
+      projectThread({ id: "other", queuedWork: "waiting", latestAttentionAt: 50 }),
+    ];
+    const { harness } = await loadSnoozed(threads);
+
+    expect(await harness.behavior.runCli([command, "--thread", "child"])).toMatchObject({
+      exitCode: 1,
+      stderr: expect.stringContaining("parent"),
+    });
+    expect(harness.inspection.sdk.callsTo("threads.queuedMessages.list")).toEqual([[{ threadId: "parent" }]]);
+  });
+});
+
+it("keeps a replacement snooze made while CLI unsnooze is checking the queue", async () => {
+  const threadId = "waiting";
+  const wake = Date.now() + HOUR_MS;
+  const { harness } = await loadWith([projectThread({ id: threadId, queuedWork: "waiting", latestAttentionAt: 50 })], {
+    waiting: { snoozedUntil: wake, snoozedAt: 60 },
+  });
+  const replacement = wake + HOUR_MS;
+  harness.inspection.sdk.stub("threads.queuedMessages.list", async () => {
+    await harness.behavior.callRpc("snooze", { threadId, snoozedUntil: replacement });
+    return [
+      makeQueueEntry({
+        threadId,
+        sendAt: replacement,
+        originPluginId: "bb-sidebar",
+        content: [{ type: "text", text: "Continue", mentions: [] }],
+      }),
+    ];
+  });
+  expect(await harness.behavior.runCli(["unsnooze", "--thread", threadId])).toMatchObject({
+    exitCode: 1,
+    stderr: expect.stringContaining("changed"),
+  });
+  expect(await harness.behavior.callRpc("listLifecycle", {})).toMatchObject({
+    rows: [{ threadId, snoozedUntil: replacement }],
   });
 });
 

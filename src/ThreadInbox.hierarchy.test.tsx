@@ -1,10 +1,7 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
-import { inbox, defaultSidebarSettings, thread, listProps, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, inbox, defaultSidebarSettings, thread, listProps, loadInboxApp } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -120,19 +117,15 @@ it("guards cyclic child DTOs while expanding and retains deep sibling sort", asy
   expect(screen.queryByRole("link", { name: /^Open descendant/ })).toBeNull();
 });
 it("honors disabled attention retention for fourth-level descendants", async () => {
-  const rendered = renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      projects: [],
-      threads: [
-        thread({ id: "root", title: "Root", updatedAt: Date.now() }),
-        thread({ id: "child", title: "Child", parentThreadId: "root" }),
-        thread({ id: "grandchild", title: "Grandchild", parentThreadId: "child" }),
-        thread({ id: "deep", title: "Deep", parentThreadId: "grandchild", indicator: "waiting-for-input" }),
-      ],
-    },
+  const rendered = renderReadyInbox({
+    threads: [
+      thread({ id: "root", title: "Root", updatedAt: Date.now() }),
+      thread({ id: "child", title: "Child", parentThreadId: "root" }),
+      thread({ id: "grandchild", title: "Grandchild", parentThreadId: "child" }),
+      thread({ id: "deep", title: "Deep", parentThreadId: "grandchild", indicator: "waiting-for-input" }),
+    ],
+    projects: [],
     rpc: {
-      listLifecycle: () => ({ rows: [] }),
       getSidebarSettings: () => ({ ...defaultSidebarSettings, showRunningChildrenWhenCollapsed: false }),
     },
   });
@@ -163,14 +156,10 @@ describe("side chats", () => {
     latestAttentionAt: 20,
   };
   const renderWith = (showSideChatsAsChildren: boolean) =>
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        projects: [],
-        threads: [thread({ id: "main", title: "Main", updatedAt: Date.now() })],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "main", title: "Main", updatedAt: Date.now() })],
+      projects: [],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         listSideChats: () => ({ sideChats: [sideChat] }),
         getSidebarSettings: () => ({ ...defaultSidebarSettings, showSideChatsAsChildren }),
       },

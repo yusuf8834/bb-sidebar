@@ -1,20 +1,15 @@
-// @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
-import { renderSlot } from "./test-slot";
 import {
+  renderReadyInbox,
   defaultSidebarSettings,
-  inbox,
-  listProps,
   loadInboxApp,
   SETTLED_NOTHING,
   thread,
   toastMocks,
 } from "./test-inbox";
 import { LIFECYCLE_TAG } from "./rpc-tags";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -70,16 +65,13 @@ function mount({
     open.clear();
     return { signalled: [3000], skipped: [], failed: [] };
   });
-  const slot = renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads: [
-        thread({ id: "live", title: "Live work", environment: environment("env_live") }),
-        thread({ id: "settled", title: "Settled work", environment: environment("env_settled") }),
-        ...extra,
-      ],
-      projects: [],
-    },
+  const slot = renderReadyInbox({
+    threads: [
+      thread({ id: "live", title: "Live work", environment: environment("env_live") }),
+      thread({ id: "settled", title: "Settled work", environment: environment("env_settled") }),
+      ...extra,
+    ],
+    projects: [],
     rpc: {
       getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false }),
       listLifecycle: () => ({ rows }),

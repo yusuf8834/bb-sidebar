@@ -1,10 +1,8 @@
-// @vitest-environment jsdom
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
 import type { ThreadRecoveryState } from "./contract";
-import { renderSlot } from "./test-slot";
-import { defaultSidebarSettings, inbox, listProps, loadInboxApp, thread } from "./test-inbox";
+import { renderReadyInbox, defaultSidebarSettings, loadInboxApp, thread } from "./test-inbox";
 
 await loadInboxApp();
 const now = Date.parse("2026-10-26T19:49:00Z");
@@ -30,19 +28,14 @@ async function mount(
     parentThreadId: child ? "parent" : null,
     ...overrides,
   });
-  const slot = renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads: child ? [thread({ id: "parent", title: "Parent work" }), failed] : [failed],
-      projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-    },
+  const slot = renderReadyInbox({
+    threads: child ? [thread({ id: "parent", title: "Parent work" }), failed] : [failed],
     rpc: {
       getSidebarSettings: () => ({
         ...defaultSidebarSettings,
         inactiveThreadsEnabled: false,
         showChildThreadsWhenCollapsed: true,
       }),
-      listLifecycle: () => ({ rows: [] }),
       getThreadLimits: () => ({ failed: recovery }),
       getThreadExecutionDetails: () => null,
     },

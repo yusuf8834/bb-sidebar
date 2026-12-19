@@ -1,10 +1,7 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
-import { inbox, thread, listProps, render, toastMocks, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, inbox, thread, listProps, render, toastMocks, loadInboxApp } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -52,12 +49,8 @@ describe("ThreadInbox", () => {
     "pins a thread from %s through the lifecycle RPC",
     async (shelf) => {
       const now = Date.now();
-      const rendered = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [thread({ id: "to-pin", title: "Pin this thread" })],
-          projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-        },
+      const rendered = renderReadyInbox({
+        threads: [thread({ id: "to-pin", title: "Pin this thread" })],
         rpc: {
           listLifecycle: () => ({
             rows:
@@ -99,12 +92,8 @@ describe("ThreadInbox", () => {
   );
 
   it("reports a failed pin and keeps the thread on its shelf", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "to-pin", title: "Still settled" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "to-pin", title: "Still settled" })],
       rpc: {
         listLifecycle: () => ({
           rows: [
@@ -141,16 +130,12 @@ describe("ThreadInbox", () => {
 
   it("files a pinned thread by its explicit shelf choice, not by automatic settle", async () => {
     const now = Date.now();
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "auto", title: "Pinned auto", isPinned: true }),
-          thread({ id: "manual", title: "Pinned manual", isPinned: true }),
-          thread({ id: "snoozed", title: "Pinned snooze", isPinned: true }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "auto", title: "Pinned auto", isPinned: true }),
+        thread({ id: "manual", title: "Pinned manual", isPinned: true }),
+        thread({ id: "snoozed", title: "Pinned snooze", isPinned: true }),
+      ],
       rpc: {
         evaluateAutoSettle: () => ({ changedThreadIds: [] }),
         listLifecycle: () => ({
@@ -203,16 +188,12 @@ describe("ThreadInbox", () => {
       snoozedAt: method === "snooze" ? now : null,
     };
     let rows: (typeof shelved)[] = [shelved];
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "a", title: "Pin A", isPinned: true, pinSortKey: "a" }),
-          thread({ id: "b", title: "Pin B", isPinned: true, pinSortKey: "b" }),
-          thread({ id: "c", title: "Pin C", isPinned: true, pinSortKey: "c" }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({ id: "a", title: "Pin A", isPinned: true, pinSortKey: "a" }),
+        thread({ id: "b", title: "Pin B", isPinned: true, pinSortKey: "b" }),
+        thread({ id: "c", title: "Pin C", isPinned: true, pinSortKey: "c" }),
+      ],
       rpc: { listLifecycle: () => ({ rows }) },
     });
 
