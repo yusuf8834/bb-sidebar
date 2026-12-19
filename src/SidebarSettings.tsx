@@ -14,7 +14,6 @@ import { ProjectAppearanceSection } from "./ProjectAppearanceSection";
 import { ThreadBehaviorSettings } from "./ThreadBehaviorSettings";
 import { ChildThreadSettings } from "./ChildThreadSettings";
 import { DeviceSettings } from "./DeviceSettings";
-import { ProjectManagement } from "./ProjectManagement";
 import { configuredSnoozePresetError, parseConfiguredSnoozePresets } from "./lifecycle";
 import { isValidInactiveAfterHours } from "./inactive";
 import { isValidAutoSettleAfterDays } from "./auto-settle";
@@ -252,8 +251,6 @@ export function SidebarSettings() {
         status={statusFor("This device")}
         onSaved={() => setSaveFeedback({ section: "This device", status: "saved" })}
       />
-
-      <ProjectManagement />
     </div>
   );
 }

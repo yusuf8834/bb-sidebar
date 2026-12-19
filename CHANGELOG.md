@@ -9,6 +9,7 @@
 ### Improved
 
 - **What’s new** now groups missed highlights by release, newest first. Open the notice or choose **×** to clear the whole batch. Revisit the last ten announcements under **Settings → BB Sidebar → This device**.
+- Use bb’s **Project settings** to remove a project. The duplicate controls in BB Sidebar settings and project menus are gone.
 
 ### Fixed
 

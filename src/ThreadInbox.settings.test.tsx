@@ -8,7 +8,6 @@ import {
   defaultSidebarSettings,
   thread,
   deferred,
-  toastMocks,
   loadInboxApp,
 } from "./test-inbox";
 
@@ -286,7 +285,6 @@ describe("sidebar settings", () => {
       "Thread behavior",
       "Child threads",
       "This device",
-      "Project management",
     ]);
     expect(screen.queryByRole("navigation", { name: "Settings sections" })).toBeNull();
     const layout = screen.getByRole("region", { name: "Sidebar layout" });
@@ -298,7 +296,7 @@ describe("sidebar settings", () => {
     expect(within(appearance).getByRole("switch", { name: "Project colors" })).toBeDefined();
     expect(await within(appearance).findByLabelText("Project color")).toBeDefined();
     expect(within(appearance).getByLabelText("Choose project icon image")).toBeDefined();
-    expect(within(appearance).queryByRole("button", { name: "Remove…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove…" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Archiving" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Archive all settled threads" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
@@ -561,58 +559,33 @@ describe("sidebar settings", () => {
     expect(screen.getByText("Newest project")).toBeDefined();
   });
 
-  it("keeps project removal separate from appearance and requires confirmation", async () => {
-    let removal: { projectId: string; confirmation: string } | null = null;
-    renderSlot(
+  it("keeps the appearance picker up to date without offering project removal", async () => {
+    let name = "Sidebar";
+    const slot = renderSlot(
       sidebarSettings,
       {},
       {
         rpc: {
           getSidebarSettings: () => defaultSidebarSettings,
+          getProjectColors: () => ({ colors: {} }),
           listProjectIconSettings: () => ({
-            projects: [
-              { id: "proj_1", name: "Sidebar", customPath: null, customUploadName: null },
-              { id: "personal", name: "Personal", customPath: null, customUploadName: null },
-            ],
+            projects: [{ id: "personal", name: "Personal", customPath: null, customUploadName: null }],
           }),
-          listProjects: () => ({
-            projects: [{ id: "proj_1", name: "Sidebar" }],
-          }),
-          removeProject: (input) => {
-            removal = input as typeof removal;
-            return { ok: true as const };
-          },
+          listProjects: () => ({ projects: [{ id: "proj_1", name }] }),
         },
       },
     );
 
     const appearance = await screen.findByRole("region", { name: "Project appearance" });
-    fireEvent.change(await within(appearance).findByRole("combobox", { name: "Project" }), {
-      target: { value: "personal" },
-    });
-    expect(within(appearance).queryByRole("button", { name: "Remove…" })).toBeNull();
-    const management = screen.getByRole("region", { name: "Project management" });
-    expect(within(management).getByRole("combobox", { name: "Project to remove" })).toHaveProperty("value", "proj_1");
-    expect(within(management).queryByRole("option", { name: "Personal" })).toBeNull();
-    fireEvent.click(await within(management).findByRole("button", { name: "Remove…" }));
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    const confirmation = screen.getByRole("group", {
-      name: "Confirm removal of Sidebar",
-    });
-    expect(within(confirmation).getByText("Remove Sidebar?")).toBeDefined();
-    expect(removal).toBeNull();
-
-    fireEvent.click(within(confirmation).getByRole("button", { name: "Remove from BB" }));
-
-    await waitFor(() =>
-      expect(removal).toEqual({
-        projectId: "proj_1",
-        confirmation: "Sidebar",
-      }),
-    );
-    expect(await within(management).findByText("No projects to remove.")).toBeDefined();
-    expect(within(appearance).getByRole("combobox", { name: "Project" })).toHaveProperty("value", "personal");
-    expect(toastMocks.success).toHaveBeenCalledWith("Sidebar removed from BB", { className: "bb-sidebar-toast" });
+    const picker = await within(appearance).findByRole("combobox", { name: "Project" });
+    expect(within(picker).getByRole("option", { name: "Sidebar" })).toBeDefined();
+    fireEvent.change(picker, { target: { value: "personal" } });
+    name = "Renamed";
+    await slot.behavior.experimental_invalidateRpc(["projects"]);
+    expect(await within(picker).findByRole("option", { name: "Renamed" })).toBeDefined();
+    expect(picker).toHaveProperty("value", "personal");
+    expect(screen.queryByRole("region", { name: "Project management" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Project to remove" })).toBeNull();
   });
 
   it("saves the Keep unread threads in Active toggle under Inactive shelf", async () => {

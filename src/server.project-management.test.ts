@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import plugin from "./server";
+import { bbSidebarRpcContract } from "./contract";
 import { createFakePluginHost, disposers, standardProject } from "./test-server";
 
 describe("project management", () => {
@@ -69,61 +70,21 @@ describe("project management", () => {
     ]);
   });
 
-  it("requires the project name before removing a standard project", async () => {
+  it("lists standard projects without exposing project deletion", async () => {
     const project = standardProject();
     const { bb, harness } = createFakePluginHost({
       pluginId: "bb-sidebar",
       sdk: {
         projects: {
-          delete: async () => ({ ok: true as const }),
-          get: async () => project,
-          list: async () => [project],
+          list: async () => [project, { ...project, id: "personal", kind: "personal" }],
         },
       },
     });
     await plugin(bb);
     disposers.push(() => harness.lifecycle.dispose());
-
     await expect(harness.behavior.callRpc("listProjects", {})).resolves.toEqual({
       projects: [{ id: "proj_1", name: "Sidebar" }],
     });
-    await expect(
-      harness.behavior.callRpc("removeProject", {
-        projectId: "proj_1",
-        confirmation: "sidebar",
-      }),
-    ).rejects.toThrow("Enter the project name exactly as shown");
-    expect(harness.inspection.sdk.callsTo("projects.delete")).toEqual([]);
-
-    await harness.behavior.callRpc("uploadProjectIcon", {
-      projectId: "proj_1",
-      filename: "brand.svg",
-      mimeType: "image/svg+xml",
-      contentBase64: "PHN2Zy8+",
-    });
-    await harness.behavior.callRpc("setProjectColor", { projectId: "proj_1", color: "#123456" });
-    await expect(
-      harness.behavior.callRpc("removeProject", {
-        projectId: "proj_1",
-        confirmation: "Sidebar",
-      }),
-    ).resolves.toEqual({ ok: true });
-    expect(harness.inspection.sdk.callsTo("projects.delete")).toEqual([[{ projectId: "proj_1" }]]);
-    expect(await harness.behavior.callRpc("getProjectColors", {})).toEqual({ colors: {} });
-    expect(harness.inspection.experimental_rpcInvalidations.at(-1)).toEqual(["projects", "project-colors"]);
-    await expect(harness.behavior.callRpc("listProjectIconSettings", {})).resolves.toEqual({
-      projects: [
-        {
-          id: "proj_1",
-          name: "Sidebar",
-          customPath: null,
-          customUploadName: null,
-        },
-      ],
-    });
-    expect(harness.inspection.realtimeSignals).toContainEqual({
-      channel: "project-icons",
-      payload: { projectId: "proj_1" },
-    });
+    expect(bbSidebarRpcContract).not.toHaveProperty("removeProject");
   });
 });

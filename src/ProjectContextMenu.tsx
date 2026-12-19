@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import * as Dialog from "@radix-ui/react-dialog";
-import { destructiveButtonClass, primaryButtonClass, secondaryButtonClass } from "./settings-ui";
-import { useBbContext, useBbNavigate, useRpc, type PluginSidebarProject } from "@get-bb/plugin-sdk/app";
+import { primaryButtonClass, secondaryButtonClass } from "./settings-ui";
+import { useBbNavigate, useRpc, type PluginSidebarProject } from "@get-bb/plugin-sdk/app";
 import { errorDetail, toast } from "./lib/toast";
 import type { bbSidebarRpcContract } from "./contract";
 import { usePortalScopeProps } from "./lib/portal-scope";
@@ -11,7 +11,7 @@ const itemClass =
   "cursor-pointer rounded-md px-2 py-[0.3125rem] text-xs outline-none data-[highlighted]:bg-accent data-[disabled]:opacity-50";
 const fieldClass =
   "h-9 w-full min-w-0 rounded-md border border-border bg-background px-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-1 focus:ring-ring disabled:opacity-50";
-type Action = "rename" | "path" | "remove";
+type Action = "rename" | "path";
 
 interface ProjectMenuState {
   items: ReactNode;
@@ -99,8 +99,6 @@ function ProjectMenu({
   children: (menu: ProjectMenuState) => ReactNode;
 }) {
   const rpc = useRpc<typeof bbSidebarRpcContract>();
-  const navigate = useBbNavigate();
-  const context = useBbContext();
   const portalScope = usePortalScopeProps();
   const [action, setAction] = useState<Action | null>(null);
   const [value, setValue] = useState("");
@@ -146,13 +144,9 @@ function ProjectMenu({
       if (action === "rename") {
         await rpc.call("renameProject", { projectId: project.id, name: value.trim() });
         toast.success("Project renamed");
-      } else if (action === "path") {
+      } else {
         await rpc.call("addProjectPath", { projectId: project.id, hostId, path: value.trim() });
         toast.success("Local path added");
-      } else {
-        await rpc.call("removeProject", { projectId: project.id, confirmation: value });
-        toast.success(`${project.name} removed from BB`);
-        if (context.projectId === project.id) navigate.toCompose();
       }
       setAction(null);
     } catch (error) {
@@ -162,9 +156,8 @@ function ProjectMenu({
       setBusy(false);
     }
   };
-  const title = action === "rename" ? "Rename project" : action === "path" ? "Add local path" : "Remove project";
-  const valid =
-    action === "remove" ? value === project.name : value.trim().length > 0 && (action !== "path" || !!hostId);
+  const title = action === "path" ? "Add local path" : "Rename project";
+  const valid = value.trim().length > 0 && (action !== "path" || !!hostId);
 
   const items = (
     <>
@@ -186,9 +179,6 @@ function ProjectMenu({
           {loadError ? "Could not load machines" : "Add local path"}
         </ContextMenu.Item>
       ) : null}
-      <ContextMenu.Item className={`${itemClass} text-destructive-text`} onSelect={() => begin("remove")}>
-        Remove project
-      </ContextMenu.Item>
     </>
   );
 
@@ -216,11 +206,9 @@ function ProjectMenu({
           >
             <Dialog.Title className="text-sm font-semibold leading-5">{title}</Dialog.Title>
             <Dialog.Description className="mb-4 mt-1.5 text-xs leading-5 text-muted-foreground">
-              {action === "remove"
-                ? `Remove ${project.name} and all its threads? This cannot be undone. Type the project name to confirm.`
-                : action === "path"
-                  ? `Choose the machine and existing folder for ${project.name}.`
-                  : `Enter a new name for ${project.name}.`}
+              {action === "path"
+                ? `Choose the machine and existing folder for ${project.name}.`
+                : `Enter a new name for ${project.name}.`}
             </Dialog.Description>
             <form
               onSubmit={(event) => {
@@ -262,12 +250,8 @@ function ProjectMenu({
                     Cancel
                   </button>
                 </Dialog.Close>
-                <button
-                  type="submit"
-                  disabled={busy || !valid}
-                  className={action === "remove" ? destructiveButtonClass : primaryButtonClass}
-                >
-                  {busy ? "Saving..." : action === "remove" ? "Remove project" : "Save"}
+                <button type="submit" disabled={busy || !valid} className={primaryButtonClass}>
+                  {busy ? "Saving..." : "Save"}
                 </button>
               </div>
             </form>

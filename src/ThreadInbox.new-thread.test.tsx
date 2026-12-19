@@ -91,7 +91,7 @@ describe("New thread from a project group heading", () => {
         within(menu)
           .getAllByRole("menuitem")
           .map((item) => item.textContent),
-      ).toEqual(["New thread", "Project settings", "Rename project", "Remove project"]),
+      ).toEqual(["New thread", "Project settings", "Rename project"]),
     );
     fireEvent.click(within(menu).getByRole("menuitem", { name: "New thread" }));
     await waitFor(() =>
