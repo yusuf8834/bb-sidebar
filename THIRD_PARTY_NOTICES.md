@@ -39,3 +39,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## bb settings components
+
+The settings list, switch and choice dropdown are adapted from the [bb 0.52.0 plugin registry](https://github.com/get-bb/bb/tree/desktop-v0.52.0/packages/plugin-registry/r).
+
+Copyright (c) 2026 Michael Yong
+
+The MIT license and copyright notice are in [LICENSE](LICENSE).

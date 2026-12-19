@@ -9,9 +9,11 @@ import {
   DEFAULT_SIDEBAR_SETTINGS,
   type SidebarSettingsValues,
 } from "./sidebar-settings";
-import { SidebarLayoutSettings } from "./SidebarLayoutSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { ProjectAppearanceSection } from "./ProjectAppearanceSection";
-import { ThreadBehaviorSettings } from "./ThreadBehaviorSettings";
+import { AutomationSettings } from "./AutomationSettings";
+import { ShelfSettings } from "./ShelfSettings";
+import { SettingsList, SettingsListMessage } from "./components/SettingsList";
 import { useSettleMotionOverride } from "./lib/settle/motion";
 import { ChildThreadSettings } from "./ChildThreadSettings";
 import { DeviceSettings } from "./DeviceSettings";
@@ -28,31 +30,31 @@ const SAVED_VISIBLE_MS = 2_000;
 
 /** The section each setting lives in, so its save feedback shows there. */
 const SECTION_BY_SETTING: Record<keyof SidebarSettingsValues, string> = {
-  inactiveThreadsEnabled: "Sidebar layout",
-  inactiveAfterHours: "Sidebar layout",
-  keepUnreadThreadsActive: "Sidebar layout",
-  settleAnimation: "Thread behavior",
-  snoozePresets: "Thread behavior",
-  autoSettleInactive: "Thread behavior",
-  autoSettleAfterDays: "Thread behavior",
-  autoSettleOnMerge: "Thread behavior",
-  autoArchiveSettled: "Thread behavior",
-  autoArchiveAfterDays: "Thread behavior",
-  autoArchiveIncludeSettled: "Thread behavior",
+  inactiveThreadsEnabled: "Shelves",
+  inactiveAfterHours: "Shelves",
+  keepUnreadThreadsActive: "Shelves",
+  settleAnimation: "Appearance",
+  snoozePresets: "Shelves",
+  autoSettleInactive: "Automation",
+  autoSettleAfterDays: "Automation",
+  autoSettleOnMerge: "Automation",
+  autoArchiveSettled: "Automation",
+  autoArchiveAfterDays: "Automation",
+  autoArchiveIncludeSettled: "Automation",
   showRunningChildrenWhenCollapsed: "Child threads",
   showSideChatsAsChildren: "Child threads",
   childSortField: "Child threads",
   childSortDirection: "Child threads",
   childIconStyle: "Child threads",
-  threadDisplay: "Sidebar layout",
-  compactProjectIconOnly: "Sidebar layout",
-  keepPinnedThreadsFull: "Sidebar layout",
-  keepWokeThreadsFull: "Sidebar layout",
-  compactWorkingThreads: "Sidebar layout",
-  workingShelf: "Sidebar layout",
-  dockShelves: "Sidebar layout",
-  projectColorsEnabled: "Project appearance",
-  projectColorDisplay: "Project appearance",
+  threadDisplay: "Appearance",
+  compactProjectIconOnly: "Appearance",
+  keepPinnedThreadsFull: "Appearance",
+  keepWokeThreadsFull: "Appearance",
+  compactWorkingThreads: "Appearance",
+  workingShelf: "Shelves",
+  dockShelves: "Shelves",
+  projectColorsEnabled: "Projects",
+  projectColorDisplay: "Projects",
 };
 
 // Keep a rule and its dependent edits together. Enabling it with a stale
@@ -88,9 +90,7 @@ export function SidebarSettings() {
   const initialSettings = cachedSidebarSettings(rpc);
   const [saved, setSaved] = useState<SidebarSettingsValues>(initialSettings ?? DEFAULT_SIDEBAR_SETTINGS);
   const [draft, setDraft] = useState<SidebarSettingsValues>(initialSettings ?? DEFAULT_SIDEBAR_SETTINGS);
-  const savedRef = useRef(saved);
   const draftRef = useRef(draft);
-  savedRef.current = saved;
   draftRef.current = draft;
   const savingRef = useRef(false);
   const mounted = useRef(true);
@@ -127,7 +127,6 @@ export function SidebarSettings() {
       const result = await rpc.call("getSidebarSettings", {});
       if (seq !== loadRequestSeq.current) return;
       const cached = cacheSidebarSettings(rpc, result);
-      savedRef.current = cached;
       draftRef.current = mergeUnedited(cached);
       setSaved(cached);
       setDraft(draftRef.current);
@@ -192,7 +191,6 @@ export function SidebarSettings() {
           for (const [key, version] of sentVersions) {
             if (dirtyFields.current.get(key) === version) dirtyFields.current.delete(key);
           }
-          savedRef.current = cached;
           draftRef.current = mergeUnedited(cached);
           if (mounted.current) {
             setSaved(cached);
@@ -236,40 +234,41 @@ export function SidebarSettings() {
 
   if (loading) {
     return (
-      <div className="max-w-3xl rounded-lg border border-border px-4 py-8 text-center text-sm text-muted-foreground">
-        Loading settings...
-      </div>
+      <SettingsList>
+        <SettingsListMessage>Loading settings…</SettingsListMessage>
+      </SettingsList>
     );
   }
 
   return (
-    <div className="max-w-3xl space-y-8 pb-4">
-      <SidebarLayoutSettings
+    <div className="max-w-3xl space-y-6 pb-4">
+      <AppearanceSettings
         draft={draft}
         update={update}
-        status={statusFor("Sidebar layout")}
-        inactiveHoursValid={inactiveHoursValid}
-      />
-
-      <ProjectAppearanceSection draft={draft} update={update} status={statusFor("Project appearance")} />
-
-      <ThreadBehaviorSettings
-        draft={draft}
-        update={update}
-        status={statusFor("Thread behavior")}
+        status={statusFor("Appearance")}
         settleWithReducedMotion={settleMotion.enabled}
         onSettleMotionChange={(value) => {
           const saved = settleMotion.save(value);
-          setSaveFeedback({ section: "Thread behavior", status: saved ? "saved" : "error" });
+          setSaveFeedback({ section: "Appearance", status: saved ? "saved" : "error" });
         }}
-        autoSettleDaysValid={autoSettleDaysValid}
-        autoArchiveDaysValid={autoArchiveDaysValid}
+      />
+      <ShelfSettings
+        draft={draft}
+        update={update}
+        status={statusFor("Shelves")}
+        inactiveHoursValid={inactiveHoursValid}
         snoozePresetsError={snoozePresetsError}
         snoozePreview={snoozePreview}
       />
-
+      <AutomationSettings
+        draft={draft}
+        update={update}
+        status={statusFor("Automation")}
+        autoSettleDaysValid={autoSettleDaysValid}
+        autoArchiveDaysValid={autoArchiveDaysValid}
+      />
       <ChildThreadSettings draft={draft} update={update} status={statusFor("Child threads")} />
-
+      <ProjectAppearanceSection draft={draft} update={update} status={statusFor("Projects")} />
       <DeviceSettings
         status={statusFor("This device")}
         onSaved={() => setSaveFeedback({ section: "This device", status: "saved" })}

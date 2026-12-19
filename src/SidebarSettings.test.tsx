@@ -9,6 +9,8 @@ import { shouldAnimateSettle } from "./lib/settle/motion";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettingsValues } from "./sidebar-settings";
 
+Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+
 const extraRpc = {
   listProjects: () => ({ projects: [] }),
   listProjectIconSettings: () => ({ projects: [] }),
@@ -178,23 +180,29 @@ it("keeps the typing debounce when an earlier settings save finishes", async () 
 it("replaces the compact switch with a thread display choice", async () => {
   const { store, writes } = renderSettings();
   const picker = await screen.findByRole("combobox", { name: "Thread display" });
-  const projectIconOnly = screen.getByRole("switch", { name: "Hide project names in compact cards" });
-  expect(projectIconOnly.getAttribute("aria-checked")).toBe("false");
+  const projectIconOnly = () => screen.queryByRole("switch", { name: "Hide project names in compact cards" });
+  expect(projectIconOnly()).toBeNull();
   expect(screen.queryByRole("switch", { name: "Compact working threads" })).toBeNull();
-  expect([...(picker as HTMLSelectElement).options].map((option) => option.textContent)).toEqual([
+  expect(picker).toHaveProperty("value", "full");
+  fireEvent.keyDown(picker, { key: "Enter" });
+  expect(screen.getAllByRole("option").map((option) => option.getAttribute("aria-label"))).toEqual([
     "Full cards",
     "Compact working threads",
     "Compact all threads",
   ]);
-  expect((picker as HTMLSelectElement).value).toBe("full");
-  fireEvent.change(picker, { target: { value: "compact-working" } });
+  expect(
+    screen.getByRole("option", { name: "Full cards", description: "Show each thread on three lines." }),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("option", { name: "Compact working threads" }));
+  expect(projectIconOnly()?.getAttribute("aria-checked")).toBe("false");
   await waitFor(() => expect(writes).toEqual([{ threadDisplay: "compact-working" }]));
   // The Compact all options appear only with that choice.
   expect(screen.queryByRole("switch", { name: "Keep pinned threads full" })).toBeNull();
-  fireEvent.change(picker, { target: { value: "compact-all" } });
+  fireEvent.keyDown(picker, { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "Compact all threads" }));
   fireEvent.click(await screen.findByRole("switch", { name: "Keep pinned threads full" }));
   fireEvent.click(screen.getByRole("switch", { name: "Keep woken threads full" }));
-  fireEvent.click(projectIconOnly);
+  fireEvent.click(projectIconOnly()!);
   await waitFor(() =>
     expect(store.settings).toMatchObject({
       threadDisplay: "compact-all",
@@ -216,7 +224,7 @@ it("offers archiving settled threads, off by default, with a validated day count
   expect(include.getAttribute("aria-checked")).toBe("false");
   expect(
     screen.getByText(
-      "Archive threads already settled longer than 30 days on the next check. Off, they wait 30 days from when you turned on archiving.",
+      "Count time already settled. Threads past 30 days may be archived at the next check. When off, the wait starts when you enable archiving.",
     ),
   ).toBeTruthy();
   const days = screen.getByLabelText("Days before auto-archive");
@@ -265,9 +273,10 @@ it("ignores a malformed Settle motion override", () => {
 
 it("defaults to Random and saves a fixed animation or Random as the preference", async () => {
   const { writes } = renderSettings();
-  const picker = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Settle animation" });
+  const picker = await screen.findByRole<HTMLButtonElement>("combobox", { name: "Settle animation" });
   expect(picker.value).toBe("random");
-  expect([...picker.options].map((option) => option.textContent)).toEqual([
+  fireEvent.keyDown(picker, { key: "Enter" });
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
     "Green sweep",
     "Ink check",
     "Pneumatic tube",
@@ -278,9 +287,10 @@ it("defaults to Random and saves a fixed animation or Random as the preference",
     "Heavenly paperwork",
     "Random",
   ]);
-  fireEvent.change(picker, { target: { value: "sweep" } });
+  fireEvent.click(screen.getByRole("option", { name: "Green sweep" }));
   await waitFor(() => expect(writes).toEqual([{ settleAnimation: "sweep" }]));
-  fireEvent.change(picker, { target: { value: "random" } });
+  fireEvent.keyDown(picker, { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "Random" }));
   await waitFor(() => expect(writes).toEqual([{ settleAnimation: "sweep" }, { settleAnimation: "random" }]));
 });
 
@@ -334,4 +344,17 @@ it("holds each invalid rule until its own threshold is corrected", async () => {
     keepUnreadThreadsActive: false,
     inactiveAfterHours: 12,
   });
+});
+
+it("offers compact project names for the Working shelf even with full cards", async () => {
+  renderSettings();
+  const working = await screen.findByRole("switch", { name: "Working shelf" });
+  fireEvent.click(working);
+  fireEvent.click(screen.getByRole("switch", { name: "Hide project names in compact cards" }));
+  fireEvent.click(working);
+  expect(screen.queryByRole("switch", { name: "Hide project names in compact cards" })).toBeNull();
+  fireEvent.click(working);
+  expect(screen.getByRole("switch", { name: "Hide project names in compact cards" }).getAttribute("aria-checked")).toBe(
+    "true",
+  );
 });

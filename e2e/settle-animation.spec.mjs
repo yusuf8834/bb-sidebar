@@ -12,7 +12,7 @@ test("Random explains how to change animations once, with a close button separat
   const settle = async (title) =>
     (await menu(page, title)).getByRole("menuitem", { name: "Settle", exact: true }).click();
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Thread settled" });
-  const hint = "Settings → BB Sidebar → Thread behavior";
+  const hint = "Settings → BB Sidebar → Appearance";
   await settle(fixture.threads[0].title);
   await expect(toast).toContainText(hint);
   await expect(toast.getByRole("button", { name: "Undo", exact: true })).toBeVisible();

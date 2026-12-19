@@ -1,56 +1,34 @@
 import { ProjectAppearanceSettings } from "./ProjectSettings";
 import { PROJECT_COLOR_DISPLAYS, type ProjectColorDisplay } from "./sidebar-settings";
-import {
-  SettingRow,
-  SettingsSection,
-  SettingsGroup,
-  SettingsSelect,
-  SwitchRow,
-  type SettingsDraftSectionProps,
-} from "./settings-ui";
+import { ChoiceDropdownSetting, SettingsSection, SwitchRow, type SettingsDraftSectionProps } from "./settings-ui";
 
-const PROJECT_COLOR_DISPLAY_LABELS: Record<ProjectColorDisplay, string> = {
-  all: "Full and collapsed mode",
-  full: "Full mode only",
-  grouped: "Grouped projects only",
-  none: "No stripes",
+const stripes: Record<ProjectColorDisplay, { title: string; description: string }> = {
+  all: { title: "Full and collapsed mode", description: "Show stripes on cards and combined project groups." },
+  full: { title: "Full mode only", description: "Show stripes on cards and expanded groups." },
+  grouped: { title: "Grouped projects only", description: "Show stripes on combined blocks when sorting by project." },
+  none: { title: "No stripes", description: "Color project names only." },
 };
 
 export function ProjectAppearanceSection({ draft, update, status }: SettingsDraftSectionProps) {
   return (
-    <SettingsSection title="Project appearance" status={status}>
+    <SettingsSection title="Projects" status={status} dividers={false}>
       <SwitchRow
         title="Project colors"
-        description="Color project names in every mode. Choose where their stripes appear below."
+        description="Color project names in every view."
         checked={draft.projectColorsEnabled}
         onChange={(checked) => update("projectColorsEnabled", checked)}
       >
         {draft.projectColorsEnabled ? (
-          <div className="border-l-2 border-border">
-            <SettingRow
-              title="Show stripes in"
-              description="Full mode includes cards and expanded groups. Grouped projects means combined blocks when sorting by Project. No stripes keeps the names colored without a stripe."
-              control={
-                <SettingsSelect
-                  aria-label="Show project stripes in"
-                  value={draft.projectColorDisplay}
-                  onChange={(event) => update("projectColorDisplay", event.target.value as ProjectColorDisplay)}
-                  className="w-52"
-                >
-                  {PROJECT_COLOR_DISPLAYS.map((display) => (
-                    <option key={display} value={display}>
-                      {PROJECT_COLOR_DISPLAY_LABELS[display]}
-                    </option>
-                  ))}
-                </SettingsSelect>
-              }
-            />
-          </div>
+          <ChoiceDropdownSetting
+            label="Show project stripes in"
+            title="Show stripes in"
+            options={PROJECT_COLOR_DISPLAYS.map((key) => ({ key, ...stripes[key] }))}
+            value={draft.projectColorDisplay}
+            onChange={(value) => update("projectColorDisplay", value)}
+          />
         ) : null}
       </SwitchRow>
-      <SettingsGroup title="Customize a project">
-        <ProjectAppearanceSettings />
-      </SettingsGroup>
+      <ProjectAppearanceSettings />
     </SettingsSection>
   );
 }

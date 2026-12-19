@@ -207,12 +207,14 @@ describe("sidebar settings", () => {
     fireEvent.click(toggle);
     const colorDisplay = screen.getByRole("combobox", { name: "Show project stripes in" });
     expect(colorDisplay).toHaveProperty("value", "all");
-    expect(
-      within(colorDisplay)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["Full and collapsed mode", "Full mode only", "Grouped projects only", "No stripes"]);
-    fireEvent.change(colorDisplay, { target: { value: "grouped" } });
+    fireEvent.keyDown(colorDisplay, { key: "Enter" });
+    expect(screen.getAllByRole("option").map((option) => option.getAttribute("aria-label"))).toEqual([
+      "Full and collapsed mode",
+      "Full mode only",
+      "Grouped projects only",
+      "No stripes",
+    ]);
+    fireEvent.click(screen.getByRole("option", { name: "Grouped projects only" }));
     await act(async () => vi.advanceTimersByTimeAsync(500));
     expect(saved).toMatchObject({ projectColorsEnabled: true, projectColorDisplay: "grouped" });
     fireEvent.click(toggle);
@@ -249,9 +251,12 @@ describe("sidebar settings", () => {
       },
     );
     const select = await screen.findByLabelText("Open port links on");
-    expect(within(select).getByRole("option", { name: "Local Mac" })).toBeDefined();
-    fireEvent.change(select, { target: { value: "host_local" } });
+    fireEvent.keyDown(select, { key: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: "Local Mac" }));
     expect(localStorage.getItem("bb-sidebar:port-link-host:v1")).toBe("host_local");
+    fireEvent.keyDown(select, { key: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: "No machine" }));
+    expect(localStorage.getItem("bb-sidebar:port-link-host:v1")).toBe("");
   });
   it("groups related controls and saves changes without a save button", async () => {
     let saved: typeof defaultSidebarSettings | null = null;
@@ -280,28 +285,38 @@ describe("sidebar settings", () => {
     );
 
     expect((await screen.findAllByRole("heading", { level: 2 })).map((heading) => heading.textContent)).toEqual([
-      "Sidebar layout",
-      "Project appearance",
-      "Thread behavior",
+      "Appearance",
+      "Shelves",
+      "Automation",
       "Child threads",
+      "Projects",
       "This device",
     ]);
     expect(screen.queryByRole("navigation", { name: "Settings sections" })).toBeNull();
-    const layout = screen.getByRole("region", { name: "Sidebar layout" });
+    const shelves = screen.getByRole("region", { name: "Shelves" });
     // Thread display and Working shelf; Dock shelves to the bottom is no longer experimental.
-    expect(within(layout).getAllByText("Experimental")).toHaveLength(2);
-    expect(within(layout).getByRole("switch", { name: "Working shelf" })).toBeDefined();
-    expect(within(layout).queryByRole("switch", { name: "Archived shelf" })).toBeNull();
-    const appearance = screen.getByRole("region", { name: "Project appearance" });
-    expect(within(appearance).getByRole("switch", { name: "Project colors" })).toBeDefined();
-    expect(await within(appearance).findByLabelText("Project color")).toBeDefined();
-    expect(within(appearance).getByLabelText("Choose project icon image")).toBeDefined();
+    expect(within(shelves).getAllByText("Experimental")).toHaveLength(1);
+    const display = within(screen.getByRole("region", { name: "Appearance" }));
+    expect(display.getAllByText("Experimental")).toHaveLength(1);
+    expect(display.getByRole("switch", { name: "Play Settle animations with Reduce Motion" })).toBeDefined();
+    expect(within(shelves).getByLabelText("Snooze shortcuts")).toBeDefined();
+    expect(
+      within(screen.getByRole("region", { name: "Automation" })).getByRole("switch", {
+        name: "Archive settled threads",
+      }),
+    ).toBeDefined();
+    expect(within(shelves).getByRole("switch", { name: "Working shelf" })).toBeDefined();
+    expect(within(shelves).queryByRole("switch", { name: "Archived shelf" })).toBeNull();
+    const projects = screen.getByRole("region", { name: "Projects" });
+    expect(within(projects).getByRole("switch", { name: "Project colors" })).toBeDefined();
+    expect(await within(projects).findByLabelText("Project color")).toBeDefined();
+    expect(within(projects).getByLabelText("Choose project icon image")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Remove…" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Archiving" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Archive all settled threads" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
     expect(screen.getByRole("switch", { name: "Inactive shelf" }).querySelector("span")?.className).toContain(
-      "left-0.5",
+      "data-[state=checked]:translate-x-3",
     );
     expect(screen.getByRole("switch", { name: "Keep unread threads in Active" }).getAttribute("aria-checked")).toBe(
       "true",
@@ -314,15 +329,14 @@ describe("sidebar settings", () => {
       target: { value: "1h, Wait refresh=5h, Tonight=evening@20:00, Morning=tomorrow@08:30, Monday=next-week@10:00" },
     });
     fireEvent.click(screen.getByRole("switch", { name: "Show children that need attention" }));
-    fireEvent.change(screen.getByLabelText("Child threads sort field"), {
-      target: { value: "activity" },
-    });
-    fireEvent.change(screen.getByLabelText("Child threads sort direction"), {
-      target: { value: "ascending" },
-    });
-    fireEvent.change(screen.getByLabelText("Child thread icon"), {
-      target: { value: "disc" },
-    });
+    for (const [label, name] of [
+      ["Child threads sort field", "Last activity"],
+      ["Child threads sort direction", "Oldest first"],
+      ["Child thread icon", "Colour circle"],
+    ]) {
+      fireEvent.keyDown(screen.getByLabelText(label), { key: "Enter" });
+      fireEvent.click(screen.getByRole("option", { name }));
+    }
     await waitFor(() =>
       expect(saved).toEqual({
         ...defaultSidebarSettings,
@@ -338,7 +352,7 @@ describe("sidebar settings", () => {
         "Saved",
       ),
     );
-    expect(within(screen.getByRole("region", { name: "Sidebar layout" })).getByRole("status").textContent).toBe("");
+    expect(within(screen.getByRole("region", { name: "Shelves" })).getByRole("status").textContent).toBe("");
   });
 
   it("does not save invalid settings and previews valid snooze shortcuts", async () => {
@@ -478,8 +492,8 @@ describe("sidebar settings", () => {
     expect(screen.queryByText("Loading settings...")).toBeNull();
     expect(screen.getByRole("combobox", { name: "Show project stripes in" })).toHaveProperty("value", "all");
     expect((screen.getByLabelText("Hours before inactive") as HTMLInputElement).value).toBe("12");
-    expect((screen.getByLabelText("Child threads sort field") as HTMLSelectElement).value).toBe("created");
-    expect((screen.getByLabelText("Child thread icon") as HTMLSelectElement).value).toBe("disc");
+    expect((screen.getByLabelText("Child threads sort field") as HTMLButtonElement).value).toBe("created");
+    expect((screen.getByLabelText("Child thread icon") as HTMLButtonElement).value).toBe("disc");
   });
 
   it("preserves unsaved settings when a realtime refresh arrives", async () => {
@@ -575,13 +589,16 @@ describe("sidebar settings", () => {
       },
     );
 
-    const appearance = await screen.findByRole("region", { name: "Project appearance" });
-    const picker = await within(appearance).findByRole("combobox", { name: "Project" });
-    expect(within(picker).getByRole("option", { name: "Sidebar" })).toBeDefined();
-    fireEvent.change(picker, { target: { value: "personal" } });
+    const projects = await screen.findByRole("region", { name: "Projects" });
+    const picker = await within(projects).findByRole("combobox", { name: "Project" });
+    fireEvent.keyDown(picker, { key: "Enter" });
+    expect(screen.getByRole("option", { name: "Sidebar" })).toBeDefined();
+    fireEvent.click(screen.getByRole("option", { name: "Personal" }));
     name = "Renamed";
     await slot.behavior.experimental_invalidateRpc(["projects"]);
-    expect(await within(picker).findByRole("option", { name: "Renamed" })).toBeDefined();
+    fireEvent.keyDown(picker, { key: "Enter" });
+    expect(await screen.findByRole("option", { name: "Renamed" })).toBeDefined();
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
     expect(picker).toHaveProperty("value", "personal");
     expect(screen.queryByRole("region", { name: "Project management" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Project to remove" })).toBeNull();

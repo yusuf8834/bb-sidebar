@@ -4,7 +4,11 @@
 
 ### Added
 
-- **Play Settle animations with Reduce Motion** lets you turn on manual Settle effects for this device under **Settings → BB Sidebar → Thread behavior**. The switch is off by default, so the sidebar follows your system setting.
+- **Play Settle animations with Reduce Motion** lets you turn on manual Settle effects for this device under **Settings → BB Sidebar → Appearance**. The switch is off by default, so the sidebar follows your system setting.
+
+### Improved
+
+- Find sidebar settings under **Appearance**, **Shelves**, **Automation**, **Child threads**, **Projects** and **This device**. Thread display and project stripe menus explain each choice. Snooze shortcuts are under **Shelves**.
 
 ### Fixed
 

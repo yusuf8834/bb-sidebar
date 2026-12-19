@@ -35,25 +35,21 @@ export function PortLinkSettings({ onSaved }: { onSaved?: () => void }) {
   return (
     <SettingRow
       title="Open port links on"
-      description="The machine this browser can reach. Ports on other machines stay as text. Saved only on this device."
+      description="Ports on other machines stay as text."
       control={
         <SettingsSelect
-          aria-label="Open port links on"
-          value={hostId ?? ""}
-          onChange={(event) => {
-            setHostId(event.target.value);
+          label="Open port links on"
+          value={hostId ?? "none"}
+          onChange={(key) => {
+            setHostId(key === "none" ? null : key);
             onSaved?.();
           }}
-          className="w-48"
-        >
-          <option value="">No machine</option>
-          {hostId && !hosts.has(hostId) ? <option value={hostId}>Previously selected machine</option> : null}
-          {[...hosts].map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </SettingsSelect>
+          options={[
+            { key: "none", title: "No machine" },
+            ...(hostId && !hosts.has(hostId) ? [{ key: hostId, title: "Previously selected machine" }] : []),
+            ...[...hosts].map(([key, title]) => ({ key, title })),
+          ]}
+        />
       }
     />
   );

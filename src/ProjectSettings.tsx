@@ -7,6 +7,7 @@ import { PROJECT_ICONS_CHANNEL } from "./realtime-channels";
 import { PROJECT_ICON_EXTENSIONS, projectIconUrl } from "./project-icons";
 import { ProjectMonogram } from "./ProjectFavicon";
 import { ProjectColorSetting } from "./ProjectColorSetting";
+import { SettingsListMessage } from "./components/SettingsList";
 import { SettingRow, SettingsSelect, secondaryButtonClass } from "./settings-ui";
 
 interface ProjectIconSetting {
@@ -40,7 +41,7 @@ function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
-/** Project color and icon controls, rendered inside Project appearance. */
+/** Project color and icon controls, rendered inside Projects. */
 export function ProjectAppearanceSettings() {
   const rpc = useRpc<typeof bbSidebarRpcContract>();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -148,93 +149,81 @@ export function ProjectAppearanceSettings() {
   };
 
   if (loading || choices.length === 0) {
-    return (
-      <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-        {loading ? "Loading projects..." : "No projects yet."}
-      </p>
-    );
+    return <SettingsListMessage>{loading ? "Loading projects…" : "No projects yet."}</SettingsListMessage>;
   }
 
   return (
-    <>
-      <SettingRow
-        title="Project"
-        description="The project the settings below apply to."
-        control={
-          <SettingsSelect
-            aria-label="Project"
-            value={selectedId}
-            onChange={(event) => {
-              setSelectedProjectId(event.target.value);
-            }}
-            className="w-48"
-          >
-            {choices.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </SettingsSelect>
-        }
-      />
+    <SettingRow
+      title="Customize a project"
+      control={
+        <SettingsSelect
+          label="Project"
+          value={selectedId}
+          onChange={setSelectedProjectId}
+          options={choices.map(({ id, name }) => ({ key: id, title: name }))}
+        />
+      }
+    >
       <ProjectColorSetting key={selectedId} projectId={selectedId} projectIds={choices.map((project) => project.id)} />
       {icon ? (
-        <div className="flex items-center gap-3 px-4 py-2.5">
-          <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
-            {!previewFailed ? (
-              <img
-                src={projectIconUrl(icon.id, revision)}
-                alt=""
-                className="size-full object-contain p-1"
-                onError={() => setPreviewFailed(true)}
+        <SettingRow
+          title="Icon"
+          description={
+            icon.customUploadName
+              ? `Uploaded: ${icon.customUploadName}`
+              : icon.customPath
+                ? `From project: ${icon.customPath}`
+                : "Found automatically from the project's favicon."
+          }
+          control={
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+                {!previewFailed ? (
+                  <img
+                    src={projectIconUrl(icon.id, revision)}
+                    alt=""
+                    className="size-full object-contain p-1"
+                    onError={() => setPreviewFailed(true)}
+                  />
+                ) : (
+                  <ProjectMonogram name={icon.name} className="size-full rounded-none text-lg" />
+                )}
+              </div>
+              {hasCustomIcon ? (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void clearCustomIcon()}
+                  className={secondaryButtonClass}
+                >
+                  Use automatic
+                </button>
+              ) : null}
+              <input
+                ref={fileInputRef}
+                type="file"
+                aria-label="Choose project icon image"
+                accept={PROJECT_ICON_EXTENSIONS.join(",")}
+                disabled={saving}
+                className="sr-only"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void upload(file);
+                }}
               />
-            ) : (
-              <ProjectMonogram name={icon.name} className="size-full rounded-none text-lg" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm text-foreground">Icon</p>
-            <p className="mt-0.5 truncate text-xs leading-5 text-muted-foreground">
-              {icon.customUploadName
-                ? `Uploaded: ${icon.customUploadName}`
-                : icon.customPath
-                  ? `From project: ${icon.customPath}`
-                  : "Found automatically from the project's favicon."}
-            </p>
-          </div>
-          {hasCustomIcon ? (
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void clearCustomIcon()}
-              className={secondaryButtonClass}
-            >
-              Use automatic
-            </button>
-          ) : null}
-          <input
-            ref={fileInputRef}
-            type="file"
-            aria-label="Choose project icon image"
-            accept={PROJECT_ICON_EXTENSIONS.join(",")}
-            disabled={saving}
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void upload(file);
-            }}
-          />
-          <button
-            type="button"
-            disabled={saving}
-            title="SVG, PNG, ICO, JPEG, GIF, AVIF, or WebP, up to 1 MB"
-            onClick={() => fileInputRef.current?.click()}
-            className={secondaryButtonClass}
-          >
-            {saving ? "Saving..." : "Upload image…"}
-          </button>
-        </div>
+              <button
+                type="button"
+                disabled={saving}
+                title="SVG, PNG, ICO, JPEG, GIF, AVIF, or WebP, up to 1 MB"
+                onClick={() => fileInputRef.current?.click()}
+                className={secondaryButtonClass}
+              >
+                {saving ? "Saving..." : "Upload image…"}
+              </button>
+            </div>
+          }
+        />
       ) : null}
-    </>
+    </SettingRow>
   );
 }

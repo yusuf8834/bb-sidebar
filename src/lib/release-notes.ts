@@ -29,7 +29,7 @@ export const releaseHistory: Release[] = [
       {
         icon: "Meditation",
         title: "Eight Settle animations",
-        description: "Random is the default. Choose a favorite in Settings → BB Sidebar → Thread behavior.",
+        description: "Random is the default. Choose a favorite in Settings → BB Sidebar → Appearance.",
       },
       {
         icon: "FolderGit",
@@ -109,7 +109,7 @@ export const releaseHistory: Release[] = [
       {
         icon: "Mail",
         title: "Keep unread threads in Active",
-        description: "Unread threads stay in Active by default. Change this under Sidebar layout → Inactive shelf.",
+        description: "Unread threads stay in Active by default. Change this under Shelves → Inactive shelf.",
       },
     ],
   },
