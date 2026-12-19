@@ -1,21 +1,14 @@
 import { afterEach, vi } from "vitest";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import type { useSdk } from "@get-bb/plugin-sdk/app";
 import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
-import { renderSlot } from "./test-slot";
-import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
+import { renderSlot, type TestSlotOptions } from "./test-slot";
+import type { PluginSidebarThread, PluginSidebarThreadsState } from "@get-bb/plugin-sdk";
 import { deferred, sidebarThread } from "./test-fixtures";
 import type { SidebarProvider } from "./ProviderGlyph";
 
-export const toastMocks = {
-  success: vi.fn(),
-  error: vi.fn(),
-  message: vi.fn(),
-  dismiss: vi.fn(),
-};
-
-export const sonnerMock = () => ({ toast: toastMocks });
+export { toastMocks } from "./test-toasts";
 
 export function stubIntersectionObservers() {
   const observers = new Map<Element, TestIntersectionObserver>();
@@ -83,8 +76,7 @@ export let sidebarSettings: (typeof app.settingsSections)[number];
 let RowContextMenu: typeof RowContextMenuType;
 
 export async function loadInboxApp() {
-  // Register cleanup for each calling file, even if this helper is reused.
-  afterEach(cleanupInboxTest);
+  afterEach(resetInboxMocks);
   if (app) return;
   app = await loadPluginApp(() => import("../app"));
   ({ RowContextMenu } = await import("./RowContextMenu"));
@@ -177,17 +169,28 @@ export function rowLinks(scope: HTMLElement = document.body) {
     .filter((link) => link.hasAttribute("data-sidebar-thread-shortcut-target"));
 }
 
-export function render(
-  threads: PluginSidebarThread[],
+type InboxOptions = Omit<TestSlotOptions, "sidebarThreads" | "threads" | "projects"> & {
+  threads: PluginSidebarThreadsState["threads"];
+  projects?: PluginSidebarThreadsState["projects"];
+};
+
+/** Ready thread list with an empty lifecycle store. Leave SDK providers untouched unless supplied. */
+export function renderReadyInbox({
+  threads,
   projects = [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-) {
+  rpc,
+  ...options
+}: InboxOptions) {
   return renderSlot(inbox, listProps, {
+    ...options,
     sidebarThreads: { status: "ready", threads, projects },
-    providers: { status: "ready", providers: defaultProviders },
-    // The lifecycle store is the plugin's own backend; an empty one means
-    // every thread is active, which is what these list tests are about.
-    rpc: { listLifecycle: () => ({ rows: [] }) },
+    rpc: { listLifecycle: () => ({ rows: [] }), ...rpc },
   });
+}
+
+/** The common list view with Codex and Claude Code available. */
+export function render(threads: PluginSidebarThread[], projects?: InboxOptions["projects"]) {
+  return renderReadyInbox({ threads, projects, providers: { status: "ready", providers: defaultProviders } });
 }
 
 /**
@@ -235,11 +238,8 @@ export function pinnedReorders(rendered: { sdkCalls: ReadonlyArray<{ method: str
   return rendered.sdkCalls.filter((call) => call.method === "threads.reorderPinned").map((call) => call.args[0]);
 }
 
-function cleanupInboxTest() {
-  cleanup();
-  window.localStorage.clear();
+function resetInboxMocks() {
   nextPinnedKey = 0;
-  for (const mock of Object.values(toastMocks)) mock.mockReset();
   vi.mocked(document.elementFromPoint).mockReset();
 }
 

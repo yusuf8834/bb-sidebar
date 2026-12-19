@@ -1,32 +1,20 @@
-// @vitest-environment jsdom
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
 import {
-  inbox,
+  renderReadyInbox,
   SETTLED_NOTHING,
   thread,
-  listProps,
   statusSlotParts,
   nestedInteractiveControls,
   loadInboxApp,
 } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
 describe("parking threads", () => {
   it("snoozes to a picked date and time from the snooze menu", async () => {
     const snooze = vi.fn(() => ({ ok: true }));
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_pick", title: "Later work" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }), snooze },
-    });
+    renderReadyInbox({ threads: [thread({ id: "thr_pick", title: "Later work" })], rpc: { snooze } });
 
     fireEvent.keyDown(await screen.findByRole("combobox", { name: "Snooze thread" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "Pick date & time…" }));
@@ -64,20 +52,15 @@ describe("parking threads", () => {
       ["Touch asked", "waiting-for-input", "Needs you"],
       ["Touch idle", "none", "4m"],
     ] as const;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: parkable.map(([title, indicator]) =>
-          thread({
-            id: title,
-            title,
-            indicator,
-            updatedAt: minute - 4 * 60_000,
-          }),
-        ),
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }) },
+    renderReadyInbox({
+      threads: parkable.map(([title, indicator]) =>
+        thread({
+          id: title,
+          title,
+          indicator,
+          updatedAt: minute - 4 * 60_000,
+        }),
+      ),
     });
 
     await screen.findByText("Touch failed");
@@ -111,14 +94,7 @@ describe("parking threads", () => {
   // Opening the snooze menu pins the actions open on a hover device by hiding
   // the status. On touch the two already share the row, so the status stays.
   it("keeps the touch status visible while the snooze menu is open", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_open", title: "Menu open", indicator: "unread-error" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }) },
-    });
+    renderReadyInbox({ threads: [thread({ id: "thr_open", title: "Menu open", indicator: "unread-error" })] });
 
     const row = (await screen.findByText("Menu open")).closest("li")!;
     fireEvent.keyDown(within(row).getByRole("combobox", { name: "Snooze thread" }), { key: "Enter" });
@@ -135,28 +111,23 @@ describe("parking threads", () => {
   it("keeps the status on rows that offer no park actions", async () => {
     const now = Math.floor(Date.now() / 60_000) * 60_000;
     window.localStorage.setItem("bb-sidebar:working-since:v1", JSON.stringify({ thr_working: now - 5 * 60_000 }));
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({
-            id: "thr_working",
-            title: "Still working",
-            indicator: "runtime",
-            indicatorLabel: "Agent is working",
-            updatedAt: now,
-          }),
-          thread({
-            id: "thr_pending",
-            title: "Still asking",
-            hasPendingInteraction: true,
-            indicator: "waiting-for-input",
-            updatedAt: now,
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
-      rpc: { listLifecycle: () => ({ rows: [] }) },
+    renderReadyInbox({
+      threads: [
+        thread({
+          id: "thr_working",
+          title: "Still working",
+          indicator: "runtime",
+          indicatorLabel: "Agent is working",
+          updatedAt: now,
+        }),
+        thread({
+          id: "thr_pending",
+          title: "Still asking",
+          hasPendingInteraction: true,
+          indicator: "waiting-for-input",
+          updatedAt: now,
+        }),
+      ],
     });
 
     await screen.findByText("Still working");
@@ -178,14 +149,9 @@ describe("parking threads", () => {
 
   it("settles a thread when the user clicks Settle", async () => {
     let settled: string | null = null;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_park", title: "Quiet" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "thr_park", title: "Quiet" })],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         settle: (input) => {
           settled = (input as { threadId: string }).threadId;
           return { ok: true, reclaim: SETTLED_NOTHING };
@@ -208,14 +174,9 @@ describe("parking threads", () => {
         vi.unstubAllGlobals();
       });
       let settled: string | null = null;
-      const rendered = renderSlot(inbox, listProps, {
-        sidebarThreads: {
-          status: "ready",
-          threads: [thread({ id: "thr_park", title: "Quiet" })],
-          projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-        },
+      const rendered = renderReadyInbox({
+        threads: [thread({ id: "thr_park", title: "Quiet" })],
         rpc: {
-          listLifecycle: () => ({ rows: [] }),
           settle: (input) => {
             settled = (input as { threadId: string }).threadId;
             return { ok: true, reclaim: SETTLED_NOTHING };
@@ -244,21 +205,17 @@ describe("parking threads", () => {
   it("prefers a pending question to a running indicator on a parent card", async () => {
     const now = Math.floor(Date.now() / 60_000) * 60_000;
     window.localStorage.setItem("bb-sidebar:working-since:v1", JSON.stringify({ thr_ask: now - 5 * 60_000 }));
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({
-            id: "thr_ask",
-            title: "Asking while working",
-            hasPendingInteraction: true,
-            indicator: "runtime",
-            indicatorLabel: "Agent is working",
-            updatedAt: now,
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({
+          id: "thr_ask",
+          title: "Asking while working",
+          hasPendingInteraction: true,
+          indicator: "runtime",
+          indicatorLabel: "Agent is working",
+          updatedAt: now,
+        }),
+      ],
       // Settled in the store, but a raised hand brings it straight back.
       rpc: {
         listLifecycle: () => ({
@@ -287,22 +244,18 @@ describe("parking threads", () => {
   // says so rather than falling back to its age.
   it("shows a settled row's status instead of its age", async () => {
     const now = Date.now();
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({
-            id: "thr_settled",
-            title: "Settled failure",
-            indicator: "unread-error",
-            indicatorLabel: "Unread thread failed",
-            updatedAt: now - (3 * 3_600_000 + 60_000),
-            createdAt: now - (3 * 3_600_000 + 60_000),
-            latestAttentionAt: now - (3 * 3_600_000 + 60_000),
-          }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({
+          id: "thr_settled",
+          title: "Settled failure",
+          indicator: "unread-error",
+          indicatorLabel: "Unread thread failed",
+          updatedAt: now - (3 * 3_600_000 + 60_000),
+          createdAt: now - (3 * 3_600_000 + 60_000),
+          latestAttentionAt: now - (3 * 3_600_000 + 60_000),
+        }),
+      ],
       rpc: {
         listLifecycle: () => ({
           rows: [
@@ -326,12 +279,8 @@ describe("parking threads", () => {
   });
 
   it("keeps the last usable view when lifecycle refresh fails", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_available", title: "Still available" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "thr_available", title: "Still available" })],
       rpc: {
         listLifecycle: () => Promise.reject(new Error("backend reloading")),
       },

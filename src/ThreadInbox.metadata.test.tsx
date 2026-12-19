@@ -1,10 +1,7 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
-import { inbox, thread, defaultProviders, listProps, render, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, inbox, thread, defaultProviders, listProps, render, loadInboxApp } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -357,25 +354,20 @@ describe("card metadata", () => {
   // bb keeps unsent composer drafts out of `indicator`, so the row folds them
   // in itself, in bb's order: a draft never hides a result you have not read.
   it("marks threads holding an unsent draft", async () => {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "thr_idle", title: "Idle draft" }),
-          thread({ id: "thr_busy", title: "Busy draft", indicator: "runtime", indicatorLabel: "Thread working" }),
-          thread({
-            id: "thr_unread",
-            title: "Unread draft",
-            indicator: "unread-success",
-            indicatorLabel: "Unread thread succeeded",
-            isUnread: true,
-          }),
-          thread({ id: "thr_clean", title: "No draft", updatedAt: Date.now() - (3 * 3_600_000 + 60_000) }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "thr_idle", title: "Idle draft" }),
+        thread({ id: "thr_busy", title: "Busy draft", indicator: "runtime", indicatorLabel: "Thread working" }),
+        thread({
+          id: "thr_unread",
+          title: "Unread draft",
+          indicator: "unread-success",
+          indicatorLabel: "Unread thread succeeded",
+          isUnread: true,
+        }),
+        thread({ id: "thr_clean", title: "No draft", updatedAt: Date.now() - (3 * 3_600_000 + 60_000) }),
+      ],
       providers: { status: "ready", providers: defaultProviders },
-      rpc: { listLifecycle: () => ({ rows: [] }) },
       sidebarDraftThreadIds: ["thr_idle", "thr_busy", "thr_unread"],
     });
     expect(await screen.findByLabelText("Thread has unsubmitted draft")).toBeDefined();
@@ -390,17 +382,12 @@ describe("card metadata", () => {
   // lookup, run on a sidebar child row.
   it.each([false, true])("loads a child row's execution details only on hover, failure=%s", async (fail) => {
     let requests = 0;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "parent", title: "Parent" }),
-          thread({ id: "child", title: "Child", parentThreadId: "parent" }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent" }),
+        thread({ id: "child", title: "Child", parentThreadId: "parent" }),
+      ],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         getThreadExecutionDetails: (input) => {
           expect(input).toEqual({ threadId: "child" });
           requests++;

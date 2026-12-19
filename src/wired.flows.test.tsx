@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
+import "./test-app-setup";
 import { expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createWired } from "./test-wired";
 import { loadInboxApp, thread, toastMocks, parkFromCard } from "./test-inbox";
 
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 await loadInboxApp();
 
 const item = (id = "a", extra: Parameters<typeof thread>[0] = {}) =>

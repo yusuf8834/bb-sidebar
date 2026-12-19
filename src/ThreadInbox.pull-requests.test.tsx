@@ -1,10 +1,6 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
-import { inbox, thread, listProps, render, loadInboxApp, stubIntersectionObservers } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, thread, render, loadInboxApp, stubIntersectionObservers } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -42,14 +38,9 @@ describe("pull request badge", () => {
     providerId: null,
   };
   const withPr = (attention: string, state = "open") =>
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_pr", environment: prEnvironment })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "thr_pr", environment: prEnvironment })],
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         // GitHub PR Status's keyed read, answered per environment id.
         pullRequests: (input) =>
           Object.fromEntries(

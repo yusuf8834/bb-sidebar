@@ -1,10 +1,6 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderSlot } from "./test-slot";
-import { app, inbox, sidebarSettings, thread, listProps, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import { renderReadyInbox, app, inbox, sidebarSettings, thread, loadInboxApp } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -13,17 +9,11 @@ describe("BB Sidebar registration", () => {
     const renameProject = vi.fn(() => ({ ok: true }));
     const removeProject = vi.fn(() => ({ ok: true }));
     const addProjectPath = vi.fn(() => ({ ok: true }));
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ title: "Project card" })],
-        projects: [
-          { id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "/settings/projects/proj_1" },
-        ],
-      },
+    const rendered = renderReadyInbox({
+      threads: [thread({ title: "Project card" })],
+      projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "/settings/projects/proj_1" }],
       context: { projectId: "proj_other", threadId: "thr_other" },
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
         projectPathHosts: () => ({ hosts: [{ id: "host_2", name: "Laptop" }] }),
         renameProject,
         removeProject,
@@ -96,9 +86,10 @@ describe("Project settings menu item", () => {
   };
 
   async function openProjectSettingsItem() {
-    renderSlot(inbox, listProps, {
-      sidebarThreads: { status: "ready", threads: [thread({ title: "Project card" })], projects: [project] },
-      rpc: { listLifecycle: () => ({ rows: [] }), projectPathHosts: () => ({ hosts: [] }) },
+    renderReadyInbox({
+      threads: [thread({ title: "Project card" })],
+      projects: [project],
+      rpc: { projectPathHosts: () => ({ hosts: [] }) },
     });
     const row = screen.getByRole("link", { name: "Project card" });
     // The row had focus before the right-click, e.g. after opening the thread.

@@ -1,23 +1,24 @@
-// @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings-values";
-import { inbox, defaultSidebarSettings, thread, listProps, deferred, loadInboxApp } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+import {
+  renderReadyInbox,
+  inbox,
+  defaultSidebarSettings,
+  thread,
+  listProps,
+  deferred,
+  loadInboxApp,
+} from "./test-inbox";
 
 await loadInboxApp();
 
 describe("parking threads", () => {
   it("shows the wake countdown on a snoozed row", async () => {
     const wakeAt = Date.now() + 2 * 60 * 60 * 1000;
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [thread({ id: "thr_snz", title: "Later" })],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [thread({ id: "thr_snz", title: "Later" })],
       rpc: {
         // The muted project name below is the look without project colors.
         getSidebarSettings: () => ({ ...defaultSidebarSettings, projectColorsEnabled: false }),
@@ -210,17 +211,13 @@ describe("parking threads", () => {
 
   it("sorts snoozed rows by soonest wake and settled rows by settle time", async () => {
     const now = Date.now();
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "later", title: "Later wake", createdAt: 100 }),
-          thread({ id: "sooner", title: "Sooner wake", createdAt: 1 }),
-          thread({ id: "old-settle", title: "Older settle", createdAt: 999 }),
-          thread({ id: "new-settle", title: "Newer settle", createdAt: 1 }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads: [
+        thread({ id: "later", title: "Later wake", createdAt: 100 }),
+        thread({ id: "sooner", title: "Sooner wake", createdAt: 1 }),
+        thread({ id: "old-settle", title: "Older settle", createdAt: 999 }),
+        thread({ id: "new-settle", title: "Newer settle", createdAt: 1 }),
+      ],
       rpc: {
         listLifecycle: () => ({
           rows: [
@@ -253,12 +250,8 @@ describe("parking threads", () => {
     const threads = Array.from({ length: 36 }, (_, index) =>
       thread({ id: `settled-${index}`, title: `Settled ${index}` }),
     );
-    renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads,
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    renderReadyInbox({
+      threads,
       rpc: {
         listLifecycle: () => ({
           rows: threads.map((candidate, index) => ({

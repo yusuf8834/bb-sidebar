@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import "./test-app-setup";
+import { expect, it } from "vitest";
+import { act, screen, waitFor } from "@testing-library/react";
+import { deferred } from "./test-fixtures";
 import { renderSlot } from "./test-slot";
 import { ProjectColorsProvider, useProjectColor } from "./ProjectColors";
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
+
 function Name() {
   return (
     <span data-testid="name" style={useProjectColor("p1")}>
@@ -25,10 +20,6 @@ function Probe() {
     </ProjectColorsProvider>
   );
 }
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-});
 
 it("reloads colors after a missed signal and reconnection", async () => {
   let colors = { p1: "#123456" };

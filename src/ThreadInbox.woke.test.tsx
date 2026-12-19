@@ -1,9 +1,9 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings-values";
 import {
+  renderReadyInbox,
   inbox,
   SETTLED_NOTHING,
   thread,
@@ -12,8 +12,6 @@ import {
   toastMocks,
   loadInboxApp,
 } from "./test-inbox";
-
-vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
 
@@ -48,12 +46,9 @@ describe("parking threads", () => {
       snoozedUntil: candidate.id === "pending" ? now + 60_000 : now - 1,
       snoozedAt: now - 60_000,
     }));
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads,
-        projects: [{ id: "proj_1", name: "A very long project name", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads,
+      projects: [{ id: "proj_1", name: "A very long project name", isPersonal: false, href: "", settingsHref: "" }],
       rpc: {
         listLifecycle: () => ({ rows: lifecycleRows }),
         acknowledgeWake: (input) => {
@@ -187,15 +182,11 @@ describe("parking threads", () => {
     let lifecycleRows = [
       { threadId: "woke", settledAt: null, snoozedUntil: now - 1_000, snoozedAt: now - 5 * 86_400_000 },
     ];
-    const rendered = renderSlot(inbox, listProps, {
-      sidebarThreads: {
-        status: "ready",
-        threads: [
-          thread({ id: "woke", title: "Woke work", isUnread: false, updatedAt: staleAt }),
-          thread({ id: "stale", title: "Stale work", isUnread: false, updatedAt: staleAt }),
-        ],
-        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-      },
+    const rendered = renderReadyInbox({
+      threads: [
+        thread({ id: "woke", title: "Woke work", isUnread: false, updatedAt: staleAt }),
+        thread({ id: "stale", title: "Stale work", isUnread: false, updatedAt: staleAt }),
+      ],
       rpc: {
         getSidebarSettings: () => storedSettings,
         listLifecycle: () => ({ rows: lifecycleRows }),
@@ -221,12 +212,8 @@ describe("parking threads", () => {
 it("keeps parked threads parked when opened and offers Resume with Undo", async () => {
   const resume = vi.fn(() => ({ ok: true }));
   const park = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING }));
-  const rendered = renderSlot(inbox, listProps, {
-    sidebarThreads: {
-      status: "ready",
-      threads: [thread({ id: "waiting", title: "Awaiting review", isPinned: true })],
-      projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
-    },
+  const rendered = renderReadyInbox({
+    threads: [thread({ id: "waiting", title: "Awaiting review", isPinned: true })],
     rpc: {
       listLifecycle: () => ({
         rows: [
