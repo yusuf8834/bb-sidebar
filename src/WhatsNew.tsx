@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { Icon } from "./components/Icon";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "./components/Popover";
 import { BROWSER_EVENTS } from "./lib/browser-events";
-import { releaseChanges, releaseVersion } from "./lib/release-notes";
+import { releaseHistory, releaseVersion } from "./lib/release-notes";
 import { readStorageRaw } from "./lib/storage-codec";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { usePersistedPreference, type PreferenceCodec } from "./lib/use-persisted-preference";
@@ -25,22 +25,33 @@ const seenCodec: PreferenceCodec<string | null> = {
 };
 
 // Notes only use stable major.minor.patch tags. Never replay an older release on rollback.
-function hasUpdate(seen: string | null) {
-  return seen !== null && seen !== releaseVersion && releaseVersion.localeCompare(seen, "en", { numeric: true }) > 0;
+function isNewer(version: string, seen: string | null) {
+  return seen !== null && version !== seen && version.localeCompare(seen, "en", { numeric: true }) > 0;
 }
 
 const dismissLabel = "Dismiss until the next release";
 const closeClass =
   "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-state-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring";
-const count = `${releaseChanges.length} ${releaseChanges.length === 1 ? "change" : "changes"}`;
+const githubReleases = "https://github.com/yusuf8834/bb-sidebar/releases";
 
-function ReleaseNotes({ close, closeLabel }: { close: () => void; closeLabel: string }) {
+function ReleaseNotes({
+  releases,
+  close,
+  closeLabel,
+}: {
+  releases: typeof releaseHistory;
+  close: () => void;
+  closeLabel: string;
+}) {
+  const grouped = releases.length > 1;
   return (
     <>
       <div className="flex shrink-0 items-center gap-1.5 border-b border-border px-3 py-1 text-xs font-medium">
         <Icon name="Megaphone" className="size-3.5 text-muted-foreground" aria-hidden />
         What’s new
-        <span className="font-normal text-muted-foreground">v{releaseVersion}</span>
+        <span className="font-normal text-muted-foreground">
+          {grouped ? `${releases.length} releases` : `v${releaseVersion}`}
+        </span>
         <button
           type="button"
           aria-label={closeLabel}
@@ -51,25 +62,37 @@ function ReleaseNotes({ close, closeLabel }: { close: () => void; closeLabel: st
           <Icon name="Close" className="size-3.5" aria-hidden />
         </button>
       </div>
-      <ul className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-3 text-xs">
-        {releaseChanges.map(({ icon, title, description }) => (
-          <li key={title} className="flex gap-2">
-            <Icon name={icon} className="mt-px size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <div>
-              <h3 className="font-medium">{title}</h3>
-              <p className="mt-0.5 leading-4 text-muted-foreground">{description}</p>
-            </div>
-          </li>
+      <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-3 text-xs">
+        {releases.map(({ version, changes }) => (
+          <div key={version}>
+            {grouped && (
+              <h2 className="mb-2 flex items-center gap-2 text-2xs font-medium text-muted-foreground">
+                v{version}
+                <span className="h-px flex-1 bg-border" />
+              </h2>
+            )}
+            <ul className="space-y-3" aria-label={grouped ? `v${version}` : undefined}>
+              {changes.map(({ icon, title, description }) => (
+                <li key={title} className="flex gap-2">
+                  <Icon name={icon} className="mt-px size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  <div>
+                    <h3 className="font-medium">{title}</h3>
+                    <p className="mt-0.5 leading-4 text-muted-foreground">{description}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
-      </ul>
+      </div>
       <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-2 py-1.5 text-xs">
         <a
-          href={`https://github.com/yusuf8834/bb-sidebar/releases/tag/v${releaseVersion}`}
+          href={grouped ? githubReleases : `${githubReleases}/tag/v${releaseVersion}`}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-muted-foreground hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
         >
-          GitHub release <Icon name="ExternalLink" className="size-3.5" aria-hidden />
+          {grouped ? "GitHub releases" : "GitHub release"} <Icon name="ExternalLink" className="size-3.5" aria-hidden />
         </a>
         <button
           type="button"
@@ -89,7 +112,9 @@ type WhatsNewProps =
 
 export function WhatsNew(props: WhatsNewProps) {
   const [seen, setSeen] = usePersistedPreference(STORAGE_KEYS.whatsNew.key, seenCodec);
-  const [open, setOpen] = useState(false);
+  // Opening marks the batch seen. Keep that same list visible while reading,
+  // even if the saved version changes here or in another window.
+  const [opened, setOpened] = useState<typeof releaseHistory | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const outside = useRef(false);
 
@@ -106,11 +131,20 @@ export function WhatsNew(props: WhatsNewProps) {
 
   const acknowledge = () => {
     setDismissed(true);
-    if (hasUpdate(seen)) setSeen((current) => (hasUpdate(current) ? releaseVersion : current));
+    if (isNewer(releaseVersion, seen)) {
+      setSeen((current) => (isNewer(releaseVersion, current) ? releaseVersion : current));
+    }
   };
 
   // Keep the trigger mounted until close, even if another window marks the notes seen.
-  if (props.placement === "inbox" && !open && (dismissed || !hasUpdate(seen))) return null;
+  const open = opened !== null;
+  if (props.placement === "inbox" && !open && (dismissed || !isNewer(releaseVersion, seen))) return null;
+
+  const releases =
+    opened ??
+    (props.placement === "settings" ? releaseHistory : releaseHistory.filter(({ version }) => isNewer(version, seen)));
+  const total = releases.reduce((sum, release) => sum + release.changes.length, 0);
+  const count = `${total} ${total === 1 ? "change" : "changes"}`;
 
   return (
     <Popover
@@ -120,13 +154,13 @@ export function WhatsNew(props: WhatsNewProps) {
           outside.current = false;
           acknowledge();
         }
-        setOpen(next);
+        setOpened(next ? releases : null);
       }}
     >
       {props.placement === "settings" ? (
         <SettingRow
           title="Release notes"
-          description={`BB Sidebar v${releaseVersion} · ${count}`}
+          description={`BB Sidebar v${releaseVersion} · ${releaseHistory.length} releases`}
           control={
             <PopoverTrigger asChild>
               <button
@@ -160,7 +194,6 @@ export function WhatsNew(props: WhatsNewProps) {
             className={closeClass}
             onClick={() => {
               acknowledge();
-              setOpen(false);
               props.scopeTrigger.current?.focus();
             }}
           >
@@ -176,7 +209,7 @@ export function WhatsNew(props: WhatsNewProps) {
         sideOffset={props.placement === "inbox" ? 0 : 4}
         collisionPadding={8}
         className={cn(
-          "flex max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-1rem)] flex-col border-border p-0",
+          "flex max-h-[min(36rem,var(--radix-popover-content-available-height))] max-w-[calc(100vw-1rem)] flex-col border-border p-0",
           props.placement === "settings" ? "w-80" : "w-[var(--radix-popover-trigger-width)]",
         )}
         onInteractOutside={() => {
@@ -190,7 +223,8 @@ export function WhatsNew(props: WhatsNewProps) {
         }}
       >
         <ReleaseNotes
-          close={() => setOpen(false)}
+          releases={releases}
+          close={() => setOpened(null)}
           closeLabel={props.placement === "inbox" ? dismissLabel : "Close release notes"}
         />
       </PopoverContent>

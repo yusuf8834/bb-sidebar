@@ -1,28 +1,167 @@
 import type { IconName } from "../components/Icon";
 
-// For a release worth announcing, replace the list and set the matching GitHub
-// tag version. Leave both alone for maintenance releases.
-export const releaseVersion = "0.3.25";
+interface Release {
+  version: string;
+  changes: { icon: IconName; title: string; description: string }[];
+}
 
-export const releaseChanges: { icon: IconName; title: string; description: string }[] = [
+// Prepend new announcements here and keep the ten most recent. See AGENTS.md.
+export const releaseHistory: Release[] = [
   {
-    icon: "Pin",
-    title: "Keep your pins",
-    description: "Park or snooze a pinned thread. It returns to its spot in Pinned when it wakes or you resume it.",
+    version: "0.3.25",
+    changes: [
+      {
+        icon: "Pin",
+        title: "Keep your pins",
+        description: "Park or snooze a pinned thread. It returns to its spot in Pinned when it wakes or you resume it.",
+      },
+      {
+        icon: "Check",
+        title: "Cancel Archive safely",
+        description: "If you cancel Archive or it fails, the thread and its children keep their agent sessions.",
+      },
+      {
+        icon: "Clock",
+        title: "Scheduled Continue",
+        description: "Pinned threads wait in Snoozed and return to their spot at send time or if you cancel.",
+      },
+      {
+        icon: "Megaphone",
+        title: "Reopen these notes",
+        description: "Find What’s new anytime in Settings → BB Sidebar → This device.",
+      },
+    ],
   },
   {
-    icon: "Check",
-    title: "Cancel Archive safely",
-    description: "If you cancel Archive or it fails, the thread and its children keep their agent sessions.",
+    version: "0.3.24",
+    changes: [
+      {
+        icon: "Pin",
+        title: "Bring back a filter",
+        description: "After Reset, open All projects to restore one of your last three filters or pin it for later.",
+      },
+      {
+        icon: "Mention",
+        title: "Mention a shelved thread",
+        description: "Drag a Settled, Parked or Snoozed thread into the composer. It stays on its shelf.",
+      },
+      {
+        icon: "Clock",
+        title: "Find threads after snooze",
+        description: "Woken threads stay in Active until you open them or dismiss the Woke marker.",
+      },
+    ],
   },
   {
-    icon: "Clock",
-    title: "Scheduled Continue",
-    description: "Pinned threads wait in Snoozed and return to their spot at send time or if you cancel.",
+    version: "0.3.23",
+    changes: [
+      {
+        icon: "Computer",
+        title: "Filter by machine",
+        description: "Use the project picker to filter threads by machine or pin a machine for quick access.",
+      },
+      {
+        icon: "Plus",
+        title: "Start a thread in a project",
+        description: "Right-click a project or thread and choose New thread to start in the same project.",
+      },
+      {
+        icon: "MailOpen",
+        title: "Clear unread badges on Settle",
+        description: "Settling a thread marks it and its subthreads read. Undo restores their unread state.",
+      },
+    ],
   },
   {
-    icon: "Megaphone",
-    title: "Reopen these notes",
-    description: "Find What’s new anytime in Settings → BB Sidebar → This device.",
+    version: "0.3.22",
+    changes: [
+      {
+        icon: "Mail",
+        title: "Keep unread threads in Active",
+        description: "Unread threads stay in Active by default. Change this under Sidebar layout → Inactive shelf.",
+      },
+    ],
+  },
+  {
+    version: "0.3.21",
+    changes: [
+      {
+        icon: "GitBranch",
+        title: "Settle local work",
+        description: "Quiet threads can now settle automatically in Git workspaces without a remote.",
+      },
+    ],
+  },
+  {
+    version: "0.3.20",
+    changes: [
+      {
+        icon: "Workflow",
+        title: "Quieter workflow icons",
+        description: "The workflow icon now sits beside the ports icon on compact and child rows.",
+      },
+      {
+        icon: "Pin",
+        title: "More room for pinned titles",
+        description: "On one-line rows, hover or use the keyboard to reveal Unpin in place of the status or age.",
+      },
+    ],
+  },
+  {
+    version: "0.3.19",
+    changes: [
+      {
+        icon: "Workflow",
+        title: "Track a running workflow",
+        description: "Hover over the workflow icon on a pinned thread to see which phase is running.",
+      },
+      {
+        icon: "Check",
+        title: "See plugin status icons",
+        description: "Thread rows show each plugin’s status icon again.",
+      },
+      {
+        icon: "Plug",
+        title: "Settle on Windows",
+        description: "Settling a Windows thread now skips the unsupported open ports check.",
+      },
+    ],
+  },
+  {
+    version: "0.3.18",
+    changes: [
+      {
+        icon: "Pulse",
+        title: "Spot work in collapsed groups",
+        description: "Hover over a group’s blue dot to see how many hidden threads are running.",
+      },
+    ],
+  },
+  {
+    version: "0.3.17",
+    changes: [
+      {
+        icon: "Filter",
+        title: "Filter from a project heading",
+        description: "In Project view, hover over or focus a heading to filter by that project or pin its shortcut.",
+      },
+      {
+        icon: "FolderGit",
+        title: "Keep your place in the list",
+        description: "Project headings stay in place when you collapse or expand a project.",
+      },
+    ],
+  },
+  {
+    version: "0.3.16",
+    changes: [
+      {
+        icon: "Clock",
+        title: "Continue when an account is available",
+        description: "If Account Pooler knows the next available time, Continue at shows it in your time zone.",
+      },
+    ],
   },
 ];
+
+export const releaseVersion = releaseHistory[0].version;

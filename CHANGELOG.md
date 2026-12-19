@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Improved
+
+- **What’s new** now groups missed highlights by release, newest first. Open the notice or choose **×** to clear the whole batch. Revisit the last ten announcements under **Settings → BB Sidebar → This device**.
+
 ## [0.3.25] - 2026-12-18
 
 ### Added

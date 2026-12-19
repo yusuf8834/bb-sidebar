@@ -30,7 +30,7 @@ test("sidebar settings change snooze shortcuts and persist after reload", async 
   expect((await rpc(request, "getSidebarSettings")).snoozePresets).toBe("E2E break=45m, 2h");
 });
 
-test("What's new opens one list after an update and stays available in settings", async ({ page, request }) => {
+test("What's new opens after an update and keeps the full history in settings", async ({ page, request }) => {
   await reset(request);
   await page.addInitScript(() => {
     // v0.3.24 saved the default sort but had no release marker.
@@ -53,9 +53,12 @@ test("What's new opens one list after an update and stays available in settings"
   expect(panel.width).toBeGreaterThan(bounds.width - 32);
   const notes = await reader.getByRole("listitem").allTextContents();
   expect(notes.length).toBeGreaterThan(0);
-  await expect(reader.getByRole("link", { name: "GitHub release" })).toHaveAttribute(
+  const grouped = (await reader.getByRole("list").count()) > 1;
+  await expect(reader.getByRole("link", { name: grouped ? "GitHub releases" : "GitHub release" })).toHaveAttribute(
     "href",
-    /^https:\/\/github\.com\/yusuf8834\/bb-sidebar\/releases\/tag\/v\d+\.\d+\.\d+$/,
+    grouped
+      ? "https://github.com/yusuf8834/bb-sidebar/releases"
+      : /^https:\/\/github\.com\/yusuf8834\/bb-sidebar\/releases\/tag\/v\d+\.\d+\.\d+$/,
   );
   await page.keyboard.press("Escape");
   await expect(sidebar.getByRole("button", { name: /^Project scope:/ })).toBeFocused();
@@ -66,9 +69,41 @@ test("What's new opens one list after an update and stays available in settings"
   await page.getByRole("button", { name: /^Settings \(/ }).click();
   await page.getByRole("link", { name: "BB Sidebar", exact: true }).click();
   await page.locator("#settings-this-device").getByRole("button", { name: "What’s new" }).click();
-  await expect(reader.getByRole("listitem")).toHaveText(notes);
+  await expect(reader.getByRole("list")).toHaveCount(10);
+  const history = reader.getByRole("listitem");
+  expect((await history.allTextContents()).slice(0, notes.length)).toEqual(notes);
+  await history.last().scrollIntoViewIfNeeded();
+  await expect(history.last()).toBeInViewport();
+  await expect(reader.getByRole("button", { name: "Done" })).toBeInViewport();
   await reader.getByRole("button", { name: "Done" }).click();
   await expect(reader).toHaveCount(0);
+});
+
+test("skipped releases share one scrollable notice in a short window", async ({ page, request }) => {
+  await reset(request);
+  await page.setViewportSize({ width: 1100, height: 320 });
+  await page.addInitScript(() => {
+    const key = "bb-sidebar:whats-new:v1";
+    if (!localStorage.getItem(key)) localStorage.setItem(key, "0.3.22");
+  });
+  await open(page, { width: 280 });
+  const notice = page.getByRole("button", { name: /^What’s new v/ });
+  const label = await notice.getAttribute("aria-label");
+  await notice.click();
+  const reader = page.getByRole("dialog", { name: /^What’s new in BB Sidebar/ });
+  await expect(reader).toBeInViewport({ ratio: 0.99 });
+  const lists = reader.getByRole("list");
+  expect(await lists.count()).toBeGreaterThan(1);
+  const items = reader.getByRole("listitem");
+  expect(label).toContain(`${await items.count()} changes`);
+  await expect(items.last()).not.toBeInViewport();
+  await items.last().scrollIntoViewIfNeeded();
+  await expect(items.last()).toBeInViewport();
+  await expect(reader.getByRole("button", { name: "Done" })).toBeInViewport();
+  await reader.getByRole("button", { name: "Dismiss until the next release" }).click();
+  await page.reload();
+  await expect(shelf(page, "Active")).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });
 
 for (const source of ["notice", "reader"]) {
