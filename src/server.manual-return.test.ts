@@ -78,6 +78,40 @@ it("opening a manually returned thread leaves its toast Undo usable", async () =
   expect(await callRpc("listLifecycle", {})).toMatchObject({ rows: [snooze] });
 });
 
+it.each([
+  ["park", "resume", "snooze", "unsnooze"],
+  ["park", "resume", "park", "resume"],
+  ["snooze", "unsnooze", "park", "resume"],
+  ["snooze", "unsnooze", "snooze", "unsnooze"],
+] as const)("after %s and %s, Undo of %s restores the unopened return", async (first, restore, second, inverse) => {
+  const host = await loadPlugin();
+  const { callRpc } = host.behavior;
+  await callRpc(first, first === "park" ? input : snooze);
+  await callRpc(restore, input);
+  const before = (await callRpc("listLifecycle", {})) as LifecycleListResult;
+  const oldToken = before.rows[0]!.returnToken;
+  const { revision } = (await callRpc(second, second === "park" ? input : snooze)) as { revision: string };
+  const undo = { ...input, expectedRevision: revision, undo: true };
+  await callRpc(inverse, undo);
+  await expect(callRpc(inverse, undo)).rejects.toThrow(/changed/i);
+  await callRpc("acknowledgeReturn", { ...input, returnToken: oldToken });
+
+  const { harness } = await host.lifecycle.reload(plugin);
+  disposers.push(() => harness.lifecycle.dispose());
+  const rpc = harness.behavior.callRpc;
+  const { rows } = (await rpc("listLifecycle", {})) as LifecycleListResult;
+  expect(rows).toEqual([{ ...before.rows[0], returnToken: expect.any(String) }]);
+  const returnToken = rows[0]!.returnToken;
+  expect(returnToken).not.toBe(oldToken);
+  await rpc("acknowledgeReturn", { ...input, returnToken });
+  const after = (await rpc("listLifecycle", {})) as LifecycleListResult;
+  if (first === "snooze") expect(after.rows).toEqual([]);
+  else {
+    expect(after.rows[0]?.settledOverride).toBe("active");
+    expect(after.rows[0]?.returnToken).toBeUndefined();
+  }
+});
+
 it.each(["snooze", "park"])("Undo of %s does not promote an originally inactive thread", async (method) => {
   const {
     behavior: { callRpc },
@@ -85,5 +119,22 @@ it.each(["snooze", "park"])("Undo of %s does not promote an originally inactive 
   const { revision } = (await callRpc(method, method === "snooze" ? snooze : input)) as { revision: string };
   await callRpc(method === "snooze" ? "unsnooze" : "resume", { ...input, expectedRevision: revision, undo: true });
   const { rows } = (await callRpc("listLifecycle", {})) as LifecycleListResult;
-  expect(rows[0]?.returnToken).toBeUndefined();
+  expect(rows).toEqual([]);
 });
+
+it.each(["snooze", "park"])(
+  "Undo of %s preserves an already opened Resume without protecting it again",
+  async (method) => {
+    const {
+      behavior: { callRpc },
+    } = await loadPlugin();
+    await callRpc("park", input);
+    await callRpc("resume", input);
+    const { rows } = (await callRpc("listLifecycle", {})) as LifecycleListResult;
+    await callRpc("acknowledgeReturn", { ...input, returnToken: rows[0]!.returnToken });
+    const opened = await callRpc("listLifecycle", {});
+    const { revision } = (await callRpc(method, method === "snooze" ? snooze : input)) as { revision: string };
+    await callRpc(method === "snooze" ? "unsnooze" : "resume", { ...input, expectedRevision: revision, undo: true });
+    expect(await callRpc("listLifecycle", {})).toEqual(opened);
+  },
+);

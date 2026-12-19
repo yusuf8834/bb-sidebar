@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ServerContext, ServerHandlers } from "./server-context";
-import type { createServerLifecycle } from "./server-lifecycle";
+import type { createServerLifecycle, StoredLifecycleRow } from "./server-lifecycle";
 import type { createThreadPortActions } from "./thread-ports";
 import type { createServerProjectIcons } from "./server-project-icons";
 import type { createServerProjectColors } from "./server-project-colors";
@@ -42,6 +42,19 @@ export function createServerHandlers(
   const { guards } = lifecycle;
   const { readOne, readAll, withPinParentChange, write, clear, readInboxOrder, replaceInboxOrder, wakeAncestors } =
     lifecycle;
+
+  // Keep the prior Active override and any unopened return with the toast's
+  // revision. Undo must never recreate an earlier wait or scheduled message.
+  function activeSnapshot(threadId: string) {
+    const row = readOne(threadId);
+    if (row && row.parkedAt == null && row.snoozedUntil === null && row.settledAt === null) return row;
+  }
+
+  function undoShelf(threadId: string, previousActive?: StoredLifecycleRow) {
+    if (!previousActive) return clear(threadId);
+    // A delayed open of the original return cannot acknowledge the restored one.
+    write(previousActive.returnToken ? { ...previousActive, returnToken: randomUUID() } : previousActive);
+  }
 
   // Hover cards resolve model names on every open. Share one catalog request
   // per environment and provider for a few minutes instead of refetching.
@@ -214,6 +227,7 @@ export function createServerHandlers(
     // old slot on wake, resume or Undo. Settle still unpins.
     async park({ threadId, expectedRevision }) {
       guards.check(threadId, expectedRevision);
+      const previousActive = activeSnapshot(threadId);
       write({
         threadId,
         parkedAt: Date.now(),
@@ -222,22 +236,30 @@ export function createServerHandlers(
         snoozedUntil: null,
         snoozedAt: null,
       });
-      return { ok: true, revision: guards.remember(threadId), reclaim: await reclaimShelvedThread(threadId) };
+      const revision = guards.remember(threadId, { previousActive });
+      return { ok: true, revision, reclaim: await reclaimShelvedThread(threadId) };
     },
     async resume({ threadId, expectedRevision, undo }) {
-      guards.check(threadId, expectedRevision);
-      write({
-        threadId,
-        returnToken: !undo && readOne(threadId)?.parkedAt != null ? randomUUID() : undefined,
-        settledAt: null,
-        settledOverride: "active",
-        snoozedUntil: null,
-        snoozedAt: null,
-      });
+      const previousActive = guards.check(threadId, expectedRevision);
+      const parked = readOne(threadId)?.parkedAt != null;
+      if (undo) {
+        if (!parked) throw new Error("This thread is no longer parked.");
+        undoShelf(threadId, previousActive);
+      } else {
+        write({
+          threadId,
+          returnToken: parked ? randomUUID() : undefined,
+          settledAt: null,
+          settledOverride: "active",
+          snoozedUntil: null,
+          snoozedAt: null,
+        });
+      }
       return { ok: true, revision: guards.remember(threadId) };
     },
     async snooze({ threadId, snoozedUntil, expectedRevision }) {
       guards.check(threadId, expectedRevision);
+      const previousActive = activeSnapshot(threadId);
       const now = Date.now();
       write({
         threadId,
@@ -247,13 +269,14 @@ export function createServerHandlers(
         snoozedAt: now,
       });
       // Capture the revision before cleanup yields to another shelf change.
-      return { ok: true, revision: guards.snoozeRevision(threadId), reclaim: await reclaimShelvedThread(threadId) };
+      const revision = guards.snoozeRevision(threadId, previousActive);
+      return { ok: true, revision, reclaim: await reclaimShelvedThread(threadId) };
     },
     async unsnooze({ threadId, expectedRevision, undo }) {
-      guards.check(threadId, expectedRevision);
+      const previousActive = guards.check(threadId, expectedRevision);
       if (readOne(threadId)?.snoozedUntil == null) throw new Error("This thread is no longer snoozed.");
       if (undo) {
-        clear(threadId);
+        undoShelf(threadId, previousActive);
       } else {
         write({
           threadId,

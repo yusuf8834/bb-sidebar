@@ -12,7 +12,7 @@
 
 ### Fixed
 
-- **Wake now**, **Resume** and **Un-settle** keep old threads out of Inactive until you open them. Pinned threads return to their original positions.
+- **Wake now**, **Resume** and **Un-settle** keep old threads out of Inactive until you open them. If you park or snooze one and choose **Undo**, it stays visible. Pinned threads return to their original positions.
 - The command palette can snooze or wake the open thread even when a project or machine filter hides it. Your filter stays in place.
 - Questions, unread failures and failed sends keep a thread in **Active**, even when it is old or the alert comes from a nested thread.
 - An old **Undo** or **Dismiss Woke marker** can no longer overwrite a newer shelf choice.

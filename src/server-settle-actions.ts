@@ -247,7 +247,7 @@ export function createServerSettleActions(
         }
       })();
       publishLifecycleChanges(restoring.map((thread) => thread.id));
-      const revision = lifecycle.guards.remember(threadId, new Set(tree.map((thread) => thread.id)));
+      const revision = lifecycle.guards.remember(threadId, { tree: new Set(tree.map((thread) => thread.id)) });
       await wakeAncestors(tree.find((thread) => thread.id === threadId)!, {
         threadsById: new Map(threads.map((thread) => [thread.id, thread])),
       });
