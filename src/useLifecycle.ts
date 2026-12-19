@@ -38,7 +38,7 @@ export interface SettleAnimation {
 }
 
 const noticeSeen = { decode: (stored: string | null) => stored === "true", encode: String };
-const randomNotice = "Settle animations are random by default. Choose one in Settings → BB Sidebar → Thread behavior.";
+const randomNotice = "Settle animations are random by default. Choose one in Settings → BB Sidebar → Appearance.";
 
 export interface LifecycleApi {
   shelfFor(thread: PluginSidebarThread): ThreadShelf;

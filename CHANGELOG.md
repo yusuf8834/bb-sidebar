@@ -4,7 +4,16 @@
 
 ### Added
 
-- **Play Settle animations with Reduce Motion** lets you turn on manual Settle effects for this device under **Settings → BB Sidebar → Thread behavior**. The switch is off by default, so the sidebar follows your system setting.
+- **Play Settle animations with Reduce Motion** lets you turn on manual Settle effects for this device under **Settings → BB Sidebar → Appearance**. The switch is off by default, so the sidebar follows your system setting.
+
+### Improved
+
+- With **Full cards** selected, turning on **Working shelf** shows the project-name option directly below that switch. **Thread display** and **Working shelf** no longer carry Experimental badges.
+- Find sidebar settings under **Appearance**, **Shelves**, **Automation**, **Child threads**, **Projects** and **This device**. Thread display and project stripe menus explain each choice. Snooze shortcuts are under **Shelves**.
+
+### Fixed
+
+- An invalid snooze shortcut or time limit no longer prevents unrelated settings from saving, even if you leave the page immediately.
 
 ## [0.3.26] - 2026-12-18
 

@@ -29,7 +29,7 @@ export function ProjectColorSetting({ projectId, projectIds }: { projectId: stri
   return (
     <SettingRow
       title="Color"
-      description="Used when Project colors is enabled. The automatic color stays the same when you rename the project."
+      description="Automatic colors stay the same after a rename."
       control={
         <div className="flex flex-wrap items-center justify-end gap-2">
           <input

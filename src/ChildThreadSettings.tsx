@@ -32,7 +32,6 @@ export function ChildThreadSettings({ draft, update, status }: SettingsDraftSect
       />
       <SwitchRow
         title="Show side chats as children"
-        description="List side chats under the thread they came from. Off hides them."
         checked={draft.showSideChatsAsChildren}
         onChange={(checked) => update("showSideChatsAsChildren", checked)}
       />
@@ -40,31 +39,19 @@ export function ChildThreadSettings({ draft, update, status }: SettingsDraftSect
         title="Order"
         description="Also used for subthreads in hover cards."
         control={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-1 max-w-[52cqw]">
             <SettingsSelect
-              aria-label="Child threads sort field"
+              label="Child threads sort field"
               value={draft.childSortField}
-              onChange={(event) => update("childSortField", event.target.value as ChildThreadSortField)}
-              className="w-36"
-            >
-              {CHILD_THREAD_SORT_FIELDS.map((field) => (
-                <option key={field} value={field}>
-                  {CHILD_SORT_FIELD_LABELS[field]}
-                </option>
-              ))}
-            </SettingsSelect>
+              options={CHILD_THREAD_SORT_FIELDS.map((key) => ({ key, title: CHILD_SORT_FIELD_LABELS[key] }))}
+              onChange={(value) => update("childSortField", value)}
+            />
             <SettingsSelect
-              aria-label="Child threads sort direction"
+              label="Child threads sort direction"
               value={draft.childSortDirection}
-              onChange={(event) => update("childSortDirection", event.target.value as ChildThreadSortDirection)}
-              className="w-32"
-            >
-              {CHILD_THREAD_SORT_DIRECTIONS.map((direction) => (
-                <option key={direction} value={direction}>
-                  {CHILD_SORT_DIRECTION_LABELS[direction]}
-                </option>
-              ))}
-            </SettingsSelect>
+              options={CHILD_THREAD_SORT_DIRECTIONS.map((key) => ({ key, title: CHILD_SORT_DIRECTION_LABELS[key] }))}
+              onChange={(value) => update("childSortDirection", value)}
+            />
           </div>
         }
       />
@@ -73,17 +60,11 @@ export function ChildThreadSettings({ draft, update, status }: SettingsDraftSect
         description="With provider icons, a parent's badge shows each agent once."
         control={
           <SettingsSelect
-            aria-label="Child thread icon"
+            label="Child thread icon"
             value={draft.childIconStyle}
-            onChange={(event) => update("childIconStyle", event.target.value as ChildThreadIconStyle)}
-            className="w-36"
-          >
-            {CHILD_THREAD_ICON_STYLES.map((style) => (
-              <option key={style} value={style}>
-                {CHILD_ICON_STYLE_LABELS[style]}
-              </option>
-            ))}
-          </SettingsSelect>
+            options={CHILD_THREAD_ICON_STYLES.map((key) => ({ key, title: CHILD_ICON_STYLE_LABELS[key] }))}
+            onChange={(value) => update("childIconStyle", value)}
+          />
         }
       />
     </SettingsSection>

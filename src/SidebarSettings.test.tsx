@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import "./test-app-setup";
 import { expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { deferred } from "./test-fixtures";
 import { renderSlot } from "./test-slot";
 import { SidebarSettings } from "./SidebarSettings";
 import { shouldAnimateSettle } from "./lib/settle/motion";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettingsValues } from "./sidebar-settings";
+
+Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
 
 const extraRpc = {
   listProjects: () => ({ projects: [] }),
@@ -178,23 +180,29 @@ it("keeps the typing debounce when an earlier settings save finishes", async () 
 it("replaces the compact switch with a thread display choice", async () => {
   const { store, writes } = renderSettings();
   const picker = await screen.findByRole("combobox", { name: "Thread display" });
-  const projectIconOnly = screen.getByRole("switch", { name: "Hide project names in compact cards" });
-  expect(projectIconOnly.getAttribute("aria-checked")).toBe("false");
+  const projectIconOnly = () => screen.queryByRole("switch", { name: "Hide project names in compact cards" });
+  expect(projectIconOnly()).toBeNull();
   expect(screen.queryByRole("switch", { name: "Compact working threads" })).toBeNull();
-  expect([...(picker as HTMLSelectElement).options].map((option) => option.textContent)).toEqual([
+  expect(picker).toHaveProperty("value", "full");
+  fireEvent.keyDown(picker, { key: "Enter" });
+  expect(screen.getAllByRole("option").map((option) => option.getAttribute("aria-label"))).toEqual([
     "Full cards",
     "Compact working threads",
     "Compact all threads",
   ]);
-  expect((picker as HTMLSelectElement).value).toBe("full");
-  fireEvent.change(picker, { target: { value: "compact-working" } });
+  expect(
+    screen.getByRole("option", { name: "Full cards", description: "Show each thread on three lines." }),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("option", { name: "Compact working threads" }));
+  expect(projectIconOnly()?.getAttribute("aria-checked")).toBe("false");
   await waitFor(() => expect(writes).toEqual([{ threadDisplay: "compact-working" }]));
   // The Compact all options appear only with that choice.
   expect(screen.queryByRole("switch", { name: "Keep pinned threads full" })).toBeNull();
-  fireEvent.change(picker, { target: { value: "compact-all" } });
+  fireEvent.keyDown(picker, { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "Compact all threads" }));
   fireEvent.click(await screen.findByRole("switch", { name: "Keep pinned threads full" }));
   fireEvent.click(screen.getByRole("switch", { name: "Keep woken threads full" }));
-  fireEvent.click(projectIconOnly);
+  fireEvent.click(projectIconOnly()!);
   await waitFor(() =>
     expect(store.settings).toMatchObject({
       threadDisplay: "compact-all",
@@ -216,7 +224,7 @@ it("offers archiving settled threads, off by default, with a validated day count
   expect(include.getAttribute("aria-checked")).toBe("false");
   expect(
     screen.getByText(
-      "Archive threads already settled longer than 30 days on the next check. Off, they wait 30 days from when you turned on archiving.",
+      "Count time already settled. Threads past 30 days may be archived at the next check. When off, the wait starts when you enable archiving.",
     ),
   ).toBeTruthy();
   const days = screen.getByLabelText("Days before auto-archive");
@@ -265,9 +273,10 @@ it("ignores a malformed Settle motion override", () => {
 
 it("defaults to Random and saves a fixed animation or Random as the preference", async () => {
   const { writes } = renderSettings();
-  const picker = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Settle animation" });
+  const picker = await screen.findByRole<HTMLButtonElement>("combobox", { name: "Settle animation" });
   expect(picker.value).toBe("random");
-  expect([...picker.options].map((option) => option.textContent)).toEqual([
+  fireEvent.keyDown(picker, { key: "Enter" });
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual([
     "Green sweep",
     "Ink check",
     "Pneumatic tube",
@@ -278,8 +287,87 @@ it("defaults to Random and saves a fixed animation or Random as the preference",
     "Heavenly paperwork",
     "Random",
   ]);
-  fireEvent.change(picker, { target: { value: "sweep" } });
+  fireEvent.click(screen.getByRole("option", { name: "Green sweep" }));
   await waitFor(() => expect(writes).toEqual([{ settleAnimation: "sweep" }]));
-  fireEvent.change(picker, { target: { value: "random" } });
+  fireEvent.keyDown(picker, { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "Random" }));
   await waitFor(() => expect(writes).toEqual([{ settleAnimation: "sweep" }, { settleAnimation: "random" }]));
+});
+
+it("keeps invalid shortcuts editable while saving unrelated changes, including on exit", async () => {
+  const { slot, writes } = renderSettings();
+  const shortcuts = await screen.findByLabelText("Snooze shortcuts");
+  vi.useFakeTimers();
+  fireEvent.click(screen.getByRole("switch", { name: "Show side chats as children" }));
+  fireEvent.change(shortcuts, { target: { value: "later" } });
+  await act(async () => vi.advanceTimersByTimeAsync(500));
+  expect(writes).toEqual([{ showSideChatsAsChildren: false }]);
+  expect(shortcuts).toHaveProperty("value", "later");
+  expect(shortcuts.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByRole("region", { name: "Child threads" }).textContent).toContain("Saved");
+  await slot.behavior.emitRealtime("sidebar-settings", {});
+  expect(shortcuts).toHaveProperty("value", "later");
+  fireEvent.change(shortcuts, { target: { value: "1h," + " ".repeat(500) + "2h" } });
+  expect(shortcuts.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(screen.getByRole("switch", { name: "Working shelf" }));
+  slot.lifecycle.unmount();
+  await act(async () => vi.runOnlyPendingTimersAsync());
+  expect(writes).toEqual([{ showSideChatsAsChildren: false }, { workingShelf: true }]);
+});
+
+it("holds each invalid rule until its own threshold is corrected", async () => {
+  const { writes } = renderSettings();
+  await screen.findByRole("switch", { name: "Settle quiet threads" });
+  vi.useFakeTimers();
+  const toggle = (name: string) => fireEvent.click(screen.getByRole("switch", { name }));
+  const edit = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  toggle("Settle quiet threads");
+  edit("Days before auto-settle", "91");
+  toggle("Archive settled threads");
+  toggle("Include threads already settled");
+  edit("Days before auto-archive", "0");
+  toggle("Keep unread threads in Active");
+  edit("Hours before inactive", "800");
+  toggle("Working shelf");
+  await act(async () => vi.advanceTimersByTimeAsync(500));
+  expect(writes).toEqual([{ workingShelf: true }]);
+  edit("Days before auto-settle", "10");
+  await act(async () => vi.advanceTimersByTimeAsync(500));
+  expect(writes).toEqual([{ workingShelf: true }, { autoSettleInactive: true, autoSettleAfterDays: 10 }]);
+  edit("Days before auto-archive", "20");
+  edit("Hours before inactive", "12");
+  await act(async () => vi.advanceTimersByTimeAsync(500));
+  expect(writes[2]).toEqual({
+    autoArchiveSettled: true,
+    autoArchiveIncludeSettled: true,
+    autoArchiveAfterDays: 20,
+    keepUnreadThreadsActive: false,
+    inactiveAfterHours: 12,
+  });
+});
+
+it("keeps the compact project-name switch with the Working shelf when full cards are selected", async () => {
+  const { writes } = renderSettings();
+  const working = await screen.findByRole("switch", { name: "Working shelf" });
+  const shelves = within(screen.getByRole("region", { name: "Shelves" }));
+  const appearance = within(screen.getByRole("region", { name: "Appearance" }));
+  const names = { name: "Hide project names in compact cards" };
+  fireEvent.click(working);
+  expect(appearance.queryByRole("switch", names)).toBeNull();
+  fireEvent.click(shelves.getByRole("switch", names));
+  await waitFor(() => expect(writes).toEqual([{ workingShelf: true, compactProjectIconOnly: true }]));
+  await waitFor(() => expect(shelves.getByRole("status").textContent).toBe("Saved"));
+  expect(appearance.getByRole("status").textContent).toBe("");
+  fireEvent.click(working);
+  expect(screen.queryByRole("switch", names)).toBeNull();
+  fireEvent.click(working);
+  expect(shelves.getByRole("switch", names).getAttribute("aria-checked")).toBe("true");
+
+  fireEvent.keyDown(appearance.getByRole("combobox", { name: "Thread display" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "Compact all threads" }));
+  expect(shelves.queryByRole("switch", names)).toBeNull();
+  const shared = appearance.getByRole("switch", names);
+  expect(shared.getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(working);
+  expect(appearance.getByRole("switch", names)).toBe(shared);
 });

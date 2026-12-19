@@ -141,3 +141,24 @@ for (const source of ["notice", "reader"]) {
     expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(current);
   });
 }
+
+test("compact options save despite invalid shortcuts and survive a reload", async ({ page, request }) => {
+  await reset(request);
+  await open(page);
+  await page.getByRole("button", { name: /^Settings \(/ }).click();
+  await page.getByRole("link", { name: "BB Sidebar", exact: true }).click();
+  const shortcuts = page.getByRole("textbox", { name: "Snooze shortcuts" });
+  await shortcuts.fill("invalid");
+  await expect(shortcuts).toHaveAttribute("aria-invalid", "true");
+  const appearance = page.getByRole("region", { name: "Appearance" });
+  const pinned = appearance.getByRole("switch", { name: "Keep pinned threads full" });
+  await expect(pinned).toHaveCount(0);
+  await appearance.getByRole("combobox", { name: "Thread display" }).click();
+  await page.getByRole("option", { name: "Compact all threads", exact: true }).click();
+  await pinned.click();
+  await expect.poll(async () => (await rpc(request, "getSidebarSettings")).keepPinnedThreadsFull).toBe(true);
+  await expect(shortcuts).toHaveValue("invalid");
+  await page.reload();
+  await expect(pinned).toBeChecked();
+  await expect(shortcuts).toHaveValue(fixture.defaultSettings.snoozePresets);
+});

@@ -1,47 +1,37 @@
-import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
+import { SettingsList, SettingsListItem, SETTINGS_INLINE_SELECT_CLASS } from "./components/SettingsList";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "./components/Select";
+import { Switch } from "./components/Switch";
 import { Icon } from "./components/Icon";
 import { cn } from "./lib/utils";
 import type { SidebarSettingsValues } from "./sidebar-settings-values";
 
-function settingsSectionId(title: string): string {
-  return `settings-${title.toLowerCase().replaceAll(" ", "-")}`;
-}
+export { SettingsListItem as SettingRow };
 
-/**
- * The settings page's building blocks, drawn after bb's own settings: a short
- * section title over a bordered card, and undivided rows with the label on
- * the left and the control on the right.
- */
 export function SettingsSection({
   title,
   status,
   children,
+  dividers,
 }: {
   title: string;
-  /** Save feedback for the change just made in this section. */
   status?: SaveStatus;
   children: ReactNode;
+  dividers?: boolean;
 }) {
-  const id = settingsSectionId(title);
+  const id = `settings-${title.toLowerCase().replaceAll(" ", "-")}`;
   return (
-    <section id={id} aria-labelledby={`${id}-heading`}>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 id={`${id}-heading`} className="text-sm font-medium text-foreground">
+    <section id={id} aria-labelledby={`${id}-heading`} className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={`${id}-heading`} className="text-sm font-semibold text-foreground">
           {title}
         </h2>
         <SaveIndicator status={status} />
       </div>
-      <div className="rounded-lg border border-border bg-card py-1.5">{children}</div>
+      <SettingsList label={`${title} settings`} dividers={dividers}>
+        {children}
+      </SettingsList>
     </section>
-  );
-}
-
-export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="mt-2 border-t border-border pt-3 first:mt-0 first:border-t-0 first:pt-1">
-      <h3 className="px-4 pb-1 text-xs font-medium text-muted-foreground">{title}</h3>
-      {children}
-    </div>
   );
 }
 
@@ -91,117 +81,113 @@ function SaveIndicator({ status }: { status: SaveStatus | undefined }) {
   );
 }
 
-/**
- * One setting. `control` sits on the right; `children` render below the
- * label at full width, for a dependent value or a larger editor.
- */
-export function SettingRow({
-  title,
-  description,
-  control,
-  children,
-  experimental = false,
-}: {
-  title: ReactNode;
-  description?: ReactNode;
-  control?: ReactNode;
-  children?: ReactNode;
-  experimental?: boolean;
-}) {
-  return (
-    <div className="px-4 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0 flex-1 basis-48">
-          <p className="flex flex-wrap items-center gap-2 text-sm text-foreground">
-            {title}
-            {experimental ? (
-              <span className="rounded border border-border px-1.5 py-0.5 text-2xs font-normal text-muted-foreground">
-                Experimental
-              </span>
-            ) : null}
-          </p>
-          {description ? <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{description}</p> : null}
-        </div>
-        {control ? <div className="shrink-0">{control}</div> : null}
-      </div>
-      {children ? <div className="mt-2">{children}</div> : null}
-    </div>
-  );
-}
-
-function Switch({
-  checked,
-  disabled,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  disabled?: boolean;
-  label: string;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-150 motion-reduce:transition-none",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        "disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "bg-primary" : "bg-input",
-      )}
-    >
-      <span
-        className={cn(
-          "absolute left-0.5 size-4 rounded-full bg-background shadow-sm transition-transform duration-150 motion-reduce:transition-none",
-          checked ? "translate-x-4" : "translate-x-0",
-        )}
-      />
-    </button>
-  );
-}
-
-/** A setting turned on and off by a switch, which the row's title names. */
 export function SwitchRow({
   checked,
   onChange,
   ...row
-}: Omit<ComponentProps<typeof SettingRow>, "title" | "control"> & {
+}: Omit<ComponentProps<typeof SettingsListItem>, "title" | "control"> & {
   title: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
-  return <SettingRow {...row} control={<Switch label={row.title} checked={checked} onChange={onChange} />} />;
-}
-
-/**
- * A native select, kept for its keyboard and screen-reader behaviour, styled
- * like bb's dropdown buttons. `className` sizes the wrapper.
- */
-export function SettingsSelect({ className, ...props }: ComponentProps<"select">) {
   return (
-    <span className={cn("relative inline-flex w-40", className)}>
-      <select
-        {...props}
-        className="h-8 w-full appearance-none truncate rounded-md border border-border bg-background pl-2.5 pr-7 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-      />
-      <Icon
-        name="ChevronDown"
-        aria-hidden
-        className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-      />
-    </span>
+    <SettingsListItem
+      {...row}
+      control={<Switch aria-label={row.title} checked={checked} onCheckedChange={onChange} />}
+    />
   );
 }
 
-/** "After [12] hours without activity", with its range error underneath. */
+export function CompactProjectNames({ draft, update }: Pick<SettingsDraftSectionProps, "draft" | "update">) {
+  return (
+    <SwitchRow
+      title="Hide project names in compact cards"
+      description="Hover over a project icon to see its name."
+      checked={draft.compactProjectIconOnly}
+      onChange={(checked) => update("compactProjectIconOnly", checked)}
+    />
+  );
+}
+
+interface SettingsSelectProps<Key extends string> {
+  label: string;
+  options: { key: Key; title: string; description?: string }[];
+  value: Key;
+  onChange: (key: Key) => void;
+}
+
+export function SettingsSelect<Key extends string>({ label, options, value, onChange }: SettingsSelectProps<Key>) {
+  const selected = options.find((option) => option.key === value);
+  const id = useId();
+  return (
+    <Select
+      value={value}
+      onValueChange={(key) => {
+        const option = options.find((item) => item.key === key);
+        if (option) onChange(option.key);
+      }}
+    >
+      <SelectTrigger
+        aria-label={label}
+        aria-describedby={id}
+        value={value}
+        className={cn(SETTINGS_INLINE_SELECT_CLASS, "max-w-[min(15rem,48cqw)]")}
+      >
+        <span id={id} className="truncate">
+          {selected?.title}
+        </span>
+      </SelectTrigger>
+      <SelectContent align="end" className="max-w-[calc(100vw-2rem)]">
+        {options.map((option, index) => (
+          <SelectItem
+            key={option.key}
+            value={option.key}
+            textValue={option.title}
+            aria-labelledby={undefined}
+            aria-label={option.title}
+            aria-describedby={option.description ? `${id}-description-${index}` : undefined}
+            className={option.description ? "w-72 max-w-full" : undefined}
+          >
+            {option.description ? (
+              <span className="flex min-w-0 flex-col">
+                <span className="font-medium">{option.title}</span>
+                <span
+                  id={`${id}-description-${index}`}
+                  className="whitespace-normal break-words text-xs text-muted-foreground"
+                >
+                  {option.description}
+                </span>
+              </span>
+            ) : (
+              option.title
+            )}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+// bb 0.52.0 settings-choice-dropdown, adapted to the sidebar's vendored
+// Select so described options use the same keyboard and portal behavior.
+export function ChoiceDropdownSetting<Key extends string>({
+  title,
+  children,
+  ...select
+}: SettingsSelectProps<Key> & {
+  title?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <SettingsListItem title={title ?? select.label} control={<SettingsSelect {...select} />}>
+      {children}
+    </SettingsListItem>
+  );
+}
+
 export function InlineNumber({
   label,
-  prefix,
+  title,
   suffix,
   value,
   min,
@@ -211,7 +197,7 @@ export function InlineNumber({
   onChange,
 }: {
   label: string;
-  prefix: string;
+  title: string;
   suffix: string;
   value: number;
   min: number;
@@ -221,28 +207,32 @@ export function InlineNumber({
   onChange: (value: number) => void;
 }) {
   return (
-    <div>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span>{prefix}</span>
-        <input
-          type="number"
-          aria-label={label}
-          min={min}
-          max={max}
-          value={Number.isNaN(value) ? "" : value}
-          aria-invalid={!valid}
-          aria-describedby={valid ? undefined : errorId}
-          onChange={(event) => onChange(Number(event.target.value))}
-          className="h-7 w-16 rounded-md border border-border bg-background px-2 text-right text-sm tabular-nums text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-[invalid=true]:border-destructive"
-        />
-        <span>{suffix}</span>
-      </div>
-      {valid ? null : (
-        <p id={errorId} className="mt-1 text-2xs text-destructive">
-          Enter a whole number from {min} to {max}.
-        </p>
-      )}
-    </div>
+    <SettingsListItem
+      title={title}
+      error={
+        valid ? null : (
+          <span id={errorId}>
+            Enter a whole number from {min} to {max}.
+          </span>
+        )
+      }
+      control={
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="number"
+            aria-label={label}
+            min={min}
+            max={max}
+            value={Number.isNaN(value) ? "" : value}
+            aria-invalid={!valid}
+            aria-describedby={valid ? undefined : errorId}
+            onChange={(event) => onChange(event.target.valueAsNumber)}
+            className="h-7 w-16 rounded-md border border-border bg-background px-2 text-right text-sm tabular-nums text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-[invalid=true]:border-destructive"
+          />
+          <span>{suffix}</span>
+        </div>
+      }
+    />
   );
 }
 

@@ -9,9 +9,11 @@ import {
   DEFAULT_SIDEBAR_SETTINGS,
   type SidebarSettingsValues,
 } from "./sidebar-settings";
-import { SidebarLayoutSettings } from "./SidebarLayoutSettings";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { ProjectAppearanceSection } from "./ProjectAppearanceSection";
-import { ThreadBehaviorSettings } from "./ThreadBehaviorSettings";
+import { AutomationSettings } from "./AutomationSettings";
+import { ShelfSettings } from "./ShelfSettings";
+import { SettingsList, SettingsListMessage } from "./components/SettingsList";
 import { useSettleMotionOverride } from "./lib/settle/motion";
 import { ChildThreadSettings } from "./ChildThreadSettings";
 import { DeviceSettings } from "./DeviceSettings";
@@ -28,38 +30,54 @@ const SAVED_VISIBLE_MS = 2_000;
 
 /** The section each setting lives in, so its save feedback shows there. */
 const SECTION_BY_SETTING: Record<keyof SidebarSettingsValues, string> = {
-  inactiveThreadsEnabled: "Sidebar layout",
-  inactiveAfterHours: "Sidebar layout",
-  keepUnreadThreadsActive: "Sidebar layout",
-  settleAnimation: "Thread behavior",
-  snoozePresets: "Thread behavior",
-  autoSettleInactive: "Thread behavior",
-  autoSettleAfterDays: "Thread behavior",
-  autoSettleOnMerge: "Thread behavior",
-  autoArchiveSettled: "Thread behavior",
-  autoArchiveAfterDays: "Thread behavior",
-  autoArchiveIncludeSettled: "Thread behavior",
+  inactiveThreadsEnabled: "Shelves",
+  inactiveAfterHours: "Shelves",
+  keepUnreadThreadsActive: "Shelves",
+  settleAnimation: "Appearance",
+  snoozePresets: "Shelves",
+  autoSettleInactive: "Automation",
+  autoSettleAfterDays: "Automation",
+  autoSettleOnMerge: "Automation",
+  autoArchiveSettled: "Automation",
+  autoArchiveAfterDays: "Automation",
+  autoArchiveIncludeSettled: "Automation",
   showRunningChildrenWhenCollapsed: "Child threads",
   showSideChatsAsChildren: "Child threads",
   childSortField: "Child threads",
   childSortDirection: "Child threads",
   childIconStyle: "Child threads",
-  threadDisplay: "Sidebar layout",
-  compactProjectIconOnly: "Sidebar layout",
-  keepPinnedThreadsFull: "Sidebar layout",
-  keepWokeThreadsFull: "Sidebar layout",
-  compactWorkingThreads: "Sidebar layout",
-  workingShelf: "Sidebar layout",
-  dockShelves: "Sidebar layout",
-  projectColorsEnabled: "Project appearance",
-  projectColorDisplay: "Project appearance",
+  threadDisplay: "Appearance",
+  compactProjectIconOnly: "Appearance",
+  keepPinnedThreadsFull: "Appearance",
+  keepWokeThreadsFull: "Appearance",
+  compactWorkingThreads: "Appearance",
+  workingShelf: "Shelves",
+  dockShelves: "Shelves",
+  projectColorsEnabled: "Projects",
+  projectColorDisplay: "Projects",
 };
 
-const validDraft = (value: SidebarSettingsValues) =>
-  configuredSnoozePresetError(value.snoozePresets) === null &&
-  (!value.inactiveThreadsEnabled || isValidInactiveAfterHours(value.inactiveAfterHours)) &&
-  (!value.autoSettleInactive || isValidAutoSettleAfterDays(value.autoSettleAfterDays)) &&
-  (!value.autoArchiveSettled || isValidAutoArchiveAfterDays(value.autoArchiveAfterDays));
+// Keep a rule and its dependent edits together. Enabling it with a stale
+// threshold could settle or archive threads before the user corrects it.
+function savableFields(draft: SidebarSettingsValues, dirty: Map<keyof SidebarSettingsValues, number>) {
+  const fields = new Map(dirty);
+  if (configuredSnoozePresetError(draft.snoozePresets)) fields.delete("snoozePresets");
+  if (draft.inactiveThreadsEnabled && !isValidInactiveAfterHours(draft.inactiveAfterHours)) {
+    fields.delete("inactiveThreadsEnabled");
+    fields.delete("inactiveAfterHours");
+    fields.delete("keepUnreadThreadsActive");
+  }
+  if (draft.autoSettleInactive && !isValidAutoSettleAfterDays(draft.autoSettleAfterDays)) {
+    fields.delete("autoSettleInactive");
+    fields.delete("autoSettleAfterDays");
+  }
+  if (draft.autoArchiveSettled && !isValidAutoArchiveAfterDays(draft.autoArchiveAfterDays)) {
+    fields.delete("autoArchiveSettled");
+    fields.delete("autoArchiveAfterDays");
+    fields.delete("autoArchiveIncludeSettled");
+  }
+  return fields;
+}
 
 /**
  * The plugin's settings page. Every change saves on its own, as bb's own
@@ -72,9 +90,7 @@ export function SidebarSettings() {
   const initialSettings = cachedSidebarSettings(rpc);
   const [saved, setSaved] = useState<SidebarSettingsValues>(initialSettings ?? DEFAULT_SIDEBAR_SETTINGS);
   const [draft, setDraft] = useState<SidebarSettingsValues>(initialSettings ?? DEFAULT_SIDEBAR_SETTINGS);
-  const savedRef = useRef(saved);
   const draftRef = useRef(draft);
-  savedRef.current = saved;
   draftRef.current = draft;
   const savingRef = useRef(false);
   const mounted = useRef(true);
@@ -86,7 +102,6 @@ export function SidebarSettings() {
     return { ...incoming, ...local };
   };
   const [loading, setLoading] = useState(initialSettings === null);
-  const changedSectionRef = useRef<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<{
     section: string;
     status: SaveStatus;
@@ -112,7 +127,6 @@ export function SidebarSettings() {
       const result = await rpc.call("getSidebarSettings", {});
       if (seq !== loadRequestSeq.current) return;
       const cached = cacheSidebarSettings(rpc, result);
-      savedRef.current = cached;
       draftRef.current = mergeUnedited(cached);
       setSaved(cached);
       setDraft(draftRef.current);
@@ -131,17 +145,16 @@ export function SidebarSettings() {
     void load();
   });
 
-  const dirty = dirtyFields.current.size > 0;
   const inactiveHoursValid = isValidInactiveAfterHours(draft.inactiveAfterHours);
   const autoSettleDaysValid = isValidAutoSettleAfterDays(draft.autoSettleAfterDays);
   const autoArchiveDaysValid = isValidAutoArchiveAfterDays(draft.autoArchiveAfterDays);
   const snoozePresetsError = configuredSnoozePresetError(draft.snoozePresets);
-  const hasValidationError = !validDraft(draft);
   const snoozePreview = snoozePresetsError
     ? []
     : parseConfiguredSnoozePresets(draft.snoozePresets).map((preset) => preset.label);
   const update = <Key extends keyof SidebarSettingsValues>(key: Key, value: SidebarSettingsValues[Key]) => {
-    changedSectionRef.current = SECTION_BY_SETTING[key];
+    // Keep the last edit last, so feedback follows the newest field actually sent.
+    dirtyFields.current.delete(key);
     dirtyFields.current.set(key, ++editVersion.current);
     setDraft((current) => {
       const next = { ...current, [key]: value };
@@ -157,9 +170,15 @@ export function SidebarSettings() {
       // Mounted edits keep the ordinary debounce after each reply. Once the
       // page unmounts, drain queued edits here: its effects can no longer save them.
       // Patch only dirty fields so other clients' edits survive.
-      while (dirtyFields.current.size && validDraft(draftRef.current)) {
-        const sentVersions = new Map(dirtyFields.current);
+      while (dirtyFields.current.size) {
+        const sentVersions = savableFields(draftRef.current, dirtyFields.current);
+        const lastKey = [...sentVersions.keys()].at(-1);
+        if (!lastKey) break;
         const sent = { ...draftRef.current };
+        const section =
+          lastKey === "compactProjectIconOnly" && sent.threadDisplay === "full"
+            ? "Shelves"
+            : SECTION_BY_SETTING[lastKey];
         if (!isValidInactiveAfterHours(sent.inactiveAfterHours))
           sent.inactiveAfterHours = DEFAULT_SIDEBAR_SETTINGS.inactiveAfterHours;
         if (!isValidAutoSettleAfterDays(sent.autoSettleAfterDays))
@@ -168,24 +187,22 @@ export function SidebarSettings() {
           sent.autoArchiveAfterDays = DEFAULT_SIDEBAR_SETTINGS.autoArchiveAfterDays;
         const patch = Object.fromEntries([...sentVersions.keys()].map((key) => [key, sent[key]]));
         loadRequestSeq.current += 1;
-        const section = changedSectionRef.current;
-        if (section && mounted.current) setSaveFeedback({ section, status: "saving" });
+        if (mounted.current) setSaveFeedback({ section, status: "saving" });
         try {
           const result = await rpc.call("updateSidebarSettings", patch);
           const cached = cacheSidebarSettings(rpc, result);
           for (const [key, version] of sentVersions) {
             if (dirtyFields.current.get(key) === version) dirtyFields.current.delete(key);
           }
-          savedRef.current = cached;
           draftRef.current = mergeUnedited(cached);
           if (mounted.current) {
             setSaved(cached);
             setDraft(draftRef.current);
-            if (section) setSaveFeedback({ section, status: "saved" });
+            setSaveFeedback({ section, status: "saved" });
             break;
           }
         } catch (error) {
-          if (section && mounted.current) setSaveFeedback({ section, status: "error" });
+          if (mounted.current) setSaveFeedback({ section, status: "error" });
           toast.error("Could not save sidebar settings", { description: errorDetail(error) });
           break;
         }
@@ -200,7 +217,7 @@ export function SidebarSettings() {
   };
   const saveRef = useRef(save);
   saveRef.current = save;
-  const pendingSave = !loading && dirty && !hasValidationError;
+  const pendingSave = !loading && savableFields(draft, dirtyFields.current).size > 0;
   const pendingSaveRef = useRef(pendingSave);
   pendingSaveRef.current = pendingSave;
 
@@ -220,40 +237,41 @@ export function SidebarSettings() {
 
   if (loading) {
     return (
-      <div className="max-w-3xl rounded-lg border border-border px-4 py-8 text-center text-sm text-muted-foreground">
-        Loading settings...
-      </div>
+      <SettingsList>
+        <SettingsListMessage>Loading settings…</SettingsListMessage>
+      </SettingsList>
     );
   }
 
   return (
-    <div className="max-w-3xl space-y-8 pb-4">
-      <SidebarLayoutSettings
+    <div className="max-w-3xl space-y-6 pb-4">
+      <AppearanceSettings
         draft={draft}
         update={update}
-        status={statusFor("Sidebar layout")}
-        inactiveHoursValid={inactiveHoursValid}
-      />
-
-      <ProjectAppearanceSection draft={draft} update={update} status={statusFor("Project appearance")} />
-
-      <ThreadBehaviorSettings
-        draft={draft}
-        update={update}
-        status={statusFor("Thread behavior")}
+        status={statusFor("Appearance")}
         settleWithReducedMotion={settleMotion.enabled}
         onSettleMotionChange={(value) => {
           const saved = settleMotion.save(value);
-          setSaveFeedback({ section: "Thread behavior", status: saved ? "saved" : "error" });
+          setSaveFeedback({ section: "Appearance", status: saved ? "saved" : "error" });
         }}
-        autoSettleDaysValid={autoSettleDaysValid}
-        autoArchiveDaysValid={autoArchiveDaysValid}
+      />
+      <ShelfSettings
+        draft={draft}
+        update={update}
+        status={statusFor("Shelves")}
+        inactiveHoursValid={inactiveHoursValid}
         snoozePresetsError={snoozePresetsError}
         snoozePreview={snoozePreview}
       />
-
+      <AutomationSettings
+        draft={draft}
+        update={update}
+        status={statusFor("Automation")}
+        autoSettleDaysValid={autoSettleDaysValid}
+        autoArchiveDaysValid={autoArchiveDaysValid}
+      />
       <ChildThreadSettings draft={draft} update={update} status={statusFor("Child threads")} />
-
+      <ProjectAppearanceSection draft={draft} update={update} status={statusFor("Projects")} />
       <DeviceSettings
         status={statusFor("This device")}
         onSaved={() => setSaveFeedback({ section: "This device", status: "saved" })}

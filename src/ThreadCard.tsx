@@ -79,7 +79,7 @@ export function ThreadCard({
   childrenExpanded: boolean;
   showRunningChildrenWhenCollapsed: boolean;
   reorder?: ThreadReorderControls;
-  /** Experimental: show threads with live work as a single line. */
+  /** Show threads with live work as a single line. */
   compactWhenWorking?: boolean;
   /** Compact all threads: one line regardless of work, woke state included. */
   compactAlways?: boolean;
