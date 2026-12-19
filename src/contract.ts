@@ -440,15 +440,6 @@ export const bbSidebarRpcContract = defineRpcContract({
       .strict(),
     output: z.object({ ok: z.literal(true) }).strict(),
   },
-  removeProject: {
-    input: z
-      .object({
-        projectId: projectIdSchema,
-        confirmation: z.string().max(500),
-      })
-      .strict(),
-    output: z.object({ ok: z.literal(true) }).strict(),
-  },
   searchProjectIconFiles: {
     input: z
       .object({

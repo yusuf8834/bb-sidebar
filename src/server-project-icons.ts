@@ -408,5 +408,5 @@ export function createServerProjectIcons(ctx: ServerContext) {
     "listProjectIconSettings" | "searchProjectIconFiles" | "setProjectIcon" | "uploadProjectIcon"
   >;
 
-  return { resolveProjectIcon, clearProjectIconCache, defaultProjectHostIds, handlers };
+  return { resolveProjectIcon, defaultProjectHostIds, handlers };
 }

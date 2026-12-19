@@ -1,10 +1,10 @@
 import type { ServerContext, ServerHandlers } from "./server-context";
 import type { createServerProjectIcons } from "./server-project-icons";
 import { PROJECT_ICONS_CHANNEL } from "./contract";
-import { PROJECT_COLORS_TAG, PROJECTS_TAG } from "./rpc-tags";
+import { PROJECTS_TAG } from "./rpc-tags";
 
 export function createServerProjectManagement(ctx: ServerContext, icons: ReturnType<typeof createServerProjectIcons>) {
-  const { defaultProjectHostIds, clearProjectIconCache } = icons;
+  const { defaultProjectHostIds } = icons;
 
   const handlers = {
     async listProjects() {
@@ -44,30 +44,7 @@ export function createServerProjectManagement(ctx: ServerContext, icons: ReturnT
       ctx.bb.realtime.publish(PROJECT_ICONS_CHANNEL, { projectId });
       return { ok: true as const };
     },
-    async removeProject({ projectId, confirmation }) {
-      const project = await ctx.bb.sdk.projects.get({ projectId });
-      if (project.kind !== "standard") {
-        throw new Error("Personal projects cannot be removed");
-      }
-      if (confirmation !== project.name) {
-        throw new Error("Enter the project name exactly as shown");
-      }
-      await ctx.bb.sdk.projects.delete({ projectId });
-      ctx.db.transaction(() => {
-        ctx.db.prepare("DELETE FROM project_colors WHERE project_id = ?").run(projectId);
-        ctx.db.prepare(`DELETE FROM project_icons WHERE project_id = ?`).run(projectId);
-        ctx.db.prepare(`DELETE FROM project_icon_uploads WHERE project_id = ?`).run(projectId);
-      })();
-      defaultProjectHostIds.delete(projectId);
-      clearProjectIconCache(projectId);
-      ctx.bb.realtime.publish(PROJECT_ICONS_CHANNEL, { projectId });
-      ctx.bb.rpc.experimental_invalidate([PROJECTS_TAG, PROJECT_COLORS_TAG]);
-      return { ok: true as const };
-    },
-  } satisfies Pick<
-    ServerHandlers,
-    "listProjects" | "renameProject" | "projectPathHosts" | "addProjectPath" | "removeProject"
-  >;
+  } satisfies Pick<ServerHandlers, "listProjects" | "renameProject" | "projectPathHosts" | "addProjectPath">;
 
   return { handlers };
 }

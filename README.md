@@ -27,7 +27,7 @@ A stable thread list for [bb](https://github.com/get-bb/bb). Threads stay where 
 - A Clean button in Settled that previews and closes live terminals and verified thread-owned listening ports, while protecting Active and Working threads
 - Configurable inactive-thread and automatic cleanup rules
 - Native bb navigation, split, rename, archive, and delete flows
-- Project submenu on thread cards for settings, rename, local paths, and removal
+- Use the Project submenu on a thread card to rename a project, add a local path, or open bb’s **Project settings** to remove the project
 - Regenerate a thread title with bb's title generation and the AI service selected for thread titles
 - Name threads bb left untitled, such as those whose first prompt is shorter than five words, with up to three background attempts
 
