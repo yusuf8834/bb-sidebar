@@ -283,3 +283,55 @@ it("defaults to Random and saves a fixed animation or Random as the preference",
   fireEvent.change(picker, { target: { value: "random" } });
   await waitFor(() => expect(writes).toEqual([{ settleAnimation: "sweep" }, { settleAnimation: "random" }]));
 });
+
+it("keeps invalid shortcuts editable while saving unrelated changes, including on exit", async () => {
+  const { slot, writes } = renderSettings();
+  const shortcuts = await screen.findByLabelText("Snooze shortcuts");
+  vi.useFakeTimers();
+  fireEvent.click(screen.getByRole("switch", { name: "Show side chats as children" }));
+  fireEvent.change(shortcuts, { target: { value: "later" } });
+  await act(async () => vi.advanceTimersByTimeAsync(500));
+  expect(writes).toEqual([{ showSideChatsAsChildren: false }]);
+  expect(shortcuts).toHaveProperty("value", "later");
+  expect(shortcuts.getAttribute("aria-invalid")).toBe("true");
+  expect(screen.getByRole("region", { name: "Child threads" }).textContent).toContain("Saved");
+  await slot.behavior.emitRealtime("sidebar-settings", {});
+  expect(shortcuts).toHaveProperty("value", "later");
+  fireEvent.change(shortcuts, { target: { value: "1h," + " ".repeat(500) + "2h" } });
+  expect(shortcuts.getAttribute("aria-invalid")).toBe("true");
+  fireEvent.click(screen.getByRole("switch", { name: "Working shelf" }));
+  slot.lifecycle.unmount();
+  await act(async () => vi.runOnlyPendingTimersAsync());
+  expect(writes).toEqual([{ showSideChatsAsChildren: false }, { workingShelf: true }]);
+});
+
+it("holds each invalid rule until its own threshold is corrected", async () => {
+  const { writes } = renderSettings();
+  await screen.findByRole("switch", { name: "Settle quiet threads" });
+  vi.useFakeTimers();
+  const toggle = (name: string) => fireEvent.click(screen.getByRole("switch", { name }));
+  const edit = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  toggle("Settle quiet threads");
+  edit("Days before auto-settle", "91");
+  toggle("Archive settled threads");
+  toggle("Include threads already settled");
+  edit("Days before auto-archive", "0");
+  toggle("Keep unread threads in Active");
+  edit("Hours before inactive", "800");
+  toggle("Working shelf");
+  await act(async () => vi.advanceTimersByTimeAsync(500));
+  expect(writes).toEqual([{ workingShelf: true }]);
+  edit("Days before auto-settle", "10");
+  await act(async () => vi.advanceTimersByTimeAsync(500));
+  expect(writes).toEqual([{ workingShelf: true }, { autoSettleInactive: true, autoSettleAfterDays: 10 }]);
+  edit("Days before auto-archive", "20");
+  edit("Hours before inactive", "12");
+  await act(async () => vi.advanceTimersByTimeAsync(500));
+  expect(writes[2]).toEqual({
+    autoArchiveSettled: true,
+    autoArchiveIncludeSettled: true,
+    autoArchiveAfterDays: 20,
+    keepUnreadThreadsActive: false,
+    inactiveAfterHours: 12,
+  });
+});

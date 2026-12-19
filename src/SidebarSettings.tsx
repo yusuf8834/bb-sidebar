@@ -55,11 +55,27 @@ const SECTION_BY_SETTING: Record<keyof SidebarSettingsValues, string> = {
   projectColorDisplay: "Project appearance",
 };
 
-const validDraft = (value: SidebarSettingsValues) =>
-  configuredSnoozePresetError(value.snoozePresets) === null &&
-  (!value.inactiveThreadsEnabled || isValidInactiveAfterHours(value.inactiveAfterHours)) &&
-  (!value.autoSettleInactive || isValidAutoSettleAfterDays(value.autoSettleAfterDays)) &&
-  (!value.autoArchiveSettled || isValidAutoArchiveAfterDays(value.autoArchiveAfterDays));
+// Keep a rule and its dependent edits together. Enabling it with a stale
+// threshold could settle or archive threads before the user corrects it.
+function savableFields(draft: SidebarSettingsValues, dirty: Map<keyof SidebarSettingsValues, number>) {
+  const fields = new Map(dirty);
+  if (configuredSnoozePresetError(draft.snoozePresets)) fields.delete("snoozePresets");
+  if (draft.inactiveThreadsEnabled && !isValidInactiveAfterHours(draft.inactiveAfterHours)) {
+    fields.delete("inactiveThreadsEnabled");
+    fields.delete("inactiveAfterHours");
+    fields.delete("keepUnreadThreadsActive");
+  }
+  if (draft.autoSettleInactive && !isValidAutoSettleAfterDays(draft.autoSettleAfterDays)) {
+    fields.delete("autoSettleInactive");
+    fields.delete("autoSettleAfterDays");
+  }
+  if (draft.autoArchiveSettled && !isValidAutoArchiveAfterDays(draft.autoArchiveAfterDays)) {
+    fields.delete("autoArchiveSettled");
+    fields.delete("autoArchiveAfterDays");
+    fields.delete("autoArchiveIncludeSettled");
+  }
+  return fields;
+}
 
 /**
  * The plugin's settings page. Every change saves on its own, as bb's own
@@ -86,7 +102,6 @@ export function SidebarSettings() {
     return { ...incoming, ...local };
   };
   const [loading, setLoading] = useState(initialSettings === null);
-  const changedSectionRef = useRef<string | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<{
     section: string;
     status: SaveStatus;
@@ -131,17 +146,16 @@ export function SidebarSettings() {
     void load();
   });
 
-  const dirty = dirtyFields.current.size > 0;
   const inactiveHoursValid = isValidInactiveAfterHours(draft.inactiveAfterHours);
   const autoSettleDaysValid = isValidAutoSettleAfterDays(draft.autoSettleAfterDays);
   const autoArchiveDaysValid = isValidAutoArchiveAfterDays(draft.autoArchiveAfterDays);
   const snoozePresetsError = configuredSnoozePresetError(draft.snoozePresets);
-  const hasValidationError = !validDraft(draft);
   const snoozePreview = snoozePresetsError
     ? []
     : parseConfiguredSnoozePresets(draft.snoozePresets).map((preset) => preset.label);
   const update = <Key extends keyof SidebarSettingsValues>(key: Key, value: SidebarSettingsValues[Key]) => {
-    changedSectionRef.current = SECTION_BY_SETTING[key];
+    // Keep the last edit last, so feedback follows the newest field actually sent.
+    dirtyFields.current.delete(key);
     dirtyFields.current.set(key, ++editVersion.current);
     setDraft((current) => {
       const next = { ...current, [key]: value };
@@ -157,8 +171,11 @@ export function SidebarSettings() {
       // Mounted edits keep the ordinary debounce after each reply. Once the
       // page unmounts, drain queued edits here: its effects can no longer save them.
       // Patch only dirty fields so other clients' edits survive.
-      while (dirtyFields.current.size && validDraft(draftRef.current)) {
-        const sentVersions = new Map(dirtyFields.current);
+      while (dirtyFields.current.size) {
+        const sentVersions = savableFields(draftRef.current, dirtyFields.current);
+        const lastKey = [...sentVersions.keys()].at(-1);
+        if (!lastKey) break;
+        const section = SECTION_BY_SETTING[lastKey];
         const sent = { ...draftRef.current };
         if (!isValidInactiveAfterHours(sent.inactiveAfterHours))
           sent.inactiveAfterHours = DEFAULT_SIDEBAR_SETTINGS.inactiveAfterHours;
@@ -168,8 +185,7 @@ export function SidebarSettings() {
           sent.autoArchiveAfterDays = DEFAULT_SIDEBAR_SETTINGS.autoArchiveAfterDays;
         const patch = Object.fromEntries([...sentVersions.keys()].map((key) => [key, sent[key]]));
         loadRequestSeq.current += 1;
-        const section = changedSectionRef.current;
-        if (section && mounted.current) setSaveFeedback({ section, status: "saving" });
+        if (mounted.current) setSaveFeedback({ section, status: "saving" });
         try {
           const result = await rpc.call("updateSidebarSettings", patch);
           const cached = cacheSidebarSettings(rpc, result);
@@ -181,11 +197,11 @@ export function SidebarSettings() {
           if (mounted.current) {
             setSaved(cached);
             setDraft(draftRef.current);
-            if (section) setSaveFeedback({ section, status: "saved" });
+            setSaveFeedback({ section, status: "saved" });
             break;
           }
         } catch (error) {
-          if (section && mounted.current) setSaveFeedback({ section, status: "error" });
+          if (mounted.current) setSaveFeedback({ section, status: "error" });
           toast.error("Could not save sidebar settings", { description: errorDetail(error) });
           break;
         }
@@ -200,7 +216,7 @@ export function SidebarSettings() {
   };
   const saveRef = useRef(save);
   saveRef.current = save;
-  const pendingSave = !loading && dirty && !hasValidationError;
+  const pendingSave = !loading && savableFields(draft, dirtyFields.current).size > 0;
   const pendingSaveRef = useRef(pendingSave);
   pendingSaveRef.current = pendingSave;
 

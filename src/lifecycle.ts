@@ -268,6 +268,7 @@ export type ConfiguredSnoozePreset = {
 } & ({ durationMs: number } | { calendar: CalendarSnoozeDay; hour: number; minute: number });
 
 export function configuredSnoozePresetError(configured: string): string | null {
+  if (configured.trim().length > 500) return "Use at most 500 characters for snooze shortcuts.";
   const entries = configured
     .split(",")
     .map((part) => part.trim())

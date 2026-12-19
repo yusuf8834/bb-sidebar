@@ -388,18 +388,17 @@ describe("sidebar settings", () => {
     expect(screen.getByText("Enter a whole number from 1 to 720.")).toBeDefined();
     // Past the save delay, nothing invalid has been sent.
     await act(async () => vi.advanceTimersByTimeAsync(700));
-    expect(saves).toEqual([]);
+    expect(saves).toEqual([{ snoozePresets: "Morning=tomorrow@08:30" }]);
 
     // Turning the rule off hides the values it no longer uses.
     fireEvent.click(screen.getByRole("switch", { name: "Inactive shelf" }));
     expect(screen.queryByLabelText("Hours before inactive")).toBeNull();
     expect(screen.queryByRole("switch", { name: "Keep unread threads in Active" })).toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(500));
-    expect(saves).toHaveLength(1);
-    expect(saves[0]).toMatchObject({
+    expect(saves).toHaveLength(2);
+    expect(saves[1]).toEqual({
       inactiveThreadsEnabled: false,
       inactiveAfterHours: defaultSidebarSettings.inactiveAfterHours,
-      snoozePresets: "Morning=tomorrow@08:30",
     });
   });
 
