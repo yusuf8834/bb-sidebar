@@ -12,6 +12,7 @@ import {
 import { SidebarLayoutSettings } from "./SidebarLayoutSettings";
 import { ProjectAppearanceSection } from "./ProjectAppearanceSection";
 import { ThreadBehaviorSettings } from "./ThreadBehaviorSettings";
+import { useSettleMotionOverride } from "./lib/settle/motion";
 import { ChildThreadSettings } from "./ChildThreadSettings";
 import { DeviceSettings } from "./DeviceSettings";
 import { configuredSnoozePresetError, parseConfiguredSnoozePresets } from "./lifecycle";
@@ -66,6 +67,7 @@ const validDraft = (value: SidebarSettingsValues) =>
  */
 export function SidebarSettings() {
   const rpc = useRpc<typeof bbSidebarRpcContract>();
+  const settleMotion = useSettleMotionOverride();
   const loadRequestSeq = useRef(0);
   const initialSettings = cachedSidebarSettings(rpc);
   const [saved, setSaved] = useState<SidebarSettingsValues>(initialSettings ?? DEFAULT_SIDEBAR_SETTINGS);
@@ -239,6 +241,11 @@ export function SidebarSettings() {
         draft={draft}
         update={update}
         status={statusFor("Thread behavior")}
+        settleWithReducedMotion={settleMotion.enabled}
+        onSettleMotionChange={(value) => {
+          const saved = settleMotion.save(value);
+          setSaveFeedback({ section: "Thread behavior", status: saved ? "saved" : "error" });
+        }}
         autoSettleDaysValid={autoSettleDaysValid}
         autoArchiveDaysValid={autoArchiveDaysValid}
         snoozePresetsError={snoozePresetsError}

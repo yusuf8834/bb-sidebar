@@ -31,6 +31,7 @@ export const STORAGE_KEYS = {
   // Evict after both upgrade signals (shelfExpansion and activeSort) to avoid replaying a dismissal.
   whatsNew: { key: "bb-sidebar:whats-new:v1", evictionPriority: 71 },
   randomSettleNotice: { key: "bb-sidebar:random-settle-notice:v1", evictionPriority: 73 },
+  settleWithReducedMotion: { key: "bb-sidebar:settle-with-reduced-motion:v1", evictionPriority: 76 },
   // Active shelf sort mode.
   activeSort: { key: "bb-sidebar:active-sort:v1", evictionPriority: 70 },
   // Last RPC sidebar settings.

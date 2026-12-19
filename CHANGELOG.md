@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Play Settle animations with Reduce Motion** lets you turn on manual Settle effects for this device under **Settings → BB Sidebar → Thread behavior**. The switch is off by default, so the sidebar follows your system setting.
+
 ## [0.3.26] - 2026-12-18
 
 ### Added

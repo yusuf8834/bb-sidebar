@@ -27,11 +27,15 @@ export function ThreadBehaviorSettings({
   draft,
   update,
   status,
+  settleWithReducedMotion,
+  onSettleMotionChange,
   autoSettleDaysValid,
   autoArchiveDaysValid,
   snoozePresetsError,
   snoozePreview,
 }: SettingsDraftSectionProps & {
+  settleWithReducedMotion: boolean;
+  onSettleMotionChange: (value: boolean) => void;
   autoSettleDaysValid: boolean;
   autoArchiveDaysValid: boolean;
   snoozePresetsError: string | null;
@@ -83,7 +87,7 @@ export function ThreadBehaviorSettings({
       <SettingsGroup title="Manual settle">
         <SettingRow
           title="Settle animation"
-          description="Random is the default. It picks an animation each time you settle a thread. Reduce Motion skips all animations."
+          description="Random picks one of eight animations each time you settle a thread."
           control={
             <SettingsSelect
               aria-label="Settle animation"
@@ -98,6 +102,12 @@ export function ThreadBehaviorSettings({
               ))}
             </SettingsSelect>
           }
+        />
+        <SwitchRow
+          title="Play Settle animations with Reduce Motion"
+          description="Play these effects even when system animations are off. Applies only on this device."
+          checked={settleWithReducedMotion}
+          onChange={onSettleMotionChange}
         />
       </SettingsGroup>
       <SettingsGroup title="Automatic settle">
