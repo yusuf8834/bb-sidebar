@@ -35,16 +35,7 @@ import { MachineIcon } from "./MachineIcon";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { useRowStatusRuns } from "./useLifecycle";
 import { projectIconUrl as iconUrl } from "./project-icons";
-import "./settle-button.css";
-
-/** How long the settle sweep plays before the thread actually moves. */
-const SETTLE_SWEEP_MS = 520;
-/** A settle that worked has unmounted the card by now; one that failed has not. */
-const SETTLE_RECOVER_MS = 4_000;
-
-function shouldAnimateSettle(): boolean {
-  return typeof window.matchMedia === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+import { useSettleAnimation } from "./useSettleAnimation";
 
 export interface ThreadReorderControls {
   disabled: boolean;
@@ -104,14 +95,12 @@ export function ThreadCard({
     settledThreadIds,
     childrenByParentId: childrenByParent,
   } = useInboxEnvironment();
-  const { onNavigate, parkThread, settleThread, snoozeThread, acknowledgeWake, toggleChildExpansion } =
-    useInboxActions();
+  const { onNavigate, parkThread, snoozeThread, acknowledgeWake, toggleChildExpansion } = useInboxActions();
   const { now } = useInboxActivity();
   const provider = providerById.get(thread.providerId) ?? null;
   const projectName = projectNameById.get(thread.projectId) ?? null;
   const projectIconUrl = iconUrl(thread.projectId, projectIconRevision);
   const onPark = () => parkThread(thread);
-  const onSettle = () => settleThread(thread);
   const onSnooze = (until: number) => snoozeThread(thread, until);
   const onAcknowledgeWake = () => acknowledgeWake(thread.id);
   const onToggleChildren = () => toggleChildExpansion(thread.id);
@@ -166,31 +155,7 @@ export function ThreadCard({
   }, [thread.id]);
   const compactAtRenameStart = useRef(false);
   const [isSnoozeOpen, setIsSnoozeOpen] = useState(false);
-  const [isSettling, setIsSettling] = useState(false);
-  const settleTimer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
-    },
-    [],
-  );
-  // The sweep plays before the settle is sent, so the row leaves in its
-  // finished state instead of vanishing under the cursor.
-  const startSettle = () => {
-    if (isSettling) return;
-    if (!shouldAnimateSettle()) {
-      onSettle();
-      return;
-    }
-    setIsSettling(true);
-    settleTimer.current = window.setTimeout(() => {
-      onSettle();
-      settleTimer.current = window.setTimeout(() => setIsSettling(false), SETTLE_RECOVER_MS);
-    }, SETTLE_SWEEP_MS);
-  };
-  // The sweep keeps the actions up, as an open snooze menu does, so the check
-  // it starts from does not disappear when the cursor leaves the row.
-  const holdParkActions = isSnoozeOpen || isSettling;
+  const startSettle = useSettleAnimation(thread, rowRef);
   const childListId = useId();
   // Keep busy trees compact until a failure, question, or wake needs attention.
   const working = useWorkingForDisplay();
@@ -290,7 +255,6 @@ export function ThreadCard({
                 if (isWoke) onAcknowledgeWake();
                 onNavigate();
               }}
-              rowProps={{ "data-parent-card": "", "data-settling": isSettling ? "" : undefined }}
               linkProps={{
                 draggable: false,
                 "aria-keyshortcuts": rowKeyshortcuts(shortcut?.ariaKeyshortcuts, !!reorder),
@@ -305,8 +269,6 @@ export function ThreadCard({
                   reorder && !reorder.disabled ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
                 ),
               }}
-              beforeContent={isSettling ? <span aria-hidden="true" className="bb-sidebar-settle-sweep" /> : null}
-              fadeContent
               trailing={
                 <span className="pointer-events-none relative flex shrink-0 items-center gap-1.5">
                   {thread.isPinned ? <WorkflowBadge {...workflow.badge} /> : null}
@@ -335,7 +297,6 @@ export function ThreadCard({
           ) : (
             <div
               data-parent-card=""
-              data-settling={isSettling ? "" : undefined}
               className={cn(
                 "group/card relative rounded-md px-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none",
                 compact ? "flex h-8 items-center gap-2 text-xs" : "py-2",
@@ -347,7 +308,6 @@ export function ThreadCard({
                 reorder?.isDragging && DRAG_LIFT_CLASS,
               )}
             >
-              {isSettling ? <span aria-hidden="true" className="bb-sidebar-settle-sweep" /> : null}
               {showProject && projectName ? <ProjectStripe projectId={thread.projectId} view={stripeView} /> : null}
               <ThreadDetailsTooltip thread={thread} disabled={isRenaming || !!reorder?.isDragging} {...workflow.card}>
                 <a
@@ -427,12 +387,12 @@ export function ThreadCard({
                       "group/status-slot pointer-events-auto relative h-5",
                       showParkActions && "[@media(hover:none)]:w-auto [@media(hover:none)]:gap-1.5",
                       (limit || !showParkActions) && "w-auto min-w-20",
-                      limit && limitSlotClass("slot", showParkActions, holdParkActions),
+                      limit && limitSlotClass("slot", showParkActions, isSnoozeOpen),
                       !showProject && "w-auto min-w-0",
                       !showProject &&
                         showParkActions &&
                         "[@media(hover:hover)]:group-hover/card:min-w-11 has-[:focus-visible]:min-w-11",
-                      !showProject && holdParkActions && "min-w-11",
+                      !showProject && isSnoozeOpen && "min-w-11",
                     )}
                   >
                     <span
@@ -442,7 +402,7 @@ export function ThreadCard({
                           !limit &&
                           "[@media(hover:hover)]:group-hover/card:opacity-0 [@media(hover:hover)]:group-has-[:focus-visible]/status-slot:opacity-0 [@media(hover:none)]:static [@media(hover:none)]:opacity-100",
                         showParkActions && !limit && showProject && "absolute inset-y-0 right-0",
-                        holdParkActions && !limit && "opacity-0 [@media(hover:none)]:opacity-100",
+                        isSnoozeOpen && !limit && "opacity-0 [@media(hover:none)]:opacity-100",
                       )}
                     >
                       {!showParkActions ? unpinButton : null}
@@ -452,8 +412,8 @@ export function ThreadCard({
                       <span
                         className={cn(
                           "pointer-events-none absolute inset-y-0 right-0 flex items-center gap-0.5 opacity-0 transition-opacity duration-150 ease-out has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100 group-hover/card:pointer-events-auto group-hover/card:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100 motion-reduce:transition-none",
-                          holdParkActions && "pointer-events-auto opacity-100",
-                          limit && limitSlotClass("actions", showParkActions, holdParkActions),
+                          isSnoozeOpen && "pointer-events-auto opacity-100",
+                          limit && limitSlotClass("actions", showParkActions, isSnoozeOpen),
                         )}
                       >
                         {unpinButton}
@@ -465,7 +425,7 @@ export function ThreadCard({
                           onSnooze={onSnooze}
                           onPark={onPark}
                         />
-                        <ParkButton label="Settle thread" settling={isSettling} onActivate={startSettle} />
+                        <ParkButton label="Settle thread" onActivate={startSettle} />
                       </span>
                     ) : null}
                   </span>
@@ -523,12 +483,11 @@ export function ThreadCard({
   );
 }
 
-function ParkButton({ label, settling, onActivate }: { label: string; settling: boolean; onActivate: () => void }) {
+function ParkButton({ label, onActivate }: { label: string; onActivate: () => void }) {
   return (
     <button
       type="button"
       aria-label={label}
-      data-settling={settling ? "" : undefined}
       onClick={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -539,7 +498,6 @@ function ParkButton({ label, settling, onActivate }: { label: string; settling: 
         "transition-colors duration-200 ease-out hover:text-[color:var(--bb-sidebar-settle-active)]",
         "focus-visible:text-[color:var(--bb-sidebar-settle-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50",
         "motion-reduce:transition-none",
-        settling && "text-[color:var(--bb-sidebar-settle-active)]",
       )}
     >
       {/* Move only the artwork so hovering an edge cannot move the hit area. */}

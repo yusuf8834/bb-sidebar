@@ -2,7 +2,7 @@
  * Settle. While hovered the check lifts and tilts and three sparkles spring
  * in and shimmer. A click pops the check, throws the sparkles off, sweeps the
  * row green from the button, passes a glint across it and dims the text; the
- * card holds the settle itself until the sweep is done (SETTLE_SWEEP_MS).
+ * animation runs on a visual copy after the settle succeeds.
  */
 
 .bb-sidebar-settle {
@@ -115,7 +115,7 @@
   animation: bb-sidebar-settle-glint 560ms 60ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
-[data-parent-card][data-settling] [data-settle-fade] {
+[data-settling="sweep"] [data-settle-fade] {
   animation: bb-sidebar-settle-fade 380ms 160ms cubic-bezier(0.55, 0, 0.75, 0.2) forwards;
 }
 
@@ -223,5 +223,58 @@
   100% {
     transform: translateX(-6px);
     opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-settling="ink"] [data-settle-fade] {
+    animation: bb-sidebar-ink-fade 180ms ease-out forwards;
+  }
+  /* The check replaces the time or status beside the project or title. */
+  [data-settling="ink"] [data-settle-fade] ~ span {
+    visibility: hidden;
+  }
+  [data-settling="ink"]::after {
+    content: "";
+    position: absolute;
+    right: 12px;
+    top: min(50%, 18px);
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    background: var(--bb-sidebar-settle-active);
+    clip-path: polygon(5% 48%, 16% 37%, 39% 60%, 85% 14%, 96% 25%, 39% 82%);
+    animation: bb-sidebar-ink 180ms linear both;
+    pointer-events: none;
+  }
+}
+@keyframes bb-sidebar-ink {
+  from {
+    mask-image: linear-gradient(to right, black, black);
+    mask-size: 0% 100%;
+    mask-repeat: no-repeat;
+  }
+  to {
+    mask-image: linear-gradient(to right, black, black);
+    mask-size: 100% 100%;
+    mask-repeat: no-repeat;
+  }
+}
+@keyframes bb-sidebar-ink-fade {
+  to {
+    opacity: 0.5;
+  }
+}
+
+/* The copy has no hover or focus state. Keep the check visible during the sweep. */
+[data-settling="sweep"] .bb-sidebar-settle {
+  color: var(--bb-sidebar-settle-active);
+}
+[data-settling="sweep"] span:has(> .bb-sidebar-settle) {
+  opacity: 1;
+}
+@media (hover: hover) {
+  [data-settling="sweep"] span:has(+ span > .bb-sidebar-settle) {
+    opacity: 0;
   }
 }

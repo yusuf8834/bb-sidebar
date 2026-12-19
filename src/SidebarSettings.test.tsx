@@ -233,3 +233,22 @@ it("offers archiving settled threads, off by default, with a validated day count
     ]),
   );
 });
+
+it("offers eight settle animations and saves Random as a preference, not a sampled animation", async () => {
+  const { writes } = renderSettings();
+  const picker = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Settle animation" });
+  expect(picker.value).toBe("sweep");
+  expect([...picker.options].map((option) => option.textContent)).toEqual([
+    "Green sweep",
+    "Ink check",
+    "Pneumatic tube",
+    "Rubber stamp",
+    "Origami crane",
+    "Wrecking crew",
+    "Event horizon",
+    "Heavenly paperwork",
+    "Random",
+  ]);
+  fireEvent.change(picker, { target: { value: "random" } });
+  await waitFor(() => expect(writes).toEqual([{ settleAnimation: "random" }]));
+});

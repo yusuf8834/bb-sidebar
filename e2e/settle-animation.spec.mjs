@@ -1,0 +1,99 @@
+import { expect } from "@playwright/test";
+import { test, fixture, rpc, link, menu, open, reset, expand } from "./helpers.mjs";
+
+for (const animation of ["tube", "stamp", "crane", "crew", "event-horizon", "paperwork"]) {
+  test(`settle animation plays through row removal and clears itself: ${animation}`, async ({ page, request }) => {
+    await reset(request);
+    const compact = animation === "crane";
+    await rpc(request, "updateSidebarSettings", {
+      settleAnimation: animation,
+      threadDisplay: compact ? "compact-all" : "full",
+    });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await open(page, { width: compact ? 280 : 320, theme: "dark" });
+    const { title } = fixture.threads[1];
+    await (await menu(page, title)).getByRole("menuitem", { name: "Settle", exact: true }).click();
+    const scene = page.locator(`canvas[data-settle-scene="${animation}"]`);
+    await expect(scene).toBeVisible();
+    expect(await scene.evaluate((node) => getComputedStyle(node).pointerEvents)).toBe("none");
+    await expect(link(page, title)).toHaveCount(0);
+    await expect(scene).toHaveCount(0);
+    await expand(page, "Settled");
+    await expect(link(page, title, "Settled")).toBeVisible();
+  });
+}
+
+test("settle animation skips the scene under reduced motion and dismisses it on interaction", async ({
+  page,
+  request,
+}) => {
+  await reset(request);
+  await rpc(request, "updateSidebarSettings", { settleAnimation: "paperwork" });
+  await open(page);
+  const scene = page.locator("canvas[data-settle-scene]");
+  for (const [index, reducedMotion] of ["reduce", "no-preference"].entries()) {
+    await page.emulateMedia({ reducedMotion });
+    const { title } = fixture.threads[index];
+    const row = link(page, title);
+    await row.hover();
+    await row.locator("..").getByRole("button", { name: "Settle thread" }).click();
+    await expect(row).toHaveCount(0);
+    if (reducedMotion === "no-preference") {
+      await expect(scene).toBeVisible();
+      await page.locator("[data-bb-sidebar-root]").dispatchEvent("wheel");
+    }
+    await expect(scene).toHaveCount(0);
+  }
+});
+
+async function openPaperwork(page, request) {
+  await reset(request);
+  await rpc(request, "updateSidebarSettings", { settleAnimation: "paperwork" });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await open(page);
+  const row = link(page, fixture.threads[1].title);
+  await row.hover();
+  return {
+    row,
+    settle: row.locator("..").getByRole("button", { name: "Settle thread" }),
+    scene: page.locator("canvas[data-settle-scene]"),
+  };
+}
+
+test("settle animation absorbs a dismissal click and leaves the next click usable", async ({ page, request }) => {
+  const { settle, scene } = await openPaperwork(page, request);
+  await settle.click();
+  await expect(scene).toBeVisible();
+  const covered = link(page, fixture.threads[0].title);
+  const box = await covered.boundingBox();
+  // Use coordinates so Playwright cannot wait out the overlay before clicking.
+  const previous = page.url();
+  const click = () => page.mouse.click(box.x + 60, box.y + box.height / 2);
+  await click();
+  expect(await scene.count()).toBe(0);
+  await expect(page).toHaveURL(previous);
+  await expect(covered).not.toHaveAttribute("aria-current", "page");
+  await click();
+  await expect(covered).toHaveAttribute("aria-current", "page");
+});
+
+test("settle animation stops when the toast restores the thread", async ({ page, request }) => {
+  const { settle, scene, row } = await openPaperwork(page, request);
+  await settle.click();
+  await expect(scene).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(await scene.count()).toBe(0);
+  await expect(row).toBeVisible();
+});
+
+test("settle animation waits for success and a failed settle can be retried immediately", async ({ page, request }) => {
+  const { settle, scene, row } = await openPaperwork(page, request);
+  await page.route("**/rpc/settle", (route) => route.abort("failed"), { times: 1 });
+  await settle.click();
+  await expect(page.getByText("Could not settle thread", { exact: true })).toBeVisible();
+  expect(await scene.count()).toBe(0);
+  await expect(row).toBeVisible();
+  await settle.click();
+  await expect(scene).toBeVisible();
+  await expect(row).toHaveCount(0);
+});

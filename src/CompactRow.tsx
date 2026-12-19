@@ -1,4 +1,4 @@
-import type { ComponentProps, CSSProperties, HTMLAttributes, ReactNode } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { InlineThreadTitle } from "./InlineThreadTitle";
 import { ProjectFavicon, ProjectStripe } from "./ProjectFavicon";
@@ -24,10 +24,7 @@ export function CompactRow({
   isRenaming,
   onRenamingChange,
   onOpen,
-  rowProps,
   linkProps,
-  beforeContent,
-  fadeContent = false,
   trailing,
 }: {
   thread: PluginSidebarThread;
@@ -47,19 +44,16 @@ export function CompactRow({
   onRenamingChange: (editing: boolean) => void;
   /** Runs on a click that bb's link routing opens; it does not navigate. */
   onOpen: () => void;
-  rowProps?: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string | undefined>;
   linkProps?: Pick<
     ComponentProps<"a">,
     "draggable" | "aria-keyshortcuts" | "onPointerDown" | "onKeyDown" | "className"
   >;
-  beforeContent?: ReactNode;
-  fadeContent?: boolean;
   trailing: ReactNode;
 }) {
   const muted = tone === "muted";
   return (
     <div
-      {...rowProps}
+      data-parent-card=""
       className={cn(
         muted
           ? "group/slim relative flex h-8 items-center gap-2 rounded-md px-2.5 text-xs transition-colors duration-150 ease-out motion-reduce:transition-none"
@@ -70,7 +64,6 @@ export function CompactRow({
         isDragging && DRAG_LIFT_CLASS,
       )}
     >
-      {beforeContent}
       {showProject && projectName ? <ProjectStripe projectId={thread.projectId} view="collapsed" /> : null}
       <ThreadDetailsTooltip thread={thread} disabled={isRenaming || isDragging} isOpen={isActive} {...workflowCard}>
         <a
@@ -98,7 +91,7 @@ export function CompactRow({
         />
       </ThreadDetailsTooltip>
       <span
-        data-settle-fade={fadeContent ? "" : undefined}
+        data-settle-fade=""
         className={cn(
           "pointer-events-none relative flex min-w-0 flex-1 items-center gap-1",
           workflowCard?.workflow && "bb-sidebar-compact-workflow-title",

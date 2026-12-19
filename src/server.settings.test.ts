@@ -357,3 +357,16 @@ it("keeps unread threads in Active unless the user turned it off", async () => {
     keepUnreadThreadsActive: false,
   });
 });
+
+it("preserves a random settle preference across reload and rejects unknown animations", async () => {
+  const harness = await loadPlugin();
+  await harness.behavior.callRpc("updateSidebarSettings", { settleAnimation: "random" });
+  const { harness: reloaded } = await harness.lifecycle.reload(plugin);
+  disposers.push(() => reloaded.lifecycle.dispose());
+  await expect(reloaded.behavior.callRpc("updateSidebarSettings", { settleAnimation: "unknown" })).rejects.toThrow(
+    "rpc input validation failed",
+  );
+  await expect(reloaded.behavior.callRpc("getSidebarSettings", {})).resolves.toMatchObject({
+    settleAnimation: "random",
+  });
+});

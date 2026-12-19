@@ -4,6 +4,7 @@ import { normalizeProjectIconPath } from "./project-icons";
 import {
   CHILD_THREAD_SORT_FIELDS,
   CHILD_THREAD_SORT_DIRECTIONS,
+  SETTLE_CHOICES,
   CHILD_THREAD_ICON_STYLES,
   PROJECT_COLOR_DISPLAYS,
   THREAD_DISPLAYS,
@@ -193,6 +194,7 @@ export const sidebarSettingsSchema = z
     autoArchiveIncludeSettled: z.boolean(),
     childSortField: z.enum(CHILD_THREAD_SORT_FIELDS),
     childSortDirection: z.enum(CHILD_THREAD_SORT_DIRECTIONS),
+    settleAnimation: z.enum(SETTLE_CHOICES),
     childIconStyle: z.enum(CHILD_THREAD_ICON_STYLES),
     threadDisplay: z.enum(THREAD_DISPLAYS),
     compactProjectIconOnly: z.boolean(),

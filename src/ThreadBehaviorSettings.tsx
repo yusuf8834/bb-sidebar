@@ -1,6 +1,7 @@
 import { MAX_AUTO_SETTLE_AFTER_DAYS, MIN_AUTO_SETTLE_AFTER_DAYS } from "./auto-settle";
 import { MAX_AUTO_ARCHIVE_AFTER_DAYS, MIN_AUTO_ARCHIVE_AFTER_DAYS } from "./auto-archive";
 import {
+  SettingsSelect,
   InlineNumber,
   SettingRow,
   SettingsSection,
@@ -8,6 +9,19 @@ import {
   SwitchRow,
   type SettingsDraftSectionProps,
 } from "./settings-ui";
+import { SETTLE_CHOICES, type SettleChoice } from "./sidebar-settings-values";
+
+const animationLabels: Record<SettleChoice, string> = {
+  sweep: "Green sweep",
+  ink: "Ink check",
+  tube: "Pneumatic tube",
+  stamp: "Rubber stamp",
+  crane: "Origami crane",
+  crew: "Wrecking crew",
+  "event-horizon": "Event horizon",
+  paperwork: "Heavenly paperwork",
+  random: "Random",
+};
 
 export function ThreadBehaviorSettings({
   draft,
@@ -65,6 +79,26 @@ export function ThreadBehaviorSettings({
             )}
           </div>
         </SettingRow>
+      </SettingsGroup>
+      <SettingsGroup title="Manual settle">
+        <SettingRow
+          title="Settle animation"
+          description="Random picks an animation each time you settle a thread. Reduce Motion skips all animations."
+          control={
+            <SettingsSelect
+              aria-label="Settle animation"
+              value={draft.settleAnimation}
+              onChange={(event) => update("settleAnimation", event.target.value as SettleChoice)}
+              className="w-52"
+            >
+              {SETTLE_CHOICES.map((choice) => (
+                <option key={choice} value={choice}>
+                  {animationLabels[choice]}
+                </option>
+              ))}
+            </SettingsSelect>
+          }
+        />
       </SettingsGroup>
       <SettingsGroup title="Automatic settle">
         <SwitchRow

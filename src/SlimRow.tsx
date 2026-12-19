@@ -1,8 +1,9 @@
-import { memo, useId, useState } from "react";
+import { memo, useId, useRef, useState } from "react";
 import { useSidebarThreadShortcut, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { Icon } from "./components/Icon";
 import { Tooltip } from "./components/Tooltip";
 import { ChildThreadBadge, ChildThreadList, collapsedChildThreads } from "./ChildThreadList";
+import { useSettleAnimation } from "./useSettleAnimation";
 import { CompactRow } from "./CompactRow";
 import { RowContextMenu } from "./RowContextMenu";
 import { StatusOrTime, useStatusLimit, useWorkingForDisplay } from "./StatusSlot";
@@ -42,7 +43,7 @@ export const SlimRow = memo(function SlimRow({
   childrenExpanded: boolean;
 }) {
   const { projectNameById, projectIconRevision, snoozePresets, lifecycle, childrenByParentId } = useInboxEnvironment();
-  const { onNavigate, parkThread, settleThread, snoozeThread, toggleChildExpansion } = useInboxActions();
+  const { onNavigate, parkThread, snoozeThread, toggleChildExpansion } = useInboxActions();
   const { activeThreadId } = useInboxActivity();
   const childThreads = childrenByParentId.get(thread.id) ?? [];
   const childListId = useId();
@@ -58,7 +59,8 @@ export const SlimRow = memo(function SlimRow({
   const projectName = projectNameById.get(thread.projectId) ?? null;
   const projectIconUrl = iconUrl(thread.projectId, projectIconRevision);
   const onPark = () => parkThread(thread);
-  const onSettle = () => settleThread(thread);
+  const rowRef = useRef<HTMLLIElement>(null);
+  const onSettle = useSettleAnimation(thread, rowRef);
   const onSnooze = (until: number) => snoozeThread(thread, until);
   const onRestore = () =>
     shelf === "parked"
@@ -87,7 +89,7 @@ export const SlimRow = memo(function SlimRow({
       onUnsettle={shelf === "settled" ? onRestore : undefined}
       onRename={() => setIsRenaming(true)}
     >
-      <li className="list-none">
+      <li ref={rowRef} className="list-none">
         <CompactRow
           thread={thread}
           tone="muted"
