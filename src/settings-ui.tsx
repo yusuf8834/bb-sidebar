@@ -98,6 +98,17 @@ export function SwitchRow({
   );
 }
 
+export function CompactProjectNames({ draft, update }: Pick<SettingsDraftSectionProps, "draft" | "update">) {
+  return (
+    <SwitchRow
+      title="Hide project names in compact cards"
+      description="Hover over a project icon to see its name."
+      checked={draft.compactProjectIconOnly}
+      onChange={(checked) => update("compactProjectIconOnly", checked)}
+    />
+  );
+}
+
 interface SettingsSelectProps<Key extends string> {
   label: string;
   options: { key: Key; title: string; description?: string }[];
@@ -161,16 +172,14 @@ export function SettingsSelect<Key extends string>({ label, options, value, onCh
 // Select so described options use the same keyboard and portal behavior.
 export function ChoiceDropdownSetting<Key extends string>({
   title,
-  badge,
   children,
   ...select
 }: SettingsSelectProps<Key> & {
   title?: string;
-  badge?: string;
   children?: ReactNode;
 }) {
   return (
-    <SettingsListItem title={title ?? select.label} badge={badge} control={<SettingsSelect {...select} />}>
+    <SettingsListItem title={title ?? select.label} control={<SettingsSelect {...select} />}>
       {children}
     </SettingsListItem>
   );

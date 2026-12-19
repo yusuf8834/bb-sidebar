@@ -72,7 +72,7 @@ export interface SidebarSettingsValues {
    * older plugin version still reads the user's choice.
    */
   compactWorkingThreads: boolean;
-  /** Experimental: move threads with live work to their own shelf. */
+  /** Move threads with live work to their own shelf. */
   workingShelf: boolean;
   /** Keep the shelves below Active docked to the bottom. */
   dockShelves: boolean;

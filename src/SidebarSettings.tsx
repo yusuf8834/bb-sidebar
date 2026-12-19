@@ -174,8 +174,11 @@ export function SidebarSettings() {
         const sentVersions = savableFields(draftRef.current, dirtyFields.current);
         const lastKey = [...sentVersions.keys()].at(-1);
         if (!lastKey) break;
-        const section = SECTION_BY_SETTING[lastKey];
         const sent = { ...draftRef.current };
+        const section =
+          lastKey === "compactProjectIconOnly" && sent.threadDisplay === "full"
+            ? "Shelves"
+            : SECTION_BY_SETTING[lastKey];
         if (!isValidInactiveAfterHours(sent.inactiveAfterHours))
           sent.inactiveAfterHours = DEFAULT_SIDEBAR_SETTINGS.inactiveAfterHours;
         if (!isValidAutoSettleAfterDays(sent.autoSettleAfterDays))

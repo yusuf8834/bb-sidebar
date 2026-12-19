@@ -1,6 +1,7 @@
 import { THREAD_DISPLAYS, SETTLE_CHOICES, type ThreadDisplay, type SettleChoice } from "./sidebar-settings-values";
 import {
   ChoiceDropdownSetting,
+  CompactProjectNames,
   SettingRow,
   SettingsSection,
   SettingsSelect,
@@ -46,19 +47,13 @@ export function AppearanceSettings({
     <SettingsSection title="Appearance" status={status} dividers={false}>
       <ChoiceDropdownSetting
         label="Thread display"
-        badge="Experimental"
         value={draft.threadDisplay}
         options={THREAD_DISPLAYS.map((key) => ({ key, ...displays[key] }))}
         onChange={(value) => update("threadDisplay", value)}
       >
-        {draft.threadDisplay !== "full" || draft.workingShelf ? (
+        {draft.threadDisplay !== "full" ? (
           <>
-            <SwitchRow
-              title="Hide project names in compact cards"
-              description="Hover over a project icon to see its name."
-              checked={draft.compactProjectIconOnly}
-              onChange={(checked) => update("compactProjectIconOnly", checked)}
-            />
+            <CompactProjectNames draft={draft} update={update} />
             {draft.threadDisplay === "compact-all" ? (
               <>
                 <SwitchRow

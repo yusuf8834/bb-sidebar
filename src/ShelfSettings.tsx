@@ -1,5 +1,12 @@
 import { MAX_INACTIVE_AFTER_HOURS, MIN_INACTIVE_AFTER_HOURS } from "./inactive";
-import { InlineNumber, SettingRow, SettingsSection, SwitchRow, type SettingsDraftSectionProps } from "./settings-ui";
+import {
+  CompactProjectNames,
+  InlineNumber,
+  SettingRow,
+  SettingsSection,
+  SwitchRow,
+  type SettingsDraftSectionProps,
+} from "./settings-ui";
 
 export function ShelfSettings({
   draft,
@@ -17,11 +24,14 @@ export function ShelfSettings({
     <SettingsSection title="Shelves" status={status} dividers={false}>
       <SwitchRow
         title="Working shelf"
-        badge="Experimental"
-        description="Group working threads until they finish or need you. Pinned threads stay put."
+        description="Show working threads on one line until they finish or need you. Pinned threads stay put."
         checked={draft.workingShelf}
         onChange={(checked) => update("workingShelf", checked)}
-      />
+      >
+        {draft.workingShelf && draft.threadDisplay === "full" ? (
+          <CompactProjectNames draft={draft} update={update} />
+        ) : null}
+      </SwitchRow>
       <SwitchRow
         title="Inactive shelf"
         description="Move quiet, unpinned threads out of Active until activity resumes."

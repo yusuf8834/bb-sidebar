@@ -294,10 +294,8 @@ describe("sidebar settings", () => {
     ]);
     expect(screen.queryByRole("navigation", { name: "Settings sections" })).toBeNull();
     const shelves = screen.getByRole("region", { name: "Shelves" });
-    // Thread display and Working shelf; Dock shelves to the bottom is no longer experimental.
-    expect(within(shelves).getAllByText("Experimental")).toHaveLength(1);
+    expect(screen.queryByText("Experimental")).toBeNull();
     const display = within(screen.getByRole("region", { name: "Appearance" }));
-    expect(display.getAllByText("Experimental")).toHaveLength(1);
     expect(display.getByRole("switch", { name: "Play Settle animations with Reduce Motion" })).toBeDefined();
     expect(within(shelves).getByLabelText("Snooze shortcuts")).toBeDefined();
     expect(

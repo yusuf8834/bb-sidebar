@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "./test-app-setup";
 import { expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { deferred } from "./test-fixtures";
 import { renderSlot } from "./test-slot";
 import { SidebarSettings } from "./SidebarSettings";
@@ -346,15 +346,28 @@ it("holds each invalid rule until its own threshold is corrected", async () => {
   });
 });
 
-it("offers compact project names for the Working shelf even with full cards", async () => {
-  renderSettings();
+it("keeps the compact project-name switch with the Working shelf when full cards are selected", async () => {
+  const { writes } = renderSettings();
   const working = await screen.findByRole("switch", { name: "Working shelf" });
+  const shelves = within(screen.getByRole("region", { name: "Shelves" }));
+  const appearance = within(screen.getByRole("region", { name: "Appearance" }));
+  const names = { name: "Hide project names in compact cards" };
   fireEvent.click(working);
-  fireEvent.click(screen.getByRole("switch", { name: "Hide project names in compact cards" }));
+  expect(appearance.queryByRole("switch", names)).toBeNull();
+  fireEvent.click(shelves.getByRole("switch", names));
+  await waitFor(() => expect(writes).toEqual([{ workingShelf: true, compactProjectIconOnly: true }]));
+  await waitFor(() => expect(shelves.getByRole("status").textContent).toBe("Saved"));
+  expect(appearance.getByRole("status").textContent).toBe("");
   fireEvent.click(working);
-  expect(screen.queryByRole("switch", { name: "Hide project names in compact cards" })).toBeNull();
+  expect(screen.queryByRole("switch", names)).toBeNull();
   fireEvent.click(working);
-  expect(screen.getByRole("switch", { name: "Hide project names in compact cards" }).getAttribute("aria-checked")).toBe(
-    "true",
-  );
+  expect(shelves.getByRole("switch", names).getAttribute("aria-checked")).toBe("true");
+
+  fireEvent.keyDown(appearance.getByRole("combobox", { name: "Thread display" }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "Compact all threads" }));
+  expect(shelves.queryByRole("switch", names)).toBeNull();
+  const shared = appearance.getByRole("switch", names);
+  expect(shared.getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(working);
+  expect(appearance.getByRole("switch", names)).toBe(shared);
 });

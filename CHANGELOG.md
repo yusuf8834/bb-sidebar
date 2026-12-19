@@ -8,6 +8,7 @@
 
 ### Improved
 
+- With **Full cards** selected, turning on **Working shelf** shows the project-name option directly below that switch. **Thread display** and **Working shelf** no longer carry Experimental badges.
 - Find sidebar settings under **Appearance**, **Shelves**, **Automation**, **Child threads**, **Projects** and **This device**. Thread display and project stripe menus explain each choice. Snooze shortcuts are under **Shelves**.
 
 ### Fixed
