@@ -4,9 +4,9 @@ import { useCallback } from "react";
 const FADE_PX = 12;
 
 /**
- * T3 Code's sidebar scroll: no scrollbar, and an edge that fades out only on
- * a side with more content past it. The fade grows with the distance left to
- * scroll, up to FADE_PX, so a list resting at its top has a crisp top edge.
+ * Fade each edge only when there is more content beyond it.
+ * The fade grows with the distance left to scroll, up to FADE_PX,
+ * so a list resting at its top has a crisp top edge.
  *
  * Writes `--scroll-fade-top` and `--scroll-fade-bottom` on the scroller, read
  * by SCROLL_FADE_CLASS. Watch replacement children as well as their sizes:
@@ -43,4 +43,4 @@ export function useScrollFade<T extends HTMLElement>() {
 }
 
 export const SCROLL_FADE_CLASS =
-  "overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_bottom,transparent,black_var(--scroll-fade-top,0px),black_calc(100%-var(--scroll-fade-bottom,0px)),transparent)]";
+  "overscroll-contain [mask-image:linear-gradient(to_bottom,transparent,black_var(--scroll-fade-top,0px),black_calc(100%-var(--scroll-fade-bottom,0px)),transparent)]";

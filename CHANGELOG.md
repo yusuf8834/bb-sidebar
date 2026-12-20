@@ -10,6 +10,10 @@
 
 - Slowed down the shorter Settle animations (**Ink check**, **Green sweep**, **Pneumatic tube**, **Rubber stamp**, and **Origami crane**) so each effect is easy to follow before the card clears.
 
+### Fixed
+
+- Dragging the sidebar scrollbar now scrolls the thread list without leaving blank space below expanded child threads ([#98](https://github.com/yusuf8834/bb-sidebar/issues/98)).
+
 ## [0.3.27] - 2026-12-18
 
 ### Added
