@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Drag to nest threads.** The card follows your pointer as neighboring threads slide aside. The first half of a thread you enter immediately shows a small indented card with an arrow, even across shelves and projects. Release to nest, or cross the midpoint to cancel nesting and reorder where manual sorting is available. Pull a child past a row’s midpoint in **Pinned** or manually sorted **Active** to see its full card slide into place before release. Dropping in **Pinned** pins it in that spot. Moving a child to **Active** returns it from Settled, Parked or Snoozed. Dropping below other shelves leaves its parent unchanged. Drop on either header to move it to the top of the list. Dragging and the Parent menu respect bb’s four-level limit for the whole branch. Drops appear immediately and save in order. Undo restores the previous parent, pin position and any shelves the move woke, provided they are still unchanged.
+
 ### Improved
 
 - Slowed down the shorter Settle animations (**Ink check**, **Green sweep**, **Pneumatic tube**, **Rubber stamp**, and **Origami crane**) so each effect is easy to follow before the card clears.

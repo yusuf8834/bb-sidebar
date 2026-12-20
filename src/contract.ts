@@ -13,11 +13,7 @@ import { configuredSnoozePresetError } from "./lifecycle";
 import { MAX_INACTIVE_AFTER_HOURS, MIN_INACTIVE_AFTER_HOURS } from "./inactive";
 import { MAX_AUTO_SETTLE_AFTER_DAYS, MIN_AUTO_SETTLE_AFTER_DAYS } from "./auto-settle";
 import { MAX_AUTO_ARCHIVE_AFTER_DAYS, MIN_AUTO_ARCHIVE_AFTER_DAYS } from "./auto-archive";
-export {
-  SIDEBAR_SETTINGS_CHANNEL,
-  PROJECT_ICONS_CHANNEL,
-  RATE_LIMITS_CHANNEL,
-} from "./realtime-channels";
+export { SIDEBAR_SETTINGS_CHANNEL, PROJECT_ICONS_CHANNEL, RATE_LIMITS_CHANNEL } from "./realtime-channels";
 
 export const openPortSchema = z.object({
   port: z.number().int().min(1).max(65535),
@@ -98,11 +94,7 @@ export type ThreadLimitState = z.infer<typeof threadLimitStateSchema>;
 const threadRecoveryStateSchema = z.union([threadLimitStateSchema, z.object({ retry: queuedRetrySchema }).strict()]);
 export type ThreadRecoveryState = z.infer<typeof threadRecoveryStateSchema>;
 
-/**
- * What parking a thread released. These counts are what the toast reminds the
- * user about, so they travel back with the acknowledgement rather than on the
- * realtime channel, which every other client would also receive.
- */
+/** Counts for the parking toast, returned only to the caller. */
 const reclaimSchema = z.object({
   closedTerminals: z.number().int().nonnegative(),
   keptTerminals: z.number().int().nonnegative(),
@@ -284,8 +276,33 @@ export const bbSidebarRpcContract = defineRpcContract({
       .nullable(),
   },
   setThreadParent: {
-    input: threadIdSchema.extend({ parentThreadId: z.string().trim().min(1).nullable() }).strict(),
-    output: z.object({ ok: z.boolean(), unpinFailed: z.literal(true).optional() }),
+    input: threadIdSchema
+      .extend({
+        parentThreadId: z.string().trim().min(1).nullable(),
+        expectedParentId: z.string().trim().min(1).nullable().optional(),
+        inboxThreadIds: threadIdsSchema.optional(),
+        pinnedThreadIds: threadIdsSchema.min(2).optional(),
+      })
+      .strict()
+      .refine(({ inboxThreadIds, pinnedThreadIds, threadId, parentThreadId, expectedParentId }) => {
+        const order = pinnedThreadIds ?? inboxThreadIds;
+        if (!order) return true;
+        if (pinnedThreadIds && inboxThreadIds) return false;
+        return parentThreadId === null && expectedParentId != null && order.includes(threadId);
+      }),
+    output: z
+      .object({
+        ok: z.boolean(),
+        unpinFailed: z.literal(true).optional(),
+        pinSortKey: z.string().optional(),
+        undoRevision: revisionSchema.optional(),
+        woke: z.boolean().optional(),
+      })
+      .strict(),
+  },
+  undoThreadMove: {
+    input: threadIdSchema.extend({ revision: revisionSchema }).strict(),
+    output: z.object({ ok: z.boolean() }).strict(),
   },
   deleteThread: {
     input: threadIdSchema.extend({ childThreadsConfirmed: z.boolean() }).strict(),

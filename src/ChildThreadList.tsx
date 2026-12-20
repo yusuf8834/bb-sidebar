@@ -1,4 +1,6 @@
 import { useInboxChildList, type InboxChildListInputs } from "./InboxContext";
+import { DRAG_LIFT_CLASS } from "./drag-preview";
+import { useExpandedDescendantParents, useRowDragReparent } from "./DragReparentContext";
 import { useSidebarThreadSplit, useSidebarThreads } from "./bb-sdk";
 import { useId, useState, type ReactNode } from "react";
 import { useRealtime, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
@@ -42,7 +44,6 @@ import { ProjectFavicon } from "./ProjectFavicon";
 import { projectIconUrl } from "./project-icons";
 import { PROJECT_ICONS_CHANNEL } from "./realtime-channels";
 const MAX_CHILD_DOTS = 3;
-
 export function childThreadsByParent(
   threads: readonly PluginSidebarThread[],
   sort: ChildThreadSort = childThreadSortOf(null),
@@ -231,8 +232,7 @@ function ChildThreadRows({
 }) {
   const disclosureId = useId();
   const { projects } = useSidebarThreads();
-  const [expandedDescendantParentIds, setExpandedDescendantParentIds] = useState<ReadonlySet<string>>(() => new Set());
-
+  const [expandedDescendantParentIds, setExpandedDescendantParentIds] = useExpandedDescendantParents();
   const toggleDescendants = (threadId: string) => {
     setExpandedDescendantParentIds((current) => {
       const next = new Set(current);
@@ -244,7 +244,6 @@ function ChildThreadRows({
       return next;
     });
   };
-
   const renderRows = (
     siblings: readonly PluginSidebarThread[],
     depth: number,
@@ -369,6 +368,8 @@ function ChildThreadRow({
     : threadStatusLabel(statusThread, workingSince.get(thread.id), effectiveNow, retry);
   const [isRenaming, setIsRenaming] = useState(false);
   const { splitProps } = useSidebarThreadSplit(thread.id);
+  const { nestProps, isDraggingSource, directPointerDown } = useRowDragReparent(thread.id);
+  const reparentDown = isRenaming ? undefined : directPointerDown?.(thread);
   const RowAction = isRenaming ? "div" : "a";
 
   return (
@@ -376,8 +377,9 @@ function ChildThreadRow({
       <div
         data-child-thread-row=""
         data-active={isActive ? "true" : undefined}
+        {...nestProps}
         className={cn(
-          "group/child flex w-full items-center rounded-md text-left",
+          "group/child flex w-full items-center rounded-md text-left transition-colors duration-150 ease-out motion-reduce:transition-none",
           "h-7 hover:bg-sidebar-accent/60",
           needsYou &&
             !isActive &&
@@ -392,6 +394,7 @@ function ChildThreadRow({
           // The open chat gets the same tint as an active parent card, so the
           // eye finds it in a long tree the way it finds a card in the list.
           isActive && "bg-sidebar-accent hover:bg-sidebar-accent",
+          isDraggingSource && ["relative z-20", DRAG_LIFT_CLASS],
         )}
       >
         <ThreadDetailsTooltip thread={thread} disabled={isRenaming} isOpen={isActive} {...workflow.card}>
@@ -401,14 +404,23 @@ function ChildThreadRow({
             aria-label={isRenaming ? undefined : childThreadOpenLabel(relation, title, visibleStatus, foreignProject)}
             aria-current={isActive && !isRenaming ? "page" : undefined}
             draggable={false}
-            onPointerDown={isRenaming ? undefined : splitProps.onPointerDown}
+            onPointerDown={
+              isRenaming
+                ? undefined
+                : splitProps.onPointerDown || reparentDown
+                  ? (event) => {
+                      splitProps.onPointerDown?.(event);
+                      reparentDown?.(event);
+                    }
+                  : undefined
+            }
             onClick={isRenaming ? undefined : onThreadOpen}
             onKeyDown={isRenaming ? (event) => event.stopPropagation() : undefined}
             className={cn(
-              "flex min-w-0 flex-1 items-center text-left outline-none focus-visible:ring-1 focus-visible:ring-ring",
+              "flex min-w-0 flex-1 touch-pan-y items-center text-left outline-none focus-visible:ring-1 focus-visible:ring-ring",
               isRenaming
                 ? "cursor-auto"
-                : splitProps.onPointerDown
+                : splitProps.onPointerDown || reparentDown
                   ? "cursor-grab active:cursor-grabbing"
                   : "cursor-pointer",
               "h-full gap-1.25 rounded-md pl-1.25",

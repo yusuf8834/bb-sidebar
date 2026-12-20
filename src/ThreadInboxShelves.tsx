@@ -17,6 +17,7 @@ import { DRAG_LIFT_CLASS } from "./drag-preview";
 import { GroupAlertDots, groupAlertPhrase } from "./GroupAlertDots";
 import { environmentLabel } from "./environment-groups";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
+import { useDragReparent } from "./DragReparentContext";
 
 export const SETTLED_PAGE_SIZE = 25;
 
@@ -146,6 +147,8 @@ export function CollapsibleShelf({
   action,
   children,
   hidden = false,
+  unparentShelf,
+  manualUnparent = false,
 }: {
   label: string;
   icon: IconName;
@@ -155,17 +158,23 @@ export function CollapsibleShelf({
   action?: React.ReactNode;
   children: React.ReactNode;
   hidden?: boolean;
+  unparentShelf?: "active" | "pinned";
+  manualUnparent?: boolean;
 }) {
+  const dragReparent = useDragReparent();
+  const isUnparentHeader = unparentShelf !== undefined && dragReparent?.reparentDrag?.unparentShelf === unparentShelf;
   return (
-    <section aria-label={label} hidden={hidden}>
+    <section aria-label={label} hidden={hidden} data-manual-unparent-shelf={manualUnparent ? unparentShelf : undefined}>
       <div className="relative">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={expanded}
+          data-unparent-shelf={unparentShelf}
+          data-nest-drop-target={isUnparentHeader ? "true" : undefined}
           // Padded like a card, so the chevron ends on the same right edge as
           // every row's status and provider glyph.
-          className="mt-3 flex w-full items-center gap-2 px-2.5 pb-1 text-left"
+          className="mt-3 flex w-full items-center gap-2 rounded-md px-2.5 pb-1 pt-0.5 text-left transition-colors duration-100 ease-out motion-reduce:transition-none"
         >
           <span className="flex shrink-0 items-center gap-1.5 text-2xs font-medium text-muted-foreground/70">
             <Icon name={icon} className="size-3.5 shrink-0" aria-hidden />

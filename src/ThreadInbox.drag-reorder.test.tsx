@@ -151,7 +151,7 @@ describe("ThreadInbox", () => {
       ),
     ),
   )(
-    "crosses the row boundary without oscillation: $pinned/$direction/$neighbourHeight",
+    "crosses the row midpoint without oscillation: $pinned/$direction/$neighbourHeight",
     async ({ pinned, direction, neighbourHeight }) => {
       const movingId = direction === "down" ? "a" : "b";
       const neighbourId = movingId === "a" ? "b" : "a";
@@ -176,10 +176,10 @@ describe("ThreadInbox", () => {
       if (checkScroll) {
         scroll.style.overflowY = "auto";
         Object.defineProperty(scroll, "scrollHeight", { configurable: true, value: 500 });
-        Object.defineProperty(scroll, "clientHeight", { configurable: true, value: 100 });
+        Object.defineProperty(scroll, "clientHeight", { configurable: true, value: 140 });
         vi.spyOn(scroll, "getBoundingClientRect").mockReturnValue({
           top: 0,
-          bottom: 100,
+          bottom: 140,
           left: 0,
           right: 200,
         } as DOMRect);
@@ -216,17 +216,29 @@ describe("ThreadInbox", () => {
       const move = (y: number) => fireEvent.pointerMove(window, { buttons: 1, clientX: 20, clientY: y, pointerId: 1 });
       const order = () => Array.from(list.children).map(id);
       fireEvent.pointerDown(card, { button: 0, clientX: 20, clientY: start, pointerId: 1 });
+      const midpoint = rect(neighbour).top + neighbourHeight / 2;
+      const step = direction === "down" ? 1 : -1;
       move(boundary);
-      expect(order()).toEqual(finalOrder); // Just 1px inside the neighbour, before its midpoint.
-      for (let i = 0; i < 3; i += 1) move(boundary);
+      expect(order()).toEqual(["a", "b"]);
+      expect(neighbour.querySelector("[data-nest-drop-target]")).not.toBeNull();
+      move(midpoint - step);
+      expect(order()).toEqual(["a", "b"]);
+      expect(neighbour.querySelector("[data-nest-drop-target]")).not.toBeNull();
+      move(midpoint);
       expect(order()).toEqual(finalOrder);
-      const forward = boundary + (direction === "down" ? 1 : -1);
+      expect(list.querySelector("[data-nest-drop-target]")).toBeNull();
+      for (let i = 0; i < 3; i += 1) move(midpoint);
+      expect(order()).toEqual(finalOrder);
+      const forward = midpoint + step;
       move(forward);
-      expect(order()).toEqual(finalOrder); // Tall neighbour still under cursor after the swap.
+      expect(order()).toEqual(finalOrder);
       expect(rendered.rpcCalls.filter((call) => call.method.startsWith("reorder"))).toHaveLength(0);
-      move(boundary); // Immediate 1px reversal, with no timer or extra distance threshold.
-      expect(order()).toEqual(neighbourHeight > 60 ? ["a", "b"] : finalOrder);
-      if (neighbourHeight > 60) move(forward);
+      move(midpoint);
+      expect(order()).toEqual(finalOrder);
+      // The reverse gesture must cross the neighbour's new midpoint.
+      move(rect(neighbour).top + neighbourHeight / 2);
+      expect(order()).toEqual(["a", "b"]);
+      move(forward);
       expect(order()).toEqual(finalOrder);
       if (checkScroll) {
         for (let i = 0; i < 3; i += 1) {
@@ -250,6 +262,46 @@ describe("ThreadInbox", () => {
             }
           : { inboxThreadIds: finalOrder },
       );
+    },
+  );
+
+  it.each(["up", "down"])(
+    "keeps the exact gap on a fast %s drag when browser hit-testing rounds into a row",
+    async (direction) => {
+      const down = direction === "down";
+      const ids = ["a", "b", "c", "d"];
+      const save = vi.fn((input: unknown) => input);
+      renderReadyInbox({
+        threads: ids.map((id) => thread({ id, title: "Row " + id })),
+        rpc: { listInboxOrder: () => ({ inboxThreadIds: ids }), reorderInbox: save },
+      });
+      const source = await screen.findByRole("link", { name: down ? "Row a" : "Row d" });
+      const list = source.closest("ul")!;
+      const rows = Array.from(list.children);
+      for (const row of rows) {
+        vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => {
+          const top = Array.from(list.children).indexOf(row) * 60 + 0.5;
+          return { top, bottom: top + 59, height: 59 } as DOMRect;
+        });
+      }
+      // Between b and c. Chromium may give the next li at a fractional edge.
+      vi.mocked(document.elementFromPoint).mockImplementation((_x, y) => {
+        const index = y === 120 ? (down ? 2 : 1) : Math.floor(y / 60);
+        return list.children[index] ?? null;
+      });
+      const pointer = { clientX: 20, pointerId: 1 };
+      fireEvent.pointerDown(source, { ...pointer, button: 0, clientY: down ? 30 : 210 });
+      fireEvent.pointerMove(window, { ...pointer, buttons: 1, clientY: 120 });
+      const expected = down ? ["b", "a", "c", "d"] : ["a", "b", "d", "c"];
+      expect(
+        Array.from(
+          list.children,
+          (row) => row.querySelector<HTMLElement>("[data-sidebar-thread-id]")?.dataset.sidebarThreadId,
+        ),
+      ).toEqual(expected);
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.pointerUp(window, { ...pointer, clientY: 120 });
+      await waitFor(() => expect(save).toHaveBeenCalledWith({ inboxThreadIds: expected }));
     },
   );
 

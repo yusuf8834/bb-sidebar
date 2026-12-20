@@ -97,6 +97,32 @@ test("dragging shelved threads inserts mentions in the open composer", async ({ 
   }
 });
 
+test("child preview stays centered on the pointer until the row midpoint", async ({ page }) => {
+  const source = link(page, atlas.title);
+  const target = link(page, birch.title);
+  await expect(source).toHaveAttribute("aria-keyshortcuts", /Alt\+ArrowUp/);
+  await source.hover();
+  const box = await target.boundingBox();
+  const x = box.x + box.width / 2;
+  const preview = page.locator('[data-drag-card="child"]');
+  await page.mouse.down();
+  try {
+    for (const fraction of [0.25, 0.4, 0.3]) {
+      const y = Math.round(box.y + box.height * fraction);
+      await page.mouse.move(x, y);
+      await expect(preview).toBeVisible();
+      const card = await preview.boundingBox();
+      expect(Math.abs(card.y + card.height / 2 - y)).toBeLessThan(1);
+    }
+    await page.mouse.move(x, box.y + box.height * 0.6);
+    await expect(preview).toHaveCount(0);
+    await expect(source).toBeVisible();
+  } finally {
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+  }
+});
+
 test("manual keyboard reorder persists after reload", async ({ page, request }) => {
   const active = shelf(page, "Active");
   await expect(active.getByRole("link").first()).toHaveAttribute("aria-keyshortcuts", /Alt\+ArrowUp/);

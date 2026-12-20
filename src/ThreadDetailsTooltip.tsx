@@ -1,5 +1,6 @@
 import { useProviders, useSidebarThreadSplit, useSidebarThreads, type ActiveWorkflowRun } from "./bb-sdk";
 import { useInboxChildrenByParent } from "./InboxContext";
+import { useDragReparent } from "./DragReparentContext";
 import { useCallback, useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { useRpc, useRealtime, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { bbSidebarRpcContract } from "./contract";
@@ -54,7 +55,8 @@ export function ThreadDetailsTooltip({
     reasoningLabel?: string;
     reasoningLevel: string;
   }>({ model: "Loading…", reasoningLevel: "" });
-  const visible = open && !disabled;
+  const dragReparent = useDragReparent();
+  const visible = open && !disabled && !dragReparent?.isAnyDragActive;
   const modelLabel = execution.modelDisplayName || execution.model;
   // Labels come from bb: the model's catalog entry, then the provider's levels.
   const effortLabel =

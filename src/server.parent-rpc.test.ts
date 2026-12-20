@@ -31,3 +31,16 @@ describe("parent thread RPC", () => {
     ).rejects.toThrow("Invalid parent relationship");
   });
 });
+
+it("explains the host depth limit when the sidebar cannot see a descendant", async () => {
+  const harness = await loadPlugin();
+  harness.inspection.sdk.stub("threads.update", async () => {
+    throw Object.assign(new Error("Parent thread is invalid"), {
+      body: { error: { details: { reason: "too_deep" } } },
+    });
+  });
+  await expect(
+    harness.behavior.callRpc("setThreadParent", { threadId: "source", parentThreadId: "target" }),
+  ).rejects.toThrow("four-level limit");
+  expect(harness.inspection.sdk.callsTo("threads.unpin")).toHaveLength(0);
+});

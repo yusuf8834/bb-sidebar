@@ -162,9 +162,11 @@ export function createServerLifecycle(ctx: ServerContext) {
     thread: { id: string; parentThreadId: string | null },
     {
       automaticOnly = false,
+      onWake,
       threadsById,
     }: {
       automaticOnly?: boolean;
+      onWake?: (row: StoredLifecycleRow) => void;
       threadsById?: ReadonlyMap<string, AncestorThread>;
     } = {},
   ) => {
@@ -207,6 +209,7 @@ export function createServerLifecycle(ctx: ServerContext) {
         // user's manual shelf choice, including older parent-only settles.
         if (automaticOnly && (row.settledOverride != null || row.parkedAt != null || row.snoozedUntil != null)) break;
         clear(id, false);
+        onWake?.(row);
         ids.push(id);
       }
       return ids;

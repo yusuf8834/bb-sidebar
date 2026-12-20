@@ -117,6 +117,8 @@
   --bb-sidebar-pr-alert: var(--bb-sidebar-red-600);
   --bb-sidebar-pr-open: var(--bb-sidebar-emerald-600);
 
+  --bb-sidebar-drop-border: color-mix(in oklab, var(--foreground) 22%, transparent);
+
   /*
    * Letter tiles for projects without an icon, styled like the child badges:
    * a pale tint behind a dark letter here, a deep tint behind a light one in
@@ -184,6 +186,8 @@
   --bb-sidebar-pr-alert: color-mix(in oklab, var(--bb-sidebar-red-300) 90%, transparent);
   --bb-sidebar-pr-open: color-mix(in oklab, var(--bb-sidebar-emerald-300) 90%, transparent);
 
+  --bb-sidebar-drop-border: color-mix(in oklab, var(--foreground) 28%, transparent);
+
   --bb-sidebar-monogram-0-bg: color-mix(in oklab, var(--bb-sidebar-emerald-950) 80%, transparent);
   --bb-sidebar-monogram-0-fg: var(--bb-sidebar-emerald-300);
   --bb-sidebar-monogram-1-bg: color-mix(in oklab, var(--bb-sidebar-teal-950) 80%, transparent);
@@ -250,6 +254,39 @@
 /* Animated cards must not obscure the stable li insertion slots. */
 [data-drag-preview] [data-drag-visual],
 [data-drag-preview] [data-drag-visual] * {
+  pointer-events: none !important;
+}
+
+/* Highlight a thread row that will become the dragged thread's new parent. */
+[data-nest-drop-target="true"] {
+  background-color: var(--sidebar-accent);
+  box-shadow: inset 0 0 0 1px var(--bb-sidebar-drop-border);
+  transition:
+    background-color 100ms ease-out,
+    box-shadow 100ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-nest-drop-target="true"] {
+    transition: none;
+  }
+}
+
+/* Suppress unrelated hover tints while dragging so only the armed target highlights. */
+[data-bb-sidebar-dragging="true"]
+[data-parent-card]:not([data-active="true"]):not([data-nest-drop-target="true"]):hover,
+[data-bb-sidebar-dragging="true"]
+  [data-child-thread-row]:not([data-active="true"]):not([data-nest-drop-target="true"]):hover {
+  background-color: transparent;
+}
+
+[data-child-thread-row][data-drag-hidden],
+[data-parent-card][data-drag-hidden] {
+  visibility: hidden;
+}
+
+[data-direct-lift],
+[data-direct-lift] * {
   pointer-events: none !important;
 }
 

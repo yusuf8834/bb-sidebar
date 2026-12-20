@@ -14,6 +14,7 @@ import { OpenPortsIndicator } from "./OpenPorts";
 import { ShortcutHint, useSidebarThreadSplit } from "./bb-sdk";
 import { rowKeyshortcuts } from "./lib/keyshortcuts";
 import { useInboxActivity, useInboxEnvironment, useInboxActions } from "./InboxContext";
+import { useRowDragReparent } from "./DragReparentContext";
 import { useRowStatusRuns } from "./useLifecycle";
 import { projectIconUrl as iconUrl } from "./project-icons";
 
@@ -71,6 +72,8 @@ export const SlimRow = memo(function SlimRow({
   const projectColor = useProjectColor(thread.projectId);
   const shortcut = useSidebarThreadShortcut(thread.id);
   const { splitProps } = useSidebarThreadSplit(thread.id);
+  const { nestProps, isDraggingSource, directPointerDown } = useRowDragReparent(thread.id);
+  const reparentDown = directPointerDown?.(thread);
   const title = threadDisplayTitle(thread);
   const rowLabel = projectName ? `${projectName} · ${title}` : title;
   const [isRenaming, setIsRenaming] = useState(false);
@@ -98,16 +101,25 @@ export const SlimRow = memo(function SlimRow({
           projectColor={projectColor}
           label={rowLabel}
           isActive={isActive}
+          nestProps={nestProps}
+          isDraggingSource={isDraggingSource}
           isRenaming={isRenaming}
           onRenamingChange={setIsRenaming}
           linkProps={{
             "aria-keyshortcuts": rowKeyshortcuts(shortcut?.ariaKeyshortcuts, false),
             // bb handles both composer mentions and split drops through this gesture.
             draggable: false,
-            onPointerDown: splitProps.onPointerDown,
-            className: splitProps.onPointerDown
-              ? "absolute inset-0 touch-pan-y cursor-grab rounded-md active:cursor-grabbing"
-              : undefined,
+            onPointerDown:
+              splitProps.onPointerDown || reparentDown
+                ? (event) => {
+                    splitProps.onPointerDown?.(event);
+                    reparentDown?.(event);
+                  }
+                : undefined,
+            className:
+              splitProps.onPointerDown || reparentDown
+                ? "absolute inset-0 touch-pan-y cursor-grab rounded-md active:cursor-grabbing"
+                : undefined,
           }}
           onOpen={onNavigate}
           trailing={

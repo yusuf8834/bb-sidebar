@@ -9,14 +9,31 @@ export const DRAG_LIFT_CLASS =
   "bg-[linear-gradient(var(--sidebar-accent),var(--sidebar-accent)),linear-gradient(var(--sidebar),var(--sidebar))] shadow-lg ring-1 ring-sidebar-border";
 
 /** FLIP only the visual layer; insertion continues to use untransformed li slots. */
-export function createDragPreview(list: HTMLElement) {
+export function createDragPreview(list: HTMLElement, grip?: { anchor?: HTMLElement; startY: number }) {
+  const centered = grip && !grip.anchor;
+  let lifted = grip?.anchor?.closest<HTMLElement>("[data-drag-visual]");
+  const grabOffset = grip && lifted ? grip.startY - lifted.getBoundingClientRect().top : 0;
+  let pointerY = grip?.startY ?? 0;
+  // React moves the li to preview the drop. Compensate on the inner card
+  // before paint. A child grows into a full card, centered on the pointer.
+  function follow(y: number) {
+    pointerY = y;
+    const slot = lifted?.parentElement;
+    if (!lifted || !slot) return;
+    const gripY = centered
+      ? (lifted.querySelector("[data-parent-card]")?.getBoundingClientRect().height ?? 0) / 2
+      : grabOffset;
+    const offset = y - gripY - slot.getBoundingClientRect().top;
+    lifted.style.transform = `translate3d(0, ${offset}px, 0)`;
+  }
+
   const effects = new Map<HTMLElement, Animation>();
   let positions: Map<HTMLElement, number> | null = null;
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   const visuals = () =>
     Array.from(list.children).flatMap((row) => {
       const visual = row.querySelector<HTMLElement>(":scope > [data-drag-visual]");
-      return visual ? [visual] : [];
+      return visual && visual !== lifted && !row.hasAttribute("data-live-placement") ? [visual] : [];
     });
   function cancelEffects() {
     for (const effect of effects.values()) effect.cancel();
@@ -31,6 +48,7 @@ export function createDragPreview(list: HTMLElement) {
   list.setAttribute("data-drag-preview", "");
   reducedMotion?.addEventListener("change", onMotionChange);
   return {
+    follow,
     capture() {
       // Several pointer events can precede one React commit. Keep the first
       // snapshot, including the current transform of any unfinished effect.
@@ -39,6 +57,8 @@ export function createDragPreview(list: HTMLElement) {
       positions = new Map(visuals().map((visual) => [visual, visual.getBoundingClientRect().top - top]));
     },
     play() {
+      if (centered) lifted = list.querySelector<HTMLElement>(":scope > [data-live-placement] > [data-drag-visual]");
+      follow(pointerY);
       if (!positions) return;
       const previous = positions;
       positions = null;
@@ -61,9 +81,18 @@ export function createDragPreview(list: HTMLElement) {
         };
       }
     },
-    destroy() {
+    destroy(drop = false) {
       positions = null;
-      cancelEffects();
+      // A successful reorder keeps the same slots. Let the other cards
+      // finish sliding and settle the lifted card into the visible gap.
+      if (!drop || reducedMotion?.matches) cancelEffects();
+      if (lifted) {
+        const from = lifted.style.transform;
+        lifted.style.removeProperty("transform");
+        if (drop && from && !reducedMotion?.matches && typeof lifted.animate === "function") {
+          lifted.animate([{ transform: from }, { transform: "none" }], { duration: 110, easing: "ease-out" });
+        }
+      }
       reducedMotion?.removeEventListener("change", onMotionChange);
       list.removeAttribute("data-drag-preview");
     },

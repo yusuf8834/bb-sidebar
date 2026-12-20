@@ -2,6 +2,16 @@ import type { ThreadReorderControls } from "./ThreadCard";
 import { createDragPreview } from "./drag-preview";
 import { createDragAutoScroll, findScrollContainer, listenForDrag } from "./drag-auto-scroll";
 import { createDragReorderGeometry, type DragReorderOptions } from "./drag-reorder-geometry";
+import { createRowEntryTracker, inEntryHalf } from "./drag-thread-intent";
+import {
+  canDragReparentThread,
+  createParentLookup,
+  isPointerOutsideSidebarRight,
+  resolveReparentHit,
+  sameReparentState,
+  type ThreadDragReparentState,
+} from "./drag-reparent";
+import { threadDisplayTitle } from "./inbox";
 
 export function createDragReorderHandler({
   key,
@@ -15,6 +25,7 @@ export function createDragReorderHandler({
   reorderScopeRef,
   storedOrderUnitsRef,
   setDragOrder,
+  reparentBridge,
   commitReorder,
 }: DragReorderOptions): ThreadReorderControls["onPointerDown"] {
   return (event) => {
@@ -49,18 +60,70 @@ export function createDragReorderHandler({
       () => ({ scrollContainer, listElement }),
       position,
     );
+    const rowEntry = createRowEntryTracker();
+    let outsideList = false;
+    let sidebarRoot: HTMLElement | null = null;
+    let canNest = false;
+    let feedback: ThreadDragReparentState | null = null;
+    const parentFor = createParentLookup(movingId);
+    let movingTitle = "";
+
+    function publish(next: ThreadDragReparentState | null) {
+      if (sameReparentState(feedback, next)) return;
+      feedback = next;
+      reparentBridge.setReparentState(next);
+    }
+
+    function resolveAt(x: number, y: number, dropping = false) {
+      if (!dragOrderRef.current) return;
+      if (isPointerOutsideSidebarRight(sidebarRoot, x)) {
+        cancel();
+        return;
+      }
+      const element = document.elementFromPoint(x, y);
+      const inside = listElement?.contains(element);
+      const section = element?.closest("section");
+      const hit = inside || !canNest ? null : resolveReparentHit(element, y);
+      const other = hit?.kind === "thread" ? hit : null;
+      // Foreign shelf headers and gaps cancel the move just like their rows.
+      // Preserve the source list's own edge padding for first/last placement.
+      outsideList = !!other || (!inside && !!section && !section.contains(listElement));
+      const nestRow = reorderAt(x, y, element, canNest, outsideList);
+      dragPreviewRef.current?.follow(y);
+      if (!canNest) return;
+      const entry = rowEntry(other?.threadId ?? null, position.reorderDirection);
+      const parentId =
+        other && inEntryHalf(other.cardElement.getBoundingClientRect(), y, entry) ? other.threadId : nestRow;
+      const parent = parentId && parentFor(reparentBridge.getThreads(), parentId, dropping);
+      if (!parent) {
+        publish(null);
+        return;
+      }
+      reparentBridge.updateCursor(y);
+      publish({
+        movingId,
+        movingTitle,
+        hasParent: false,
+        targetParentId: parent.id,
+        targetParentTitle: threadDisplayTitle(parent),
+        placement: null,
+        unparentShelf: null,
+      });
+    }
+
     const autoScroll = createDragAutoScroll(
       () => ({ finished, engaged, scrollContainer, pointerX, pointerY }),
-      reorderAt,
+      resolveAt,
     );
 
-    function cleanup() {
+    function cleanup(drop = false) {
       removeListeners();
       autoScroll.stop();
+      publish(null);
       if (engaged) {
         document.body.style.userSelect = previousUserSelect;
         document.body.style.cursor = previousCursor;
-        dragPreviewRef.current?.destroy();
+        dragPreviewRef.current?.destroy(drop);
         dragPreviewRef.current = null;
         listAnimationController.resume();
       }
@@ -87,10 +150,16 @@ export function createDragReorderHandler({
       document.body.style.cursor = "grabbing";
       listAnimationController.suspend();
       suppressDragClick(movingId);
+      const thread = reparentBridge.getThreads().find((candidate) => candidate.id === movingId);
+      canNest = !!thread && canDragReparentThread(thread);
+      if (thread) movingTitle = threadDisplayTitle(thread);
+      sidebarRoot = rowAnchor.closest<HTMLElement>("[data-bb-sidebar-root]");
       listElement = rowAnchor.closest("ul");
       scrollContainer = findScrollContainer(listElement);
       position.resolvedY = startY + (scrollContainer?.scrollTop ?? 0);
-      if (listElement) dragPreviewRef.current = createDragPreview(listElement);
+      if (listElement) {
+        dragPreviewRef.current = createDragPreview(listElement, thread ? { anchor: rowAnchor, startY } : undefined);
+      }
       const next = {
         shelf,
         movingId,
@@ -121,7 +190,7 @@ export function createDragReorderHandler({
         engage();
       }
       moveEvent.preventDefault();
-      reorderAt(moveEvent.clientX, moveEvent.clientY);
+      resolveAt(pointerX, pointerY);
     }
 
     function onPointerUp(upEvent: PointerEvent) {
@@ -129,14 +198,22 @@ export function createDragReorderHandler({
       // Auto-scroll and host updates both move the list under a pointer
       // that never moved again, so the last pointermove is not necessarily
       // the last word on where this row belongs.
-      if (engaged) reorderAt(upEvent.clientX, upEvent.clientY);
+      if (engaged) resolveAt(upEvent.clientX, upEvent.clientY, true);
+      if (finished) return;
+      const parentId = feedback?.targetParentId;
       const current = dragOrderRef.current;
       finished = true;
-      cleanup();
+      cleanup(!parentId && !outsideList);
       if (!engaged || !current || current.shelf !== shelf) return;
 
       dragOrderRef.current = null;
       setDragOrder(null);
+      if (parentId) {
+        reparentBridge.commitReparent(movingId, parentId);
+        return;
+      }
+      // Crossing another shelf must not save a partial reorder in the source list.
+      if (outsideList) return;
       commitReorder(shelf, current.mode, current.ids, current.movingId, current.parentKey);
     }
 

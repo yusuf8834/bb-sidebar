@@ -16,6 +16,8 @@ interface InboxReorderApi {
   // False until a saved order, cached or fetched, is known.
   loaded: boolean;
   isReordering: boolean;
+  enqueue<T>(save: () => Promise<T>): Promise<T>;
+  saveOrder<T extends { inboxThreadIds: string[] }>(ids: string[], save: () => Promise<T>): Promise<T>;
   reorder(nextIds: readonly string[]): Promise<boolean>;
 }
 
@@ -35,7 +37,22 @@ export function useInboxReorder(inboxThreads: readonly PluginSidebarThread[]): I
   const [written, setWritten] = useState<{ ids: readonly string[]; reread: boolean } | null>(null);
   const [optimisticIds, setOptimisticIds] = useState<readonly string[] | null>(null);
   const [isReordering, setIsReordering] = useState(false);
-  const inFlight = useRef(false);
+  const inFlight = useRef<string[] | null>(null);
+  // A second drop or Undo can arrive before an earlier move has returned.
+  // Run writes in gesture order. One failure must not strand later drops.
+  const tail = useRef<Promise<void> | null>(null);
+  const enqueue = useCallback(<T>(save: () => Promise<T>): Promise<T> => {
+    const operation = tail.current ? tail.current.then(save) : save();
+    const done = operation.then(
+      () => undefined,
+      () => undefined,
+    );
+    tail.current = done;
+    void done.then(() => {
+      if (tail.current === done) tail.current = null;
+    });
+    return operation;
+  }, []);
   const loaded = useRef(false);
   loaded.current = serverIds !== undefined;
   const storedIds = written?.ids ?? serverIds ?? saved;
@@ -66,34 +83,47 @@ export function useInboxReorder(inboxThreads: readonly PluginSidebarThread[]): I
   );
   const ids = threads.map((thread) => thread.id);
 
+  // Start the optimistic order before bb can publish an unparented row.
+  // Both kinds of write share a lock, rollback, and a fresh read after saving.
+  const saveOrder = useCallback(
+    async <T extends { inboxThreadIds: string[] }>(nextIds: string[], save: () => Promise<T>): Promise<T> => {
+      inFlight.current = nextIds;
+      setIsReordering(true);
+      setOptimisticIds(nextIds);
+      try {
+        const result = await enqueue(save);
+        const ids = result.inboxThreadIds;
+        setWritten({ ids, reread: false });
+        void confirmWrite(ids, !loaded.current);
+        return result;
+      } catch (error) {
+        void refresh();
+        throw error;
+      } finally {
+        if (inFlight.current === nextIds) {
+          setOptimisticIds(null);
+          inFlight.current = null;
+          setIsReordering(false);
+        }
+      }
+    },
+    [confirmWrite, refresh, enqueue],
+  );
+
   const reorder = useCallback(
     async (nextIds: readonly string[]): Promise<boolean> => {
       if (inFlight.current || orderKey(nextIds) === orderKey(ids)) return false;
-      inFlight.current = true;
-      setIsReordering(true);
-      setOptimisticIds([...nextIds]);
-
+      const inboxThreadIds = [...nextIds];
       try {
-        const result = await rpc.call("reorderInbox", {
-          inboxThreadIds: [...nextIds],
-        });
-        const ids = result.inboxThreadIds;
-        setWritten({ ids, reread: false });
-        setOptimisticIds(null);
-        void confirmWrite(ids, !loaded.current);
+        await saveOrder(inboxThreadIds, () => rpc.call("reorderInbox", { inboxThreadIds }));
         return true;
       } catch (error) {
-        setOptimisticIds(null);
-        void refresh();
         toast.error("Could not reorder inbox thread", { description: errorDetail(error) });
         return false;
-      } finally {
-        inFlight.current = false;
-        setIsReordering(false);
       }
     },
-    [confirmWrite, ids, refresh, rpc],
+    [saveOrder, ids, rpc],
   );
 
-  return { threads, ids, loaded: storedIds !== null, isReordering, reorder };
+  return { threads, ids, loaded: storedIds !== null, isReordering, reorder, enqueue, saveOrder };
 }
