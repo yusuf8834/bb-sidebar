@@ -2,17 +2,20 @@
 
 ## [Unreleased]
 
+## [0.3.28] - 2026-12-20
+
 ### Added
 
-- **Drag to nest threads.** The card follows your pointer as neighboring threads slide aside. The first half of a thread you enter immediately shows a small indented card with an arrow, even across shelves and projects. Release to nest, or cross the midpoint to cancel nesting and reorder where manual sorting is available. Pull a child past a row’s midpoint in **Pinned** or manually sorted **Active** to see its full card slide into place before release. Dropping in **Pinned** pins it in that spot. Moving a child to **Active** returns it from Settled, Parked or Snoozed. Dropping below other shelves leaves its parent unchanged. Drop on either header to move it to the top of the list. Dragging and the Parent menu respect bb’s four-level limit for the whole branch. Drops appear immediately and save in order. Undo restores the previous parent, pin position and any shelves the move woke, provided they are still unchanged.
+- **Drag to organize threads** — Drag a thread onto another to make it a child, or move past the midpoint to reorder in a manually sorted list. Pull a child back into Active or Pinned to preview where it will land.
 
 ### Improved
 
-- Slowed down the shorter Settle animations (**Ink check**, **Green sweep**, **Pneumatic tube**, **Rubber stamp**, and **Origami crane**) so each effect is easy to follow before the card clears.
+- **Smoother Settle animations** — Shorter animations now play a little slower, making them easier to follow.
 
 ### Fixed
 
-- Dragging the sidebar scrollbar now scrolls the thread list without leaving blank space below expanded child threads ([#98](https://github.com/yusuf8834/bb-sidebar/issues/98)).
+- Dragging the scrollbar no longer leaves blank space below expanded threads. [#98](https://github.com/yusuf8834/bb-sidebar/issues/98)
+- After you drag a thread to change its parent, **Undo** restores its previous parent, pin position and shelf without overwriting newer changes.
 
 ## [0.3.27] - 2026-12-18
 

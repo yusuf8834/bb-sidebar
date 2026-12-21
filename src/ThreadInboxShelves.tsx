@@ -174,7 +174,7 @@ export function CollapsibleShelf({
           data-nest-drop-target={isUnparentHeader ? "true" : undefined}
           // Padded like a card, so the chevron ends on the same right edge as
           // every row's status and provider glyph.
-          className="mt-3 flex w-full items-center gap-2 rounded-md px-2.5 pb-1 pt-0.5 text-left transition-colors duration-100 ease-out motion-reduce:transition-none"
+          className="mt-3 flex w-full items-center gap-2 rounded-md px-2.5 pb-1 text-left transition-colors duration-100 ease-out motion-reduce:transition-none"
         >
           <span className="flex shrink-0 items-center gap-1.5 text-2xs font-medium text-muted-foreground/70">
             <Icon name={icon} className="size-3.5 shrink-0" aria-hidden />
