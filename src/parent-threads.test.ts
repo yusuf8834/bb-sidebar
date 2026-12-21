@@ -24,3 +24,20 @@ describe("parent candidates", () => {
     expect(parentCandidates(threads, threads[0]).map((candidate) => candidate.id)).toEqual(["b"]);
   });
 });
+
+it("allows four levels including the moving branch, even across projects", () => {
+  const chain = [thread("a", "x"), thread("b", "x", "a"), thread("c", "y", "b"), thread("d", "y", "c")];
+  const moving = thread("moving", "z");
+  const choices = (...branch: ReturnType<typeof thread>[]) =>
+    parentCandidates([...chain, moving, ...branch], moving).map((t) => t.id);
+  expect(choices()).toEqual(["a", "b", "c"]);
+  expect(choices(thread("child", "z", "moving", true))).toEqual(["a", "b"]);
+  expect(choices(thread("child", "z", "moving"), thread("leaf", "z", "child"))).toEqual(["a"]);
+  expect(parentCandidates([...chain, moving], chain[0])).toEqual([]);
+});
+it("keeps orphans selectable but excludes cyclic paths", () => {
+  const moving = thread("moving", "z");
+  expect(parentCandidates([moving, thread("cycle", "z", "cycle"), thread("orphan", "z", "missing")], moving)).toEqual([
+    thread("orphan", "z", "missing"),
+  ]);
+});

@@ -1,25 +1,19 @@
 import { useSidebarThreads, useProviders } from "./bb-sdk";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PluginSidebarThread, PluginThreadListProps } from "@get-bb/plugin-sdk/app";
+import type { PluginThreadListProps } from "@get-bb/plugin-sdk/app";
 import { useInboxShelfThreads } from "./useInboxShelfThreads";
-import { createDragReorderHandler } from "./drag-reorder";
 import type { InboxDragOrder } from "./drag-reorder-geometry";
 import { ThreadInboxView } from "./ThreadInboxView";
+import { DragReparentOverlay } from "./DragReparentOverlay";
+import { useInboxReorderControls } from "./useInboxReorderControls";
+import { usePendingNests, useThreadDragReparent } from "./useThreadDragReparent";
 import { useQuantizedNow } from "./useQuantizedNow";
 import { useProjectIconRevision } from "./useProjectIconRevision";
 import { useRenamingShelfLocks } from "./useRenamingShelfLocks";
 import { useDragClickSuppression } from "./useDragClickSuppression";
 import { useListMotion, createListAnimationController } from "./useListMotion";
-import {
-  sameOrder,
-  sortActiveThreads,
-  visibleShelfThreads,
-  type ReorderMode,
-  type ReorderScope,
-  projectUnitKey,
-} from "./inbox-layout";
-import type { ThreadReorderControls } from "./ThreadCard";
+import { sortActiveThreads, visibleShelfThreads, projectUnitKey } from "./inbox-layout";
 import { InboxProvider, useInboxContextValues } from "./InboxContext";
 import { RateLimitsProvider } from "./RateLimits";
 import { createInboxThreadRenderer } from "./InboxThreadRenderer";
@@ -40,8 +34,7 @@ import { useSidebarSettings } from "./useSidebarSettings";
 import { useThreadsWithSideChats } from "./useSideChats";
 import { useProjectScope } from "./useProjectScope";
 import { useMachineScope } from "./useMachineScope";
-import { threadDisplayTitle } from "./inbox";
-import { movePinnedIdByOffset, orderPinnedThreads, rebaseMovedId } from "./pinned-order";
+import { orderPinnedThreads } from "./pinned-order";
 import { parseConfiguredSnoozePresets } from "./lifecycle";
 import { parseInactiveAfterHours } from "./inactive";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
@@ -52,8 +45,6 @@ import { useShelveActions } from "./useShelveActions";
 import { usePersistedPreference } from "./lib/use-persisted-preference";
 import { activeSortCodec, childExpansionCodec, shelfExpansionCodec } from "./lib/inbox-preference-codecs";
 const SETTLED_INITIAL_LIMIT = 10;
-
-type ActiveShelfKind = "pinned" | "inbox";
 
 /**
  * The sidebar's scrolling list. Manual order is durable; optional views sort
@@ -133,16 +124,35 @@ function ThreadInboxContent({
   const [renamingShelfLocks, setRenamingShelfLocks] = useRenamingShelfLocks(threads, lifecycle);
   const providerById = useMemo(() => new Map(providers.map((provider) => [provider.id, provider])), [providers]);
   const childDisplay = useChildThreadDisplayValue(sidebarSettings, providerById);
+  const nests = usePendingNests(threads, lifecycleRows.rows);
   const childrenByParentId = useMemo(
-    () => childThreadsByParent(threads, childDisplay.sort),
-    [threads, childDisplay.sort],
+    () => childThreadsByParent(nests.projected, childDisplay.sort),
+    [nests.projected, childDisplay.sort],
   );
+  const pendingExpandParentIdsRef = useRef<Map<string, number>>(new Map());
   useEffect(() => {
+    for (const [id, timer] of pendingExpandParentIdsRef.current) {
+      if (childrenByParentId.has(id)) {
+        window.clearTimeout(timer);
+        pendingExpandParentIdsRef.current.delete(id);
+      }
+    }
     setExpandedChildParentIds((current) => {
-      const next = new Set([...current].filter((threadId) => childrenByParentId.has(threadId)));
+      const next = new Set(
+        [...current].filter(
+          (threadId) => childrenByParentId.has(threadId) || pendingExpandParentIdsRef.current.has(threadId),
+        ),
+      );
       return next.size === current.size ? current : next;
     });
   }, [childrenByParentId]);
+  useEffect(
+    () => () => {
+      for (const timer of pendingExpandParentIdsRef.current.values()) window.clearTimeout(timer);
+      pendingExpandParentIdsRef.current.clear();
+    },
+    [],
+  );
   const toggleChildExpansion = useCallback((parentThreadId: string) => {
     setExpandedChildParentIds((current) => {
       const next = new Set(current);
@@ -152,7 +162,23 @@ function ThreadInboxContent({
     });
   }, []);
 
+  const expandChildParent = useCallback((parentThreadId: string) => {
+    const existing = pendingExpandParentIdsRef.current.get(parentThreadId);
+    if (existing !== undefined) window.clearTimeout(existing);
+    const timer = window.setTimeout(() => {
+      pendingExpandParentIdsRef.current.delete(parentThreadId);
+    }, 5_000);
+    pendingExpandParentIdsRef.current.set(parentThreadId, timer);
+    setExpandedChildParentIds((current) => {
+      if (current.has(parentThreadId)) return current;
+      const next = new Set(current);
+      next.add(parentThreadId);
+      return next;
+    });
+  }, []);
+
   const shelves = useInboxShelfThreads({
+    returningIds: nests.returningIds,
     activeThreadId,
     childrenByParentId,
     inactiveAfterHours,
@@ -163,12 +189,12 @@ function ThreadInboxContent({
     renamingShelfLocks,
     scope,
     machineScope: machineFilter.machineScope,
-    threads,
+    threads: nests.projected,
     workingShelfEnabled,
   });
   const { activeListThreadId, pinnedBase, inboxBase, workingBase, inactiveBase, allPinnedBase, allInboxBase } = shelves;
 
-  const pinnedReorder = usePinnedReorder(allPinnedBase);
+  const pinnedReorder = usePinnedReorder(allPinnedBase, nests.pinOrder);
   const inboxReorder = useInboxReorder(allInboxBase);
   // A "unit" drag moves whole project-view units, so its ids are unit keys
   // rather than thread ids.
@@ -256,15 +282,7 @@ function ThreadInboxContent({
     projectMode: activeSortMode === "project",
     orderReady: status === "ready" && inboxReorder.loaded,
   });
-  const {
-    inbox,
-    visibleInbox,
-    units: inboxProjectUnits,
-    view: inboxProjectView,
-    toggleProjectCollapse,
-  } = projectGroups;
-  const projectGroupsRef = useRef(projectGroups);
-  projectGroupsRef.current = projectGroups;
+  const { inbox, visibleInbox, view: inboxProjectView, toggleProjectCollapse } = projectGroups;
   const visibleWorking = useMemo(
     () => visibleShelfThreads(working, expandedShelves.working, activeListThreadId),
     [activeListThreadId, expandedShelves.working, working],
@@ -277,122 +295,52 @@ function ThreadInboxContent({
     () => sortActiveThreads(visibleInbox, activeSortMode),
     [activeSortMode, visibleInbox],
   );
-  // A drag installs its listeners once, at pointer-down, but the shelf keeps
-  // moving underneath it: the host pushes order changes mid-gesture. The order
-  // and the membership a drop depends on are therefore read through these refs
-  // rather than captured, or the write reverts whatever landed while the
-  // pointer was down. The row and shelf a gesture belongs to stay captured —
-  // those are what the gesture is about.
-  const reorderTargetsRef = useRef({
-    pinned: pinnedReorder,
-    inbox: inboxReorder,
-  });
-  reorderTargetsRef.current = { pinned: pinnedReorder, inbox: inboxReorder };
-  const storedOrderUnitsRef = useRef(projectGroups.orderUnits);
-  storedOrderUnitsRef.current = projectGroups.orderUnits;
-  const activeSortModeRef = useRef(activeSortMode);
-  activeSortModeRef.current = activeSortMode;
-  /**
-   * What a row or header reorders among. In the project view a thread inside
-   * a group moves within its project; a lone thread or a group header moves
-   * among the top-level units.
-   */
-  const reorderScope = useCallback(
-    (key: string, shelf: "pinned" | "inbox"): ReorderScope => {
-      if (shelf === "inbox" && activeSortMode === "project") {
-        return projectGroups.reorderScope(key);
-      }
-      return {
-        mode: "thread",
-        ids: (shelf === "pinned" ? visiblePinned : visibleInbox).map((candidate) => candidate.id),
-      };
-    },
-    [activeSortMode, projectGroups, visibleInbox, visiblePinned],
-  );
-  const reorderScopeRef = useRef(reorderScope);
-  reorderScopeRef.current = reorderScope;
-  const commitReorder = useCallback(
-    (
-      shelf: "pinned" | "inbox",
-      mode: ReorderMode,
-      previewIds: readonly string[],
-      movingId: string,
-      parentKey: string | null = null,
-    ) => {
-      if (shelf === "pinned") {
-        const live = reorderTargetsRef.current.pinned;
-        void live.reorder(rebaseMovedId(live.ids, previewIds, movingId), movingId);
-        return;
-      }
-      const live = reorderTargetsRef.current.inbox;
-      const ids =
-        activeSortModeRef.current === "project" || mode === "unit"
-          ? projectGroupsRef.current.rebaseOrder(live.ids, previewIds, movingId, parentKey)
-          : rebaseMovedId(live.ids, previewIds, movingId);
-      if (ids) void live.reorder(ids);
-    },
-    [],
-  );
   // Keyboard reordering moves a row with no pointer to follow and no sound, so
   // the only feedback a screen reader gets is what this region says.
   const [reorderAnnouncement, setReorderAnnouncement] = useState("");
-
-  /**
-   * Pointer and keyboard reordering for one row or project header. `key` is a
-   * thread id, or a project unit key for a header.
-   */
-  const reorderControls = useCallback(
-    (key: string, shelf: "pinned" | "inbox", title: string): ThreadReorderControls => {
-      const target = reorderTargetsRef.current[shelf];
-      return {
-        disabled: target.isReordering,
-        isDragging: dragOrder?.shelf === shelf && dragOrder.movingId === key,
-        onPointerDown: createDragReorderHandler({
-          key,
-          shelf,
-          target,
-          activeReorderCancelRef,
-          dragOrderRef,
-          dragPreviewRef,
-          listAnimationController,
-          suppressDragClick,
-          reorderScopeRef,
-          storedOrderUnitsRef,
-          setDragOrder,
-          commitReorder,
-        }),
-        onKeyDown: (event) => {
-          if (!event.altKey || target.isReordering || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
-            return;
-          }
-          event.preventDefault();
-          event.stopPropagation();
-          const { mode, ids: currentIds, parentKey } = reorderScopeRef.current(key, shelf);
-          const ids = movePinnedIdByOffset(currentIds, key, event.key === "ArrowUp" ? -1 : 1);
-          const shelfName = shelf === "pinned" ? "Pinned" : "Active";
-          setReorderAnnouncement(
-            sameOrder(ids, currentIds)
-              ? `${title} is already ${event.key === "ArrowUp" ? "first" : "last"} in ${shelfName}`
-              : `${title} moved to ${ids.indexOf(key) + 1} of ${ids.length} in ${shelfName}`,
-          );
-          commitReorder(shelf, mode, ids, key, parentKey);
-        },
-      };
-    },
-    [
-      pinnedReorder.isReordering,
-      inboxReorder.isReordering,
-      dragOrder,
-      listAnimationController,
-      suppressDragClick,
-      commitReorder,
-    ],
-  );
-  const threadReorderControls = useCallback(
-    (thread: PluginSidebarThread, shelf: "pinned" | "inbox") =>
-      reorderControls(thread.id, shelf, threadDisplayTitle(thread)),
-    [reorderControls],
-  );
+  const dragReparent = useThreadDragReparent({
+    threads: nests.projected,
+    nests,
+    dragPreviewRef,
+    listAnimationController,
+    isReordering: dragOrder !== null,
+    activeDragCancelRef: activeReorderCancelRef,
+    suppressDragClick,
+    expandParent: expandChildParent,
+    setAnnouncement: setReorderAnnouncement,
+    inboxOrder: inboxReorder,
+    pinnedIds: pinnedReorder.ids,
+  });
+  const liveDrop = dragReparent.reparentDrag;
+  const { liveInbox, livePinned } = useMemo(() => {
+    const original = { liveInbox: sortedVisibleInbox, livePinned: visiblePinned };
+    if (!liveDrop?.placement) return original;
+    const { shelf, targetThreadId, position } = liveDrop.placement;
+    const isPinned = shelf === "pinned";
+    const rows = (isPinned ? visiblePinned : sortedVisibleInbox).filter((t) => t.id !== liveDrop.movingId);
+    const index = rows.findIndex((t) => t.id === targetThreadId);
+    const moving = nests.projected.find((t) => t.id === liveDrop.movingId);
+    if (!moving || index < 0) return original;
+    rows.splice(index + (position === "after" ? 1 : 0), 0, { ...moving, parentThreadId: null, isPinned });
+    return isPinned ? { ...original, livePinned: rows } : { ...original, liveInbox: rows };
+  }, [liveDrop, sortedVisibleInbox, visiblePinned, nests.projected]);
+  const { reorderControls, threadReorderControls } = useInboxReorderControls({
+    pinnedReorder,
+    inboxReorder,
+    projectGroups,
+    activeSortMode,
+    visiblePinned,
+    visibleInbox,
+    dragOrder,
+    dragOrderRef,
+    dragPreviewRef,
+    activeReorderCancelRef,
+    listAnimationController,
+    suppressDragClick,
+    setDragOrder,
+    setReorderAnnouncement,
+    reparentBridge: dragReparent.reorderBridge,
+  });
 
   const visibleParked = useMemo(
     () => visibleShelfThreads(parked, expandedShelves.parked, activeListThreadId),
@@ -423,6 +371,19 @@ function ThreadInboxContent({
     onNavigate,
   });
 
+  // Remove the original child from the displayed tree only. The live
+  // relationships used for validation and expansion survive Escape.
+  const visibleChildren = useMemo(() => {
+    if (!liveDrop?.placement) return childrenByParentId;
+    const parentId = nests.projected.find((t) => t.id === liveDrop.movingId)?.parentThreadId;
+    if (!parentId) return childrenByParentId;
+    const next = new Map(childrenByParentId);
+    next.set(
+      parentId,
+      (next.get(parentId) ?? []).filter((child) => child.id !== liveDrop.movingId),
+    );
+    return next;
+  }, [childrenByParentId, liveDrop, nests.projected]);
   const inboxContext = useInboxContextValues({
     providerById,
     projectNameById,
@@ -432,7 +393,7 @@ function ThreadInboxContent({
     snoozePresets,
     lifecycle,
     settledThreadIds: workflowSettledThreadIds,
-    childrenByParentId,
+    childrenByParentId: visibleChildren,
     activeThreadId,
     now,
     onNavigate,
@@ -462,10 +423,11 @@ function ThreadInboxContent({
       workingSince={workingSince}
       childDisplay={childDisplay}
       portScope={portScope}
+      dragReparent={dragReparent.contextValue}
     >
       <ThreadInboxView
         shelves={{
-          pinned: { threads: pinned, visibleThreads: visiblePinned },
+          pinned: { threads: pinned, visibleThreads: livePinned },
           inbox: { threads: inbox, visibleThreads: visibleInbox },
           working: { threads: working, visibleThreads: visibleWorking },
           inactive: { threads: inactive, visibleThreads: visibleInactive },
@@ -488,8 +450,15 @@ function ThreadInboxContent({
         inboxProjectView={inboxProjectView}
         environmentGrouping={projectGroups}
         reorderControls={reorderControls}
-        sortedVisibleInbox={sortedVisibleInbox}
+        sortedVisibleInbox={liveInbox}
         settledLimit={settledLimit}
+        dragOverlay={
+          <DragReparentOverlay
+            reparentDrag={dragReparent.reparentDrag}
+            dragCardRef={dragReparent.dragCardRef}
+            cursorYRef={dragReparent.cursorYRef}
+          />
+        }
       />
     </InboxProvider>
   );

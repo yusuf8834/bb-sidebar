@@ -17,6 +17,7 @@ import { ancestorsOfAskingThreads, threadNeedsAttention } from "./child-status";
 import { useWorkingForDisplay } from "./StatusSlot";
 
 interface InboxShelfThreadsOptions {
+  returningIds: ReadonlySet<string>;
   activeThreadId: string | null;
   childrenByParentId: ReadonlyMap<string, readonly PluginSidebarThread[]>;
   inactiveAfterHours: number | null;
@@ -31,6 +32,7 @@ interface InboxShelfThreadsOptions {
 }
 
 export function useInboxShelfThreads({
+  returningIds,
   activeThreadId,
   childrenByParentId,
   inactiveAfterHours,
@@ -55,7 +57,7 @@ export function useInboxShelfThreads({
     const onSnoozeShelf: typeof visible = [];
     const onSettledShelf: typeof visible = [];
     for (const thread of visible) {
-      const shelf = lifecycle.shelfFor(thread);
+      const shelf = returningIds.has(thread.id) ? "active" : lifecycle.shelfFor(thread);
       if (shelf === "parked") onParkedShelf.push(thread);
       else if (shelf === "snoozed") onSnoozeShelf.push(thread);
       else if (shelf === "settled") onSettledShelf.push(thread);
@@ -74,7 +76,7 @@ export function useInboxShelfThreads({
       // A queue that interrupted a snooze must not disappear again just
       // because the thread was already old when the message was queued.
       const queuedDuringSnooze = thread.queuedWork === "waiting" && lifecycle.wakeAtFor(thread) !== null;
-      if (needsAttention || lifecycle.returnedFor(thread) || lockedShelf === "active") {
+      if (needsAttention || returningIds.has(thread.id) || lifecycle.returnedFor(thread) || lockedShelf === "active") {
         activeUnpinned.push(thread);
         continue;
       }
@@ -134,6 +136,7 @@ export function useInboxShelfThreads({
     lifecycle,
     now,
     renamingShelfLocks,
+    returningIds,
     scope,
     machineScope,
     threads,

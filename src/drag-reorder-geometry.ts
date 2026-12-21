@@ -1,8 +1,10 @@
 import { type OrderUnit, movePinnedId } from "./pinned-order";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { sameOrder, type ReorderScope } from "./inbox-layout";
+import { inEntryHalf } from "./drag-thread-intent";
 import type { createDragPreview } from "./drag-preview";
 import type { ListAnimationController } from "./useListMotion";
+import type { ReorderReparentBridge } from "./useThreadDragReparent";
 
 export interface InboxDragOrder {
   shelf: "pinned" | "inbox";
@@ -24,6 +26,7 @@ export interface DragReorderOptions {
   reorderScopeRef: RefObject<(key: string, shelf: "pinned" | "inbox") => ReorderScope>;
   storedOrderUnitsRef: RefObject<OrderUnit[]>;
   setDragOrder: Dispatch<SetStateAction<InboxDragOrder | null>>;
+  reparentBridge: ReorderReparentBridge;
   commitReorder: (
     shelf: "pinned" | "inbox",
     mode: "thread" | "unit",
@@ -31,6 +34,40 @@ export interface DragReorderOptions {
     key: string,
     parentKey?: string | null,
   ) => void;
+}
+
+// Expanded trees and groups move as one block, but each visible thread
+// has its own midpoint. Keep the block reachable through its last row.
+export function resolveSlot(
+  row: HTMLElement,
+  threadId: string | null | undefined,
+  y: number,
+  direction: number,
+  canNest: boolean,
+) {
+  const slot = row.getBoundingClientRect();
+  const group = row.hasAttribute("data-reorder-unit");
+  if (!canNest || (!group && !row.querySelector("[data-child-thread-row]"))) {
+    const entering = inEntryHalf(slot, y, direction);
+    return { entering, parentId: entering && canNest ? threadId : null };
+  }
+
+  // The inner visual can still be sliding. Measure its rows relative to
+  // the stationary list item so animation cannot change the drop target.
+  const visual = row.querySelector<HTMLElement>(":scope > [data-drag-visual]")!;
+  const visualY = y + visual.getBoundingClientRect().top - slot.top;
+  const cards = visual.querySelectorAll<HTMLElement>("[data-parent-card], [data-child-thread-row]");
+  const last = cards[direction > 0 ? cards.length - 1 : 0]?.getBoundingClientRect();
+  if (!last?.height) return { entering: inEntryHalf(slot, y, direction), parentId: null };
+  const entering = (visualY - (last.top + last.height / 2)) * direction < 0;
+  if (entering && y >= slot.top && y < slot.bottom) {
+    for (const card of cards) {
+      if (!inEntryHalf(card.getBoundingClientRect(), visualY, direction)) continue;
+      const link = card.querySelector<HTMLElement>("[data-sidebar-thread-id], [data-child-thread-id]");
+      return { entering, parentId: link?.dataset.sidebarThreadId ?? link?.dataset.childThreadId };
+    }
+  }
+  return { entering, parentId: null };
 }
 
 export function createDragReorderGeometry(
@@ -49,7 +86,14 @@ export function createDragReorderGeometry(
   readState: () => { scrollContainer: HTMLElement | null; listElement: HTMLElement | null },
   position: { resolvedY: number; reorderDirection: number },
 ) {
-  return function reorderAt(clientX: number, clientY: number) {
+  let enteringSlot: string | null = null;
+  return function reorderAt(
+    clientX: number,
+    clientY: number,
+    hit: Element | null,
+    canNest: boolean,
+    outsideList: boolean,
+  ) {
     const { scrollContainer, listElement } = readState();
     const current = dragOrderRef.current;
     if (!current || current.shelf !== shelf) return;
@@ -59,8 +103,25 @@ export function createDragReorderGeometry(
     const contentY = clientY + (scrollContainer?.scrollTop ?? 0);
     if (contentY !== position.resolvedY) position.reorderDirection = Math.sign(contentY - position.resolvedY);
     position.resolvedY = contentY;
+    if (outsideList) {
+      enteringSlot = null;
+      return;
+    }
     const visibleIds = reorderScopeRef.current(key, shelf).ids;
-    const hit = document.elementFromPoint(clientX, clientY);
+    // Fractional row heights can make elementFromPoint report a neighbour
+    // even while the pointer is in the gap. Resolve that gap to the row
+    // just crossed, including a jump straight to it without a prior move.
+    const direction = position.reorderDirection;
+    if (hit && listElement?.contains(hit) && direction) {
+      const bounds = hit.closest("li")?.getBoundingClientRect();
+      if (
+        hit === listElement ||
+        (bounds?.height && (direction > 0 ? clientY < bounds.top : clientY >= bounds.bottom))
+      ) {
+        const crossed = document.elementFromPoint(clientX, clientY - direction * 2);
+        if (listElement.contains(crossed)) hit = crossed;
+      }
+    }
     const hitRow = hit instanceof Element ? hit.closest("li") : null;
     // A whole project is one target among the top-level units; inside
     // a project's own drag, its header is not a row at all.
@@ -82,11 +143,21 @@ export function createDragReorderGeometry(
             )?.key
           : targetThreadId;
 
+    const previousSlot = enteringSlot;
+    enteringSlot = null;
+    let nestRow: string | null | undefined;
     let nextIds: string[] | null = null;
     if (row && targetId && visibleIds.includes(targetId) && current.movingId !== targetId) {
       const targetDirection = Math.sign(current.ids.indexOf(targetId) - current.ids.indexOf(current.movingId));
-      if (targetDirection === position.reorderDirection) {
-        nextIds = movePinnedId(current.ids, current.movingId, targetId, targetDirection < 0 ? "before" : "after");
+      // Measure the stable slot, never the animated card. The half facing
+      // the source offers nesting until the cursor reaches the midpoint.
+      const { entering, parentId } = resolveSlot(row, targetThreadId, clientY, targetDirection, canNest);
+      if (targetDirection === direction || (entering && previousSlot === targetId)) {
+        if (entering) enteringSlot = targetId;
+        nestRow = parentId;
+        // A fast jump may have crossed several other rows already.
+        const before = entering ? targetDirection > 0 : targetDirection < 0;
+        nextIds = movePinnedId(current.ids, current.movingId, targetId, before ? "before" : "after");
       }
     } else if (!targetId && listElement) {
       // Headers, padding and the run-off below the last row are not rows,
@@ -108,10 +179,12 @@ export function createDragReorderGeometry(
       }
     }
 
-    if (!nextIds || sameOrder(nextIds, current.ids)) return;
-    dragPreviewRef.current?.capture();
-    const next = { ...current, ids: nextIds };
-    dragOrderRef.current = next;
-    setDragOrder(next);
+    if (nextIds && !sameOrder(nextIds, current.ids)) {
+      dragPreviewRef.current?.capture();
+      const next = { ...current, ids: nextIds };
+      dragOrderRef.current = next;
+      setDragOrder(next);
+    }
+    return nestRow;
   };
 }

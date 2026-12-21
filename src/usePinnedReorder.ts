@@ -21,7 +21,10 @@ function orderKey(ids: readonly string[]): string {
 }
 
 /** Optimistic pinned order with one in-flight write and host-truth rollback. */
-export function usePinnedReorder(pinnedThreads: readonly PluginSidebarThread[]): PinnedReorderApi {
+export function usePinnedReorder(
+  pinnedThreads: readonly PluginSidebarThread[],
+  pendingPins?: readonly string[],
+): PinnedReorderApi {
   const sdk = useSdk();
   const baseThreads = useMemo(() => sortPinnedThreads(pinnedThreads), [pinnedThreads]);
   const baseIds = useMemo(() => baseThreads.map((thread) => thread.id), [baseThreads]);
@@ -39,8 +42,8 @@ export function usePinnedReorder(pinnedThreads: readonly PluginSidebarThread[]):
   }, [baseKey, optimistic]);
 
   const orderedThreads = useMemo(
-    () => orderPinnedThreads(baseThreads, optimistic?.ids ?? null),
-    [optimistic, baseThreads],
+    () => orderPinnedThreads(baseThreads, pendingPins ?? optimistic?.ids ?? null),
+    [optimistic, baseThreads, pendingPins],
   );
   const ids = orderedThreads.map((thread) => thread.id);
   // Optimistic host pins can have no key yet; core cannot reorder against them.
@@ -87,5 +90,5 @@ export function usePinnedReorder(pinnedThreads: readonly PluginSidebarThread[]):
     [baseKey, childIds, eligiblePinnedIds, ids, sdk],
   );
 
-  return { threads: orderedThreads, ids, isReordering, reorder };
+  return { threads: orderedThreads, ids, isReordering: isReordering || !!pendingPins, reorder };
 }

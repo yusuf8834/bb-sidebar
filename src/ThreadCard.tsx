@@ -33,6 +33,7 @@ import { useProjectColor } from "./ProjectColors";
 import { OpenPortsIndicator } from "./OpenPorts";
 import { MachineIcon } from "./MachineIcon";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
+import { useRowDragReparent } from "./DragReparentContext";
 import { useRowStatusRuns } from "./useLifecycle";
 import { projectIconUrl as iconUrl } from "./project-icons";
 import { useSettleAnimation } from "./useSettleAnimation";
@@ -109,6 +110,10 @@ export function ThreadCard({
   const workflow = useThreadWorkflow(thread.id, threadDisplayTitle(thread), readsWorkflow);
   const shortcut = useSidebarThreadShortcut(thread.id);
   const { splitProps, layout } = useSidebarThreadSplit(thread.id);
+  const { nestProps, showChildPreview, isDraggingSource, livePlacement, directPointerDown } = useRowDragReparent(
+    thread.id,
+  );
+  const reparentDown = reorder ? undefined : directPointerDown?.(thread);
   const rowRef = useRef<HTMLLIElement>(null);
   const [isVisible, setIsVisible] = useState(false);
   useEffect(() => {
@@ -227,15 +232,16 @@ export function ThreadCard({
       <li
         ref={rowRef}
         {...slotProps}
+        data-live-placement={livePlacement ? "" : undefined}
         className={cn(
           "list-none",
           // The row stays in the flow — the list reorders around it — but it
           // is drawn over its neighbours rather than under them, so its shadow
           // and ring are not clipped by the rows it sits between.
-          reorder?.isDragging && "relative z-20",
+          (reorder?.isDragging || isDraggingSource) && "relative z-20",
         )}
       >
-        <div data-drag-visual="">
+        <div data-drag-visual="" className={showChildPreview ? "invisible" : undefined}>
           {compact ? (
             <CompactRow
               thread={thread}
@@ -250,6 +256,8 @@ export function ThreadCard({
               isActive={isActive}
               isSplitOpen={layout !== null}
               isDragging={!!reorder?.isDragging}
+              nestProps={nestProps}
+              isDraggingSource={isDraggingSource}
               isRenaming={isRenaming}
               onRenamingChange={changeRenaming}
               onOpen={() => {
@@ -262,12 +270,15 @@ export function ThreadCard({
                 onPointerDown: (event) => {
                   splitProps.onPointerDown?.(event);
                   reorder?.onPointerDown(event);
+                  reparentDown?.(event);
                 },
                 onKeyDown: reorder?.onKeyDown,
                 // Vertical panning stays with the scroller during reordering.
                 className: cn(
                   "absolute inset-0 touch-pan-y rounded-md",
-                  reorder && !reorder.disabled ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+                  (reorder && !reorder.disabled) || reparentDown
+                    ? "cursor-grab active:cursor-grabbing"
+                    : "cursor-pointer",
                 ),
               }}
               trailing={
@@ -298,6 +309,8 @@ export function ThreadCard({
           ) : (
             <div
               data-parent-card=""
+              data-active={isActive ? "true" : undefined}
+              {...nestProps}
               className={cn(
                 "group/card relative rounded-md px-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none",
                 compact ? "flex h-8 items-center gap-2 text-xs" : "py-2",
@@ -306,7 +319,7 @@ export function ThreadCard({
                 // A thread open in another pane gets a weaker tint than the active
                 // row, so the two states stay distinguishable.
                 !isActive && layout !== null && "bg-sidebar-accent/30",
-                reorder?.isDragging && DRAG_LIFT_CLASS,
+                (reorder?.isDragging || isDraggingSource) && DRAG_LIFT_CLASS,
               )}
             >
               {showProject && projectName ? <ProjectStripe projectId={thread.projectId} view={stripeView} /> : null}
@@ -323,6 +336,7 @@ export function ThreadCard({
                   onPointerDown={(event) => {
                     splitProps.onPointerDown?.(event);
                     reorder?.onPointerDown(event);
+                    reparentDown?.(event);
                   }}
                   onKeyDown={reorder?.onKeyDown}
                   onClick={(event) => {
@@ -342,7 +356,9 @@ export function ThreadCard({
                     // Vertical panning stays with the scroller; this row never
                     // claims a touch gesture for reordering.
                     "absolute inset-0 touch-pan-y rounded-md",
-                    reorder && !reorder.disabled ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+                    (reorder && !reorder.disabled) || reparentDown
+                      ? "cursor-grab active:cursor-grabbing"
+                      : "cursor-pointer",
                   )}
                 />
               </ThreadDetailsTooltip>

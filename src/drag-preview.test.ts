@@ -90,3 +90,24 @@ it("releases finished effects instead of retaining or cancelling them later", ()
   preview.destroy();
   expect(f.effects[0]!.cancel).not.toHaveBeenCalled();
 });
+
+it("keeps the grab point under the pointer across a live swap and scroll, even with reduced motion", () => {
+  const f = fixture(true);
+  const slot = f.list.querySelector("li")!;
+  const card = slot.firstElementChild as HTMLElement;
+  let top = 120;
+  vi.spyOn(slot, "getBoundingClientRect").mockImplementation(() => ({ top }) as DOMRect);
+  const preview = createDragPreview(f.list, { anchor: card, startY: 132 });
+  preview.follow(168);
+  expect(card.style.transform).toBe("translate3d(0, 36px, 0)");
+  preview.capture();
+  top = 180;
+  preview.play();
+  expect(card.style.transform).toBe("translate3d(0, -24px, 0)");
+  top = 160;
+  preview.follow(168);
+  expect(card.style.transform).toBe("translate3d(0, -4px, 0)");
+  preview.destroy(true);
+  expect(card.style.transform).toBe("");
+  expect(f.animate).not.toHaveBeenCalled();
+});

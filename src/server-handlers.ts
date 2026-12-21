@@ -1,3 +1,4 @@
+import { createParentHandlers } from "./server-parent";
 import { randomUUID } from "node:crypto";
 import type { ServerContext, ServerHandlers } from "./server-context";
 import type { createServerLifecycle, StoredLifecycleRow } from "./server-lifecycle";
@@ -40,8 +41,7 @@ export function createServerHandlers(
   const { evaluatePolicies } = policy;
   const { reclaimShelvedThread } = cleanup;
   const { guards } = lifecycle;
-  const { readOne, readAll, withPinParentChange, write, clear, readInboxOrder, replaceInboxOrder, wakeAncestors } =
-    lifecycle;
+  const { readOne, readAll, write, clear, readInboxOrder, replaceInboxOrder } = lifecycle;
 
   // Keep the prior Active override and any unopened return with the toast's
   // revision. Undo must never recreate an earlier wait or scheduled message.
@@ -130,35 +130,6 @@ export function createServerHandlers(
         return details;
       }
     },
-    async setThreadParent({ threadId, parentThreadId }) {
-      return withPinParentChange(threadId, async () => {
-        const thread = await ctx.bb.sdk.threads.get({ threadId });
-        if (parentThreadId === thread.parentThreadId) return { ok: true };
-        // Validate the parent before unpinning: a rejected update must keep the pin.
-        await ctx.bb.sdk.threads.update({ threadId, parentThreadId });
-        // A shelved tree keeps a row for every thread in it, so the new parent's
-        // row tells whether this move puts unsettled work inside one. If so,
-        // return the new ancestors to Active, as new child work does.
-        const parentRow = parentThreadId == null ? null : readOne(parentThreadId);
-        if (
-          parentThreadId != null &&
-          parentRow &&
-          (parentRow.settledAt !== null || parentRow.parkedAt != null || parentRow.snoozedUntil !== null)
-        )
-          await wakeAncestors({ id: threadId, parentThreadId });
-        if (parentThreadId != null && thread.pinnedAt != null) {
-          try {
-            await ctx.bb.sdk.threads.unpin({ threadId });
-          } catch (error) {
-            ctx.bb.log.error(
-              `Parent updated but unpinning failed for thread ${threadId}, parent ${parentThreadId}: ${error instanceof Error ? error.message : String(error)}`,
-            );
-            return { ok: true, unpinFailed: true as const };
-          }
-        }
-        return { ok: true };
-      });
-    },
     async deleteThread({ threadId, childThreadsConfirmed }) {
       // The sidebar shows its own confirmation naming the thread and project,
       // so bb's generic one is skipped. Deletion is recursive; bb refuses it
@@ -202,25 +173,6 @@ export function createServerHandlers(
           row.snoozedUntil === null ? row : { ...row, revision: guards.snoozeRevision(row.threadId) },
         ),
       };
-    },
-    async pin({ threadId }) {
-      return withPinParentChange(threadId, async () => {
-        const thread = await ctx.bb.sdk.threads.get({ threadId });
-        if (thread.parentThreadId != null) {
-          throw new Error("Child threads cannot be pinned");
-        }
-        // Preserve the previous shelf if the native pin fails.
-        await ctx.bb.sdk.threads.pin({ threadId });
-        write({
-          threadId,
-          parkedAt: null,
-          settledAt: null,
-          settledOverride: "active",
-          snoozedUntil: null,
-          snoozedAt: null,
-        });
-        return { ok: true };
-      });
     },
     // Park and Snooze keep a native pin and its sort position: the shelf row
     // outranks the pin while it lasts, and the thread returns to Pinned in its
@@ -320,13 +272,11 @@ export function createServerHandlers(
     | "closeThreadPorts"
     | "stopWorkspacePort"
     | "getThreadExecutionDetails"
-    | "setThreadParent"
     | "deleteThread"
     | "regenerateTitle"
     | "getSidebarSettings"
     | "updateSidebarSettings"
     | "listLifecycle"
-    | "pin"
     | "park"
     | "resume"
     | "snooze"
@@ -339,6 +289,7 @@ export function createServerHandlers(
   >;
 
   return {
+    ...createParentHandlers(ctx, lifecycle),
     ...cleanup.handlers,
     ...modules.settle.handlers,
     ...modules.colors.handlers,

@@ -21,6 +21,8 @@ export function CompactRow({
   isActive,
   isSplitOpen = false,
   isDragging = false,
+  nestProps,
+  isDraggingSource = false,
   isRenaming,
   onRenamingChange,
   onOpen,
@@ -40,6 +42,8 @@ export function CompactRow({
   isActive: boolean;
   isSplitOpen?: boolean;
   isDragging?: boolean;
+  nestProps?: { "data-nest-drop-target"?: string };
+  isDraggingSource?: boolean;
   isRenaming: boolean;
   onRenamingChange: (editing: boolean) => void;
   /** Runs on a click that bb's link routing opens; it does not navigate. */
@@ -54,6 +58,8 @@ export function CompactRow({
   return (
     <div
       data-parent-card=""
+      data-active={isActive ? "true" : undefined}
+      {...nestProps}
       className={cn(
         muted
           ? "group/slim relative flex h-8 items-center gap-2 rounded-md px-2.5 text-xs transition-colors duration-150 ease-out motion-reduce:transition-none"
@@ -61,7 +67,7 @@ export function CompactRow({
         !muted && "flex h-8 items-center gap-2 text-xs",
         isActive ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60",
         !isActive && isSplitOpen && "bg-sidebar-accent/30",
-        isDragging && DRAG_LIFT_CLASS,
+        (isDragging || isDraggingSource) && ["relative z-20", DRAG_LIFT_CLASS],
       )}
     >
       {showProject && projectName ? <ProjectStripe projectId={thread.projectId} view="collapsed" /> : null}

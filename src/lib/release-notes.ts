@@ -8,6 +8,22 @@ interface Release {
 // Prepend new announcements here and keep the ten most recent. See AGENTS.md.
 export const releaseHistory: Release[] = [
   {
+    version: "0.3.28",
+    changes: [
+      {
+        icon: "ArrowUpDown",
+        title: "Drag to organize threads",
+        description:
+          "Drag a thread onto another to make it a child, or move past the midpoint to reorder in a manually sorted list. Pull a child back into Active or Pinned to preview where it will land.",
+      },
+      {
+        icon: "Meditation",
+        title: "Smoother Settle animations",
+        description: "Shorter animations now play a little slower, making them easier to follow.",
+      },
+    ],
+  },
+  {
     version: "0.3.27",
     changes: [
       {
@@ -175,16 +191,6 @@ export const releaseHistory: Release[] = [
         icon: "Plug",
         title: "Settle on Windows",
         description: "Settling a Windows thread now skips the unsupported open ports check.",
-      },
-    ],
-  },
-  {
-    version: "0.3.18",
-    changes: [
-      {
-        icon: "Pulse",
-        title: "Spot work in collapsed groups",
-        description: "Hover over a group’s blue dot to see how many hidden threads are running.",
       },
     ],
   },

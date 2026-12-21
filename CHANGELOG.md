@@ -2,9 +2,20 @@
 
 ## [Unreleased]
 
+## [0.3.28] - 2026-12-20
+
+### Added
+
+- **Drag to organize threads** — Drag a thread onto another to make it a child, or move past the midpoint to reorder in a manually sorted list. Pull a child back into Active or Pinned to preview where it will land.
+
 ### Improved
 
-- Slowed down the shorter Settle animations (**Ink check**, **Green sweep**, **Pneumatic tube**, **Rubber stamp**, and **Origami crane**) so each effect is easy to follow before the card clears.
+- **Smoother Settle animations** — Shorter animations now play a little slower, making them easier to follow.
+
+### Fixed
+
+- Dragging the scrollbar no longer leaves blank space below expanded threads. [#98](https://github.com/yusuf8834/bb-sidebar/issues/98)
+- After you drag a thread to change its parent, **Undo** restores its previous parent, pin position and shelf without overwriting newer changes.
 
 ## [0.3.27] - 2026-12-18
 

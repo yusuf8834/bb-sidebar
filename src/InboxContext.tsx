@@ -22,6 +22,7 @@ import { ChildThreadDisplayContext, type ChildThreadDisplay } from "./ChildThrea
 import { OpenPortsProvider, type PortScanScope } from "./OpenPorts";
 import type { ActiveSortMode } from "./inbox-layout";
 import type { useRenamingShelfLocks } from "./useRenamingShelfLocks";
+import { DragReparentProvider, type DragReparentContextValue } from "./DragReparentContext";
 
 interface InboxContextInputs {
   providerById: ReadonlyMap<string, SidebarProvider>;
@@ -146,6 +147,7 @@ export function InboxProvider({
   workingSince,
   childDisplay,
   portScope,
+  dragReparent,
   children,
 }: {
   value: InboxValues;
@@ -153,6 +155,7 @@ export function InboxProvider({
   workingSince: WorkingSince;
   childDisplay: ChildThreadDisplay;
   portScope: PortScanScope;
+  dragReparent: DragReparentContextValue;
   children: ReactNode;
 }) {
   const { sidebarSettings, projects } = value.environment;
@@ -167,11 +170,13 @@ export function InboxProvider({
         <WorkingSinceContext.Provider value={workingSince}>
           <ChildThreadDisplayContext.Provider value={childDisplay}>
             <OpenPortsProvider scope={portScope}>
-              <InboxEnvironmentContext.Provider value={value.environment}>
-                <InboxActionsContext.Provider value={value.actions}>
-                  <InboxActivityContext.Provider value={value.activity}>{children}</InboxActivityContext.Provider>
-                </InboxActionsContext.Provider>
-              </InboxEnvironmentContext.Provider>
+              <DragReparentProvider value={dragReparent}>
+                <InboxEnvironmentContext.Provider value={value.environment}>
+                  <InboxActionsContext.Provider value={value.actions}>
+                    <InboxActivityContext.Provider value={value.activity}>{children}</InboxActivityContext.Provider>
+                  </InboxActionsContext.Provider>
+                </InboxEnvironmentContext.Provider>
+              </DragReparentProvider>
             </OpenPortsProvider>
           </ChildThreadDisplayContext.Provider>
         </WorkingSinceContext.Provider>

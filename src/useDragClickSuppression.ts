@@ -20,6 +20,7 @@ function armClickSuppression(key: string): () => void {
     const clicked =
       event.target instanceof Element
         ? (event.target.closest("[data-reorder-key]")?.getAttribute("data-reorder-key") ??
+          event.target.closest("[data-child-thread-id]")?.getAttribute("data-child-thread-id") ??
           event.target.closest("[data-sidebar-thread-id]")?.getAttribute("data-sidebar-thread-id"))
         : null;
     if (clicked !== key) return;
