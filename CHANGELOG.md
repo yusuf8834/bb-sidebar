@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Every shelf action in the command palette** — Settle, un-settle, park, resume or snooze the open thread until a date and time you pick, and bind keys to these commands in bb.
+
 ## [0.3.28] - 2026-12-20
 
 ### Added
