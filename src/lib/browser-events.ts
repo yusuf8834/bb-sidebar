@@ -5,5 +5,5 @@ export const BROWSER_EVENTS = {
   settleMotionChanged: "bb-sidebar:settle-motion-changed",
   threadHoverCardOpened: "bb-sidebar:thread-hover-card-opened",
   portsClosed: "bb-sidebar:ports-closed",
-  snoozeCommand: "bb-sidebar:snooze-command",
+  threadCommand: "bb-sidebar:thread-command",
 } as const;

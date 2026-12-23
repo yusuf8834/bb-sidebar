@@ -5,7 +5,7 @@ import { definePluginApp } from "@get-bb/plugin-sdk/app";
 import "./src/theme.css";
 import { ThreadInbox } from "./src/ThreadInbox";
 import { SidebarSettings } from "./src/SidebarSettings";
-import { registerSnoozeCommands } from "./src/lib/snooze-commands";
+import { registerThreadCommands } from "./src/lib/thread-commands";
 
 export default definePluginApp((app) => {
   app.slots.settingsSection({
@@ -22,5 +22,5 @@ export default definePluginApp((app) => {
 
   // Palette commands act on the thread in view, so a thread can be snoozed
   // without finding its row.
-  registerSnoozeCommands(app.commands);
+  registerThreadCommands(app.commands);
 });

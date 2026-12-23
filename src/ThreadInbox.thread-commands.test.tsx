@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import type { PluginCommandContext, PluginCommandRegistration } from "@get-bb/plugin-sdk/app";
 import { renderReadyInbox, thread, toastMocks, loadInboxApp } from "./test-inbox";
-import { registerSnoozeCommands, type SnoozeCommandRequest } from "./lib/snooze-commands";
+import { registerThreadCommands, type ThreadCommandRequest } from "./lib/thread-commands";
 import { BROWSER_EVENTS } from "./lib/browser-events";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { DEFAULT_SNOOZE_PRESET_CONFIG, parseConfiguredSnoozePresets, resolveConfiguredSnoozePreset } from "./lifecycle";
@@ -13,7 +13,7 @@ const HOUR_MS = 60 * 60_000;
 
 function paletteCommands() {
   const commands = new Map<string, PluginCommandRegistration>();
-  registerSnoozeCommands({ register: (command) => commands.set(command.id, command) });
+  registerThreadCommands({ register: (command) => commands.set(command.id, command) });
   const context = (threadId: string | null) => ({ threadId, projectId: null }) as PluginCommandContext;
   return {
     titles: () => [...commands.values()].map((command) => command.title),
@@ -22,7 +22,7 @@ function paletteCommands() {
   };
 }
 
-describe("palette snooze commands", () => {
+describe("palette thread commands", () => {
   it("lists one self-identifying command per default preset and an unsnooze", () => {
     expect(paletteCommands().titles()).toEqual([
       "BB Sidebar: Snooze this thread for 1 hour",
@@ -37,17 +37,17 @@ describe("palette snooze commands", () => {
   it("takes each wake time from the default snooze presets", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 9, 12, 0));
-    const requests: SnoozeCommandRequest[] = [];
+    const requests: ThreadCommandRequest[] = [];
     const capture = (event: Event) => {
       event.preventDefault();
-      requests.push((event as CustomEvent<SnoozeCommandRequest>).detail);
+      requests.push((event as CustomEvent<ThreadCommandRequest>).detail);
     };
-    window.addEventListener(BROWSER_EVENTS.snoozeCommand, capture);
+    window.addEventListener(BROWSER_EVENTS.threadCommand, capture);
     const commands = paletteCommands();
     for (const id of ["snooze-1h", "snooze-5h", "snooze-evening", "snooze-tomorrow", "snooze-next-week"]) {
       commands.run(id, "thr_1");
     }
-    window.removeEventListener(BROWSER_EVENTS.snoozeCommand, capture);
+    window.removeEventListener(BROWSER_EVENTS.threadCommand, capture);
 
     const defaults = parseConfiguredSnoozePresets(DEFAULT_SNOOZE_PRESET_CONFIG);
     expect(requests).toEqual(

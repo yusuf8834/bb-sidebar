@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { shelfRowIds, threadDisplayTitle, visibleInboxThreads } from "./inbox";
 import { BROWSER_EVENTS } from "./lib/browser-events";
-import type { SnoozeCommandRequest } from "./lib/snooze-commands";
+import type { ThreadCommandRequest } from "./lib/thread-commands";
 import { toast } from "./lib/toast";
 import type { ParkBlocker } from "./lifecycle";
 import type { LifecycleApi } from "./useLifecycle";
@@ -24,7 +24,7 @@ export function useSnoozeCommands(
   useEffect(() => {
     const onRequest = (event: Event) => {
       event.preventDefault();
-      const request = (event as CustomEvent<SnoozeCommandRequest>).detail;
+      const request = (event as CustomEvent<ThreadCommandRequest>).detail;
       // The palette follows the open thread. A filter must neither hide its
       // target nor turn a nested child into an independent shelf owner.
       const shown = visibleInboxThreads(threads);
@@ -60,7 +60,7 @@ export function useSnoozeCommands(
         else snoozeThread(thread, request.snoozedUntil);
       }
     };
-    window.addEventListener(BROWSER_EVENTS.snoozeCommand, onRequest);
-    return () => window.removeEventListener(BROWSER_EVENTS.snoozeCommand, onRequest);
+    window.addEventListener(BROWSER_EVENTS.threadCommand, onRequest);
+    return () => window.removeEventListener(BROWSER_EVENTS.threadCommand, onRequest);
   }, [threads, lifecycle, snoozeThread]);
 }

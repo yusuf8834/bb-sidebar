@@ -8,7 +8,7 @@ import {
 import { BROWSER_EVENTS } from "./browser-events";
 import { toast } from "./toast";
 
-export type SnoozeCommandRequest =
+export type ThreadCommandRequest =
   | { kind: "snooze"; threadId: string; snoozedUntil: number }
   | { kind: "unsnooze"; threadId: string };
 
@@ -34,12 +34,12 @@ function paletteCommand(preset: ConfiguredSnoozePreset) {
 const SNOOZE_COMMANDS = parseConfiguredSnoozePresets(DEFAULT_SNOOZE_PRESET_CONFIG).map(paletteCommand);
 
 /** Hand the request to the mounted inbox, which owns the snooze actions. */
-function requestSnooze(request: SnoozeCommandRequest) {
-  const event = new CustomEvent(BROWSER_EVENTS.snoozeCommand, { detail: request, cancelable: true });
+function requestCommand(request: ThreadCommandRequest) {
+  const event = new CustomEvent(BROWSER_EVENTS.threadCommand, { detail: request, cancelable: true });
   if (window.dispatchEvent(event)) toast.error("Open the BB Sidebar to snooze threads");
 }
 
-export function registerSnoozeCommands(commands: PluginAppCommands) {
+export function registerThreadCommands(commands: PluginAppCommands) {
   for (const { id, title, preset } of SNOOZE_COMMANDS) {
     commands.register({
       id,
@@ -47,7 +47,7 @@ export function registerSnoozeCommands(commands: PluginAppCommands) {
       isAvailable: ({ threadId }) => threadId !== null && resolveConfiguredSnoozePreset(preset) !== null,
       run: ({ threadId }) => {
         const snoozedUntil = resolveConfiguredSnoozePreset(preset);
-        if (threadId !== null && snoozedUntil !== null) requestSnooze({ kind: "snooze", threadId, snoozedUntil });
+        if (threadId !== null && snoozedUntil !== null) requestCommand({ kind: "snooze", threadId, snoozedUntil });
       },
     });
   }
@@ -56,7 +56,7 @@ export function registerSnoozeCommands(commands: PluginAppCommands) {
     title: "BB Sidebar: Unsnooze this thread",
     isAvailable: ({ threadId }) => threadId !== null,
     run: ({ threadId }) => {
-      if (threadId !== null) requestSnooze({ kind: "unsnooze", threadId });
+      if (threadId !== null) requestCommand({ kind: "unsnooze", threadId });
     },
   });
 }
