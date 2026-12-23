@@ -20,7 +20,7 @@ export default definePluginApp((app) => {
     component: ThreadInbox,
   });
 
-  // Palette commands act on the thread in view, so a thread can be snoozed
-  // without finding its row.
+  // Palette commands act on the thread in view, so a thread can be filed away
+  // or brought back without finding its row.
   registerThreadCommands(app.commands);
 });

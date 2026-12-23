@@ -8,9 +8,10 @@ import {
 import { BROWSER_EVENTS } from "./browser-events";
 import { toast } from "./toast";
 
-export type ThreadCommandRequest =
-  | { kind: "snooze"; threadId: string; snoozedUntil: number }
-  | { kind: "unsnooze"; threadId: string };
+export type ThreadCommandRequest = { threadId: string } & (
+  | { kind: "snooze"; snoozedUntil: number }
+  | { kind: "unsnooze" | "pick-snooze" | "settle" | "unsettle" | "park" | "resume" }
+);
 
 type CalendarDay = Extract<ConfiguredSnoozePreset, { calendar: unknown }>["calendar"];
 const CALENDAR_TITLES: Record<CalendarDay, string> = {
@@ -33,10 +34,21 @@ function paletteCommand(preset: ConfiguredSnoozePreset) {
 // follow the default presets rather than the user's configured ones.
 const SNOOZE_COMMANDS = parseConfiguredSnoozePresets(DEFAULT_SNOOZE_PRESET_CONFIG).map(paletteCommand);
 
-/** Hand the request to the mounted inbox, which owns the snooze actions. */
+// The commands that need only the thread. bb stores a user's shortcut under the
+// command id, so renaming an id drops it.
+const ACTION_COMMANDS = [
+  { id: "snooze-pick", kind: "pick-snooze", title: "Snooze this thread until a date and time…" },
+  { id: "unsnooze", kind: "unsnooze", title: "Unsnooze this thread" },
+  { id: "settle", kind: "settle", title: "Settle this thread" },
+  { id: "unsettle", kind: "unsettle", title: "Un-settle this thread" },
+  { id: "park", kind: "park", title: "Park this thread" },
+  { id: "resume", kind: "resume", title: "Resume this thread" },
+] as const;
+
+/** Hand the request to the mounted inbox, which owns the shelf actions. */
 function requestCommand(request: ThreadCommandRequest) {
   const event = new CustomEvent(BROWSER_EVENTS.threadCommand, { detail: request, cancelable: true });
-  if (window.dispatchEvent(event)) toast.error("Open the BB Sidebar to snooze threads");
+  if (window.dispatchEvent(event)) toast.error("Open the BB Sidebar to run this command");
 }
 
 export function registerThreadCommands(commands: PluginAppCommands) {
@@ -51,12 +63,14 @@ export function registerThreadCommands(commands: PluginAppCommands) {
       },
     });
   }
-  commands.register({
-    id: "unsnooze",
-    title: "BB Sidebar: Unsnooze this thread",
-    isAvailable: ({ threadId }) => threadId !== null,
-    run: ({ threadId }) => {
-      if (threadId !== null) requestCommand({ kind: "unsnooze", threadId });
-    },
-  });
+  for (const { id, kind, title } of ACTION_COMMANDS) {
+    commands.register({
+      id,
+      title: `BB Sidebar: ${title}`,
+      isAvailable: ({ threadId }) => threadId !== null,
+      run: ({ threadId }) => {
+        if (threadId !== null) requestCommand({ kind, threadId });
+      },
+    });
+  }
 }

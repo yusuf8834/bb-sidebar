@@ -1,19 +1,13 @@
 import { useCallback, useRef } from "react";
 import { useBbNavigate, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { LifecycleApi, SettleAnimation } from "./useLifecycle";
-import { useSnoozeCommands } from "./useSnoozeCommands";
 
-/**
- * The row actions that file a thread away, plus the palette commands that run
- * through them. Leaving the open thread for a shelf lands on New thread.
- */
+/** The row actions that file a thread away. Leaving the open thread for a shelf lands on New thread. */
 export function useShelveActions({
-  threads,
   lifecycle,
   activeThreadId,
   onNavigate,
 }: {
-  threads: readonly PluginSidebarThread[];
   lifecycle: LifecycleApi;
   activeThreadId: string | null;
   onNavigate: () => void;
@@ -49,7 +43,5 @@ export function useShelveActions({
       void parkActiveThread(thread, () => lifecycle.snooze(thread.id, until)),
     [parkActiveThread, lifecycle],
   );
-  useSnoozeCommands(threads, lifecycle, snoozeThread);
-
   return { parkThread, settleThread, snoozeThread };
 }
