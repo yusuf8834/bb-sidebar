@@ -147,6 +147,36 @@ test("palette commands snooze and unsnooze the thread in view", async ({ page, r
   await expect.poll(snoozedUntil).toBeNull();
 });
 
+test("palette commands settle and un-settle the thread in view", async ({ page, request }) => {
+  const thread = fixture.threads[0];
+  const settledAt = async () =>
+    (await rpc(request, "listLifecycle")).rows.find((row) => row.threadId === thread.id)?.settledAt ?? null;
+  test.setTimeout(120_000);
+  await link(page, thread.title).click();
+  await expect(page).toHaveURL(new RegExp(thread.id));
+  // Opening a seeded thread may start its runtime, and a working thread cannot be settled.
+  const working = shelf(page, "Active")
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: new RegExp(`${thread.title}$`) }) })
+    .getByLabel("Thread working");
+  await expect(async () => {
+    if (await working.count()) await cli(["thread", "stop", thread.id]);
+    await expect(working).toHaveCount(0);
+    await runCommand(page, "BB Sidebar: Settle this thread");
+    await expect.poll(settledAt, { timeout: 3_000 }).not.toBeNull();
+  }).toPass({ timeout: 60_000 });
+  await expand(page, "Settled");
+  await expect(link(page, thread.title, "Settled")).toBeVisible();
+  await expect(link(page, thread.title)).toHaveCount(0);
+
+  // Settling the open thread lands on New thread, so open it again.
+  await link(page, thread.title, "Settled").click();
+  await expect(page).toHaveURL(new RegExp(thread.id));
+  await runCommand(page, "BB Sidebar: Un-settle this thread");
+  await expect(link(page, thread.title)).toBeVisible();
+  await expect.poll(settledAt).toBeNull();
+});
+
 test("palette wakes an open thread outside the project filter", async ({ page, request, secondProject }) => {
   const { id: threadId, title } = fixture.threads[0];
   await rpc(request, "snooze", { threadId, snoozedUntil: Date.now() + 3_600_000 });
