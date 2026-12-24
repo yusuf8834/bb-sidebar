@@ -42,6 +42,7 @@ import { useWorkingForDisplay } from "./StatusSlot";
 import { useScrollFade } from "./useScrollFade";
 import { useSettleSlot } from "./useSettleSlot";
 import { useShelveActions } from "./useShelveActions";
+import { ThreadCommands } from "./ThreadCommands";
 import { usePersistedPreference } from "./lib/use-persisted-preference";
 import { activeSortCodec, childExpansionCodec, shelfExpansionCodec } from "./lib/inbox-preference-codecs";
 const SETTLED_INITIAL_LIMIT = 10;
@@ -365,7 +366,6 @@ function ThreadInboxContent({
   );
 
   const { parkThread, settleThread, snoozeThread } = useShelveActions({
-    threads,
     lifecycle,
     activeThreadId,
     onNavigate,
@@ -460,6 +460,7 @@ function ThreadInboxContent({
           />
         }
       />
+      <ThreadCommands threads={threads} />
     </InboxProvider>
   );
 }
