@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Every shelf action in the command palette** — Settle, un-settle, park, resume or snooze the open thread until a date and time you pick, and bind keys to these commands in bb.
+- **Every shelf action in the command palette** — Settle, un-settle, park, resume or snooze the open thread until a date and time you pick, and bind keys to these commands in bb ([#102](https://github.com/yusuf8834/bb-sidebar/pull/102) by [@fangerya](https://github.com/fangerya)).
 
 ## [0.3.28] - 2026-12-20
 
