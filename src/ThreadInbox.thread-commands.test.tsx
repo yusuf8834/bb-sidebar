@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { PluginCommandContext } from "@get-bb/plugin-sdk/app";
-import { app, renderReadyInbox, thread, toastMocks, loadInboxApp } from "./test-inbox";
-import type { ThreadCommandRequest } from "./lib/thread-commands";
+import type { PluginCommandContext, PluginCommandRegistration } from "@get-bb/plugin-sdk/app";
+import { renderReadyInbox, thread, toastMocks, loadInboxApp } from "./test-inbox";
+import { registerThreadCommands, type ThreadCommandRequest } from "./lib/thread-commands";
 import { BROWSER_EVENTS } from "./lib/browser-events";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { LIFECYCLE_TAG } from "./rpc-tags";
@@ -38,8 +38,10 @@ function shelfRpc() {
   };
 }
 
+// Register directly: the test harness of bb 0.49.0, the minimum host, has no `app.commands`.
 function paletteCommands() {
-  const commands = new Map(app.commands.map((command) => [command.id, command]));
+  const commands = new Map<string, PluginCommandRegistration>();
+  registerThreadCommands({ register: (command) => commands.set(command.id, command) });
   const context = (threadId: string | null) => ({ threadId, projectId: null }) as PluginCommandContext;
   return {
     titles: () => [...commands.values()].map((command) => command.title),
