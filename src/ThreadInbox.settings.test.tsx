@@ -189,7 +189,7 @@ describe("sidebar settings", () => {
             saved = { ...saved, ...(input as Partial<typeof saved>) };
             return saved;
           },
-          listProjects: () => ({ projects: [] }),
+          listProjects: () => ({ projects: [{ id: "proj_other", name: "other" }] }),
           listProjectIconSettings: () => ({
             projects: [{ id: "proj_1", name: "add_on", customPath: null, customUploadName: null }],
           }),
@@ -230,9 +230,14 @@ describe("sidebar settings", () => {
     await waitFor(() => expect(setProjectColor).toHaveBeenCalledWith({ projectId: "proj_1", color: "#13579b" }));
     const reset = await screen.findByRole("button", { name: "Reset color" });
     await waitFor(() => expect(reset).toHaveProperty("disabled", false));
+    colors = { ...colors, proj_other: "#2255ee", proj_removed: "#ff8800" };
     fireEvent.click(reset);
     await waitFor(() => expect(setProjectColor).toHaveBeenCalledWith({ projectId: "proj_1", color: null }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Reset color" })).toBeNull());
+    const swatch = await screen.findByRole("button", { name: "Use #2255ee" });
+    expect(screen.queryByRole("button", { name: "Use #ff8800" })).toBeNull();
+    fireEvent.click(swatch);
+    await waitFor(() => expect(setProjectColor).toHaveBeenCalledWith({ projectId: "proj_1", color: "#2255ee" }));
   });
 
   it("lists device hosts in settings and saves the local port-link choice", async () => {
