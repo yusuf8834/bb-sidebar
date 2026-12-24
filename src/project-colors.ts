@@ -28,6 +28,14 @@ export function automaticProjectColor(projectId: string, attempt = 0): string {
   );
 }
 
+/** Colors saved on other projects, deduplicated and sorted, so one can be reused with a click. */
+export function savedColorSwatches(overrides: Readonly<Record<string, string>>, projectId: string): string[] {
+  const own = overrides[projectId]?.toLowerCase();
+  const colors = new Set(Object.values(overrides).map((color) => color.toLowerCase()));
+  if (own) colors.delete(own);
+  return [...colors].sort();
+}
+
 export function projectColorsById(
   projectIds: readonly string[],
   overrides: Readonly<Record<string, string>>,

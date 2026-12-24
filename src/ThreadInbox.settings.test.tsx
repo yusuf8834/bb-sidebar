@@ -230,9 +230,12 @@ describe("sidebar settings", () => {
     await waitFor(() => expect(setProjectColor).toHaveBeenCalledWith({ projectId: "proj_1", color: "#13579b" }));
     const reset = await screen.findByRole("button", { name: "Reset color" });
     await waitFor(() => expect(reset).toHaveProperty("disabled", false));
+    colors = { ...colors, proj_other: "#2255ee" };
     fireEvent.click(reset);
     await waitFor(() => expect(setProjectColor).toHaveBeenCalledWith({ projectId: "proj_1", color: null }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Reset color" })).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: "Use #2255ee" }));
+    await waitFor(() => expect(setProjectColor).toHaveBeenCalledWith({ projectId: "proj_1", color: "#2255ee" }));
   });
 
   it("lists device hosts in settings and saves the local port-link choice", async () => {
