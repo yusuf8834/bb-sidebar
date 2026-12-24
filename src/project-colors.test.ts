@@ -29,8 +29,13 @@ describe("project colors", () => {
 
   it("offers other projects' saved colors as swatches, once each, without the project's own", () => {
     const overrides = { a: "#FF8800", b: "#ff8800", c: "#2255ee", d: "#123456" };
-    expect(savedColorSwatches(overrides, "d")).toEqual(["#2255ee", "#ff8800"]);
-    expect(savedColorSwatches(overrides, "new")).toEqual(["#123456", "#2255ee", "#ff8800"]);
-    expect(savedColorSwatches({}, "a")).toEqual([]);
+    const projectIds = ["a", "b", "c", "d", "new"];
+    expect(savedColorSwatches(projectIds, overrides, "d")).toEqual(["#2255ee", "#ff8800"]);
+    expect(savedColorSwatches(projectIds, overrides, "new")).toEqual(["#123456", "#2255ee", "#ff8800"]);
+    expect(savedColorSwatches(projectIds, {}, "a")).toEqual([]);
+  });
+
+  it("leaves out colors saved on projects that no longer exist", () => {
+    expect(savedColorSwatches(["a", "b"], { b: "#2255ee", removed: "#ff8800" }, "a")).toEqual(["#2255ee"]);
   });
 });

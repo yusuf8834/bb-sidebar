@@ -12,7 +12,7 @@ export function ProjectColorSetting({ projectId, projectIds }: { projectId: stri
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const color = projectColorsById(projectIds, overrides).get(projectId) ?? automaticProjectColor(projectId);
-  const swatches = savedColorSwatches(overrides, projectId);
+  const swatches = savedColorSwatches(projectIds, overrides, projectId);
   const save = async (value: string | null) => {
     if (saving) return;
     setSaving(true);
