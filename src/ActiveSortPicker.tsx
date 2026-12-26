@@ -19,6 +19,8 @@ export function ActiveSortPicker({
   onGroupEnvironmentsChange,
   groupSingleThreadProjects,
   onGroupSingleThreadProjectsChange,
+  sortProjectThreads,
+  onSortProjectThreadsChange,
 }: {
   mode: ActiveSortMode;
   onModeChange: (mode: ActiveSortMode) => void;
@@ -26,6 +28,8 @@ export function ActiveSortPicker({
   onGroupEnvironmentsChange: (enabled: boolean) => void;
   groupSingleThreadProjects: boolean;
   onGroupSingleThreadProjectsChange: (enabled: boolean) => void;
+  sortProjectThreads: boolean;
+  onSortProjectThreadsChange: (enabled: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const groupName = useId();
@@ -98,6 +102,11 @@ export function ActiveSortPicker({
               onChange={onGroupSingleThreadProjectsChange}
             />
             <SortOption label="Group by worktree" checked={groupEnvironments} onChange={onGroupEnvironmentsChange} />
+            <SortOption
+              label="Sort by last status change"
+              checked={sortProjectThreads}
+              onChange={onSortProjectThreadsChange}
+            />
           </div>
         ) : null}
       </PopoverContent>

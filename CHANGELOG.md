@@ -6,6 +6,7 @@
 
 - **Reuse a project color in one click** — The project Color setting shows the colors other projects already use as swatches, so projects that belong together (one client, one account) can share a color without copying hex values ([#103](https://github.com/yusuf8834/bb-sidebar/pull/103) by [@rangersnuggles](https://github.com/rangersnuggles)).
 - **Every shelf action in the command palette** — Settle, un-settle, park, resume or snooze the open thread until a date and time you pick, and bind keys to these commands in bb ([#102](https://github.com/yusuf8834/bb-sidebar/pull/102) by [@fangerya](https://github.com/fangerya)).
+- **Sort by last status change** — In Active, choose Project and turn on this option to put recent runs first inside each project. Reading or renaming a thread leaves it in place. Projects keep their order, and each worktree follows its most recently active thread. The option is off by default and saved on this device. Turn it off to restore manual order.
 
 ## [0.3.28] - 2026-12-20
 

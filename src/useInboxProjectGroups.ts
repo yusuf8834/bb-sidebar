@@ -66,6 +66,11 @@ export function useInboxProjectGroups({
     STORAGE_KEYS.singleThreadProjectGrouping.key,
     singleThreadProjectGroupingCodec,
   );
+  const [sortProjectThreads, setSortProjectThreads] = usePersistedPreference(
+    STORAGE_KEYS.projectStatusSort.key,
+    environmentGroupingCodec,
+  );
+  const byStatusChange = projectMode && sortProjectThreads;
   const collapseCodec = useMemo(
     () => ({
       ...projectCollapseCodec,
@@ -159,8 +164,8 @@ export function useInboxProjectGroups({
     );
   }, [orderedInbox, reorderUnits, dragOrder, projectMode]);
   const units = useMemo(
-    () => layoutActiveGroups(inbox, groupEnvironments, previewProjectOrder, groupSingleThreadProjects),
-    [inbox, groupEnvironments, previewProjectOrder, groupSingleThreadProjects],
+    () => layoutActiveGroups(inbox, groupEnvironments, previewProjectOrder, groupSingleThreadProjects, byStatusChange),
+    [inbox, groupEnvironments, previewProjectOrder, groupSingleThreadProjects, byStatusChange],
   );
   const visibleInbox = useMemo(
     () => visibleShelfThreads(inbox, expanded, activeThreadId, undefined, attentionIds),
@@ -194,6 +199,12 @@ export function useInboxProjectGroups({
     childrenByParentId,
     isWorking,
   ]);
+  // A lone thread can represent an entire project even when its header is hidden.
+  const topLevelKeys = useMemo(
+    () => (byStatusChange ? new Set(storedUnits.map((unit) => unit.key)) : null),
+    [byStatusChange, storedUnits],
+  );
+  const canReorder = (key: string) => topLevelKeys === null || topLevelKeys.has(key);
   const reorderScope = (key: string): ReorderScope => {
     const visibleKeys = new Set(allOrderUnits(view).map((unit) => unit.key));
     const { units: scopeUnits, parentKey } = siblingScope(reorderUnits, key);
@@ -244,12 +255,15 @@ export function useInboxProjectGroups({
     units,
     view,
     orderUnits,
+    canReorder,
     reorderScope,
     rebaseOrder,
     groupEnvironments,
     setGroupEnvironments,
     groupSingleThreadProjects,
     setGroupSingleThreadProjects,
+    sortProjectThreads,
+    setSortProjectThreads,
     toggleProjectCollapse,
     toggleEnvironmentCollapse,
   };

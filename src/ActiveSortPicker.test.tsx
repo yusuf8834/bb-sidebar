@@ -11,6 +11,7 @@ function Picker() {
   const [mode, setMode] = useState<ActiveSortMode>("manual");
   const [groupEnvironments, setGroupEnvironments] = useState(false);
   const [groupSingleThreadProjects, setGroupSingleThreadProjects] = useState(true);
+  const [sortProjectThreads, setSortProjectThreads] = useState(false);
   return (
     <ActiveSortPicker
       mode={mode}
@@ -19,6 +20,8 @@ function Picker() {
       onGroupEnvironmentsChange={setGroupEnvironments}
       groupSingleThreadProjects={groupSingleThreadProjects}
       onGroupSingleThreadProjectsChange={setGroupSingleThreadProjects}
+      sortProjectThreads={sortProjectThreads}
+      onSortProjectThreadsChange={setSortProjectThreads}
     />
   );
 }
@@ -65,4 +68,7 @@ it("keeps Project open for environment grouping after pointer and Enter activati
   expect((singles as HTMLInputElement).checked).toBe(true);
   fireEvent.click(singles);
   expect((singles as HTMLInputElement).checked).toBe(false);
+  const sort = screen.getByRole("checkbox", { name: "Sort by last status change", checked: false });
+  fireEvent.click(sort);
+  expect(screen.getByRole("checkbox", { name: "Sort by last status change", checked: true })).toBeDefined();
 });

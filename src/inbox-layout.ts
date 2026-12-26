@@ -55,11 +55,16 @@ export function projectUnitKey(projectId: string): string {
   return `${PROJECT_UNIT_KEY_PREFIX}${projectId}`;
 }
 
+function lastStatusChange(thread: PluginSidebarThread): number {
+  // Before bb 0.51.0 the field is absent. Legacy rows still report 0 on newer hosts.
+  return thread.experimental_statusChangedAt || Math.max(thread.latestAttentionAt, thread.createdAt);
+}
+
 /**
  * The project view. Each project holds one slot, taken from the saved project
  * order, so a project stays put while its threads leave Active and come back.
  * Projects the order has not seen yet come first, in the order their first
- * threads appear. Threads keep the inbox order within their project. A project
+ * threads appear. Threads keep inbox order within a project unless sorted by status change. A project
  * with enough threads is drawn as a group; a smaller one is its lone thread,
  * unless `groupSingleThreads` draws every project as a group.
  */
@@ -67,6 +72,7 @@ export function layoutActiveThreadsByProject(
   inbox: readonly PluginSidebarThread[],
   projectOrder: readonly string[] = [],
   groupSingleThreads = false,
+  byStatusChange = false,
 ): ProjectUnit[] {
   const minGroupSize = groupSingleThreads ? 1 : MIN_PROJECT_GROUP_SIZE;
   const threadsByProject = new Map<string, PluginSidebarThread[]>();
@@ -79,6 +85,7 @@ export function layoutActiveThreadsByProject(
     const threads = threadsByProject.get(projectId);
     if (!threads) return [];
     if (threads.length < minGroupSize) return [{ kind: "thread", key: threads[0]!.id, thread: threads[0]! }];
+    if (byStatusChange) threads.sort((left, right) => lastStatusChange(right) - lastStatusChange(left));
     return [{ kind: "group", key: projectUnitKey(projectId), projectId, threads }];
   });
 }

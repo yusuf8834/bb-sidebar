@@ -59,6 +59,9 @@ interface ThreadInboxViewProps {
     | "setGroupEnvironments"
     | "groupSingleThreadProjects"
     | "setGroupSingleThreadProjects"
+    | "sortProjectThreads"
+    | "setSortProjectThreads"
+    | "canReorder"
     | "toggleEnvironmentCollapse"
   >;
   reorderControls: (key: string, shelf: "pinned" | "inbox", title: string) => ThreadReorderControls;
@@ -173,6 +176,8 @@ export function ThreadInboxView({
                           onGroupEnvironmentsChange={environmentGrouping.setGroupEnvironments}
                           groupSingleThreadProjects={environmentGrouping.groupSingleThreadProjects}
                           onGroupSingleThreadProjectsChange={environmentGrouping.setGroupSingleThreadProjects}
+                          sortProjectThreads={environmentGrouping.sortProjectThreads}
+                          onSortProjectThreadsChange={environmentGrouping.setSortProjectThreads}
                         />
                       }
                     >
@@ -190,6 +195,7 @@ export function ThreadInboxView({
                             />
                           )}
                           onToggleEnvironment={environmentGrouping.toggleEnvironmentCollapse}
+                          canReorder={environmentGrouping.canReorder}
                           reorderControls={(unit, name) =>
                             reorderControls(
                               unit.key,
@@ -197,7 +203,12 @@ export function ThreadInboxView({
                               `${name} ${unit.environment ? "environment" : "project"}`,
                             )
                           }
-                          renderThread={(thread, options) => renderActiveThread(thread, "inbox", options)}
+                          renderThread={(thread, options) =>
+                            renderActiveThread(thread, "inbox", {
+                              reorderable: environmentGrouping.canReorder(thread.id),
+                              ...options,
+                            })
+                          }
                         />
                       ) : inbox.visibleThreads.length > 0 ? (
                         <Shelf label={null}>

@@ -26,6 +26,7 @@ export const STORAGE_KEYS = {
   environmentGrouping: { key: "bb-sidebar:environment-grouping:v1", evictionPriority: 71 },
   // Whether a project with one Active thread still gets a header.
   singleThreadProjectGrouping: { key: "bb-sidebar:single-thread-project-grouping:v1", evictionPriority: 72 },
+  projectStatusSort: { key: "bb-sidebar:project-status-sort:v1", evictionPriority: 74 },
   // Shelf disclosure booleans.
   shelfExpansion: { key: "bb-sidebar:shelf-expansion:v1", evictionPriority: 60 },
   // Evict after both upgrade signals (shelfExpansion and activeSort) to avoid replaying a dismissal.

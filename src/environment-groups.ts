@@ -51,8 +51,9 @@ export function layoutActiveGroups(
   groupEnvironments: boolean,
   projectOrder: readonly string[] = [],
   groupSingleThreads = false,
+  byStatusChange = false,
 ): ProjectUnit[] {
-  return layoutActiveThreadsByProject(threads, projectOrder, groupSingleThreads).map((unit) => {
+  return layoutActiveThreadsByProject(threads, projectOrder, groupSingleThreads, byStatusChange).map((unit) => {
     if (unit.kind === "thread" || !groupEnvironments) return unit;
     const children = environmentUnits(unit.threads);
     return {
