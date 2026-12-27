@@ -8,6 +8,28 @@ interface Release {
 // Prepend new announcements here and keep the ten most recent. See AGENTS.md.
 export const releaseHistory: Release[] = [
   {
+    version: "0.3.29",
+    changes: [
+      {
+        icon: "ArrowUpDown",
+        title: "Sort within projects",
+        description:
+          "Keep project headings with any sort order. Choose Last status change to bring recent runs to the top without moving threads when you read or rename them.",
+      },
+      {
+        icon: "Terminal",
+        title: "Shelf actions in the command palette",
+        description:
+          "Search for BB Sidebar to park, snooze or settle the open thread, or bring it back. You can also set keyboard shortcuts.",
+      },
+      {
+        icon: "FolderGit",
+        title: "Reuse project colors",
+        description: "In the Color setting, click a swatch to reuse a color you’ve saved for another project.",
+      },
+    ],
+  },
+  {
     version: "0.3.28",
     changes: [
       {
@@ -171,26 +193,6 @@ export const releaseHistory: Release[] = [
         icon: "Pin",
         title: "More room for pinned titles",
         description: "On one-line rows, hover or use the keyboard to reveal Unpin in place of the status or age.",
-      },
-    ],
-  },
-  {
-    version: "0.3.19",
-    changes: [
-      {
-        icon: "Workflow",
-        title: "Track a running workflow",
-        description: "Hover over the workflow icon on a pinned thread to see which phase is running.",
-      },
-      {
-        icon: "Check",
-        title: "See plugin status icons",
-        description: "Thread rows show each plugin’s status icon again.",
-      },
-      {
-        icon: "Plug",
-        title: "Settle on Windows",
-        description: "Settling a Windows thread now skips the unsupported open ports check.",
       },
     ],
   },
