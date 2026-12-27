@@ -2,11 +2,13 @@
 
 ## [Unreleased]
 
+## [0.3.29] - 2026-12-26
+
 ### Added
 
-- **Reuse a project color in one click** — The project Color setting shows the colors other projects already use as swatches, so projects that belong together (one client, one account) can share a color without copying hex values ([#103](https://github.com/yusuf8834/bb-sidebar/pull/103) by [@rangersnuggles](https://github.com/rangersnuggles)).
-- **Every shelf action in the command palette** — Settle, un-settle, park, resume or snooze the open thread until a date and time you pick, and bind keys to these commands in bb ([#102](https://github.com/yusuf8834/bb-sidebar/pull/102) by [@fangerya](https://github.com/fangerya)).
-- **Sort Active with or without project headings** — Choose any thread order, then switch **Group by project** on or off. **Last status change** brings recent runs to the top without moving threads when you read or rename them. Choose **Manual order** to return to your saved arrangement. Thanks to [@ArkTarusov](https://github.com/ArkTarusov) for the status sort in [#108](https://github.com/yusuf8834/bb-sidebar/pull/108).
+- **Sort within projects** — Keep your project headings with any sort order. The new **Last status change** option brings recent runs to the top without moving threads when you read or rename them. Switch back to Manual order anytime to restore your saved arrangement. [#108](https://github.com/yusuf8834/bb-sidebar/pull/108) by [@ArkTarusov](https://github.com/ArkTarusov) · [#109](https://github.com/yusuf8834/bb-sidebar/pull/109)
+- **Shelf actions in the command palette** — Settle, un-settle, park, resume or snooze the current thread until a date and time you choose. You can also assign keyboard shortcuts to these commands. [#102](https://github.com/yusuf8834/bb-sidebar/pull/102) by [@fangerya](https://github.com/fangerya)
+- **Reuse project colors** — Pick a color already used by another project in one click. A handy way to visually connect related projects without copying hex values. [#103](https://github.com/yusuf8834/bb-sidebar/pull/103) by [@rangersnuggles](https://github.com/rangersnuggles)
 
 ## [0.3.28] - 2026-12-20
 
