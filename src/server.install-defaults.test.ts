@@ -133,11 +133,18 @@ it("marks quiet-thread settling and the Inactive shelf for an install made after
   });
 });
 
-it("marks only the Inactive shelf for an install made after quiet-thread settling became opt-in", async () => {
+it.each([
+  ["thread order", "INSERT INTO inbox_order (thread_id, sort_index) VALUES ('thr', 0)"],
+  // Uploading an icon removes the project's row in project_icons.
+  [
+    "an uploaded project icon",
+    "INSERT INTO project_icon_uploads VALUES ('proj', 'icon.png', 'image/png', 'aWNvbg==', 4, 1)",
+  ],
+])("marks only the Inactive shelf for a later install with %s", async (_, insertData) => {
   const host = await start(createFakePluginHost({ pluginId: "bb-sidebar" }));
   const db = host.bb.storage.database();
   db.prepare("DELETE FROM _bb_migrations WHERE id = (SELECT MAX(id) FROM _bb_migrations)").run();
-  db.prepare("INSERT INTO inbox_order (thread_id, sort_index) VALUES (?, ?)").run("thr", 0);
+  db.exec(insertData);
   const upgraded = await host.harness.lifecycle.reload(plugin);
   disposers.push(() => upgraded.harness.lifecycle.dispose());
   expect(markers(upgraded)).toEqual(["inactive-shelf"]);

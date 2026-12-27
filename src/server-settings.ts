@@ -47,6 +47,7 @@ export const INACTIVE_SHELF_DEFAULT_MIGRATION = `INSERT OR IGNORE INTO install_d
     WHERE EXISTS (SELECT 1 FROM thread_lifecycle)
        OR EXISTS (SELECT 1 FROM inbox_order)
        OR EXISTS (SELECT 1 FROM project_icons)
+       OR EXISTS (SELECT 1 FROM project_icon_uploads)
        OR EXISTS (SELECT 1 FROM project_colors)
        OR EXISTS (SELECT 1 FROM title_recovery_attempts)
        OR EXISTS (SELECT 1 FROM sidebar_settings WHERE settings_json IS NOT NULL)`;
