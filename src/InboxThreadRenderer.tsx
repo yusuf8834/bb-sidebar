@@ -2,7 +2,6 @@ import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { ThreadCard, type ThreadReorderControls } from "./ThreadCard";
 import { memo, useCallback } from "react";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
-import { sortsActiveByTime, type ActiveSortMode } from "./inbox-layout";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
 
 type ActiveShelfKind = "pinned" | "inbox";
@@ -34,7 +33,6 @@ const InboxThread = memo(function InboxThread({
   isWoke,
   childrenExpanded,
   threadReorderControls,
-  activeSortMode,
 }: {
   thread: PluginSidebarThread;
   shelf: ActiveShelfKind;
@@ -47,7 +45,6 @@ const InboxThread = memo(function InboxThread({
   isWoke: boolean;
   childrenExpanded: boolean;
   threadReorderControls: ReorderControls;
-  activeSortMode: ActiveSortMode;
 }) {
   const { sidebarSettings, lifecycle, childrenByParentId } = useInboxEnvironment();
   const { activeThreadId } = useInboxActivity();
@@ -78,9 +75,7 @@ const InboxThread = memo(function InboxThread({
       childrenExpanded={childrenExpanded}
       showRunningChildrenWhenCollapsed={showChildAttention && settings.showRunningChildrenWhenCollapsed}
       reorder={
-        !reorderable ||
-        (shelf === "pinned" && thread.pinSortKey == null) ||
-        (shelf === "inbox" && sortsActiveByTime(activeSortMode))
+        !reorderable || (shelf === "pinned" && thread.pinSortKey == null)
           ? undefined
           : threadReorderControls(thread, shelf)
       }
@@ -98,12 +93,10 @@ export function createInboxThreadRenderer({
   wokeThreadIds,
   expandedChildParentIds,
   threadReorderControls,
-  activeSortMode,
 }: {
   wokeThreadIds: ReadonlySet<string>;
   expandedChildParentIds: ReadonlySet<string>;
   threadReorderControls: ReorderControls;
-  activeSortMode: ActiveSortMode;
 }) {
   return (
     thread: PluginSidebarThread,
@@ -130,7 +123,6 @@ export function createInboxThreadRenderer({
       isWoke={wokeThreadIds.has(thread.id)}
       childrenExpanded={expandedChildParentIds.has(thread.id)}
       threadReorderControls={threadReorderControls}
-      activeSortMode={activeSortMode}
     />
   );
 }

@@ -71,23 +71,26 @@ function setup({
 it("shows environment grouping only inside the Project sort picker and remembers it across modes", async () => {
   const rendered = setup({ enabled: false });
   expect(screen.queryByRole("checkbox", { name: "Group by worktree" })).toBeNull();
-  fireEvent.keyDown(screen.getByRole("button", { name: "Sort active threads: Project" }), { key: "Enter" });
+  fireEvent.keyDown(screen.getByRole("button", { name: "Sort active threads: Manual order, grouped by project" }), {
+    key: "Enter",
+  });
   const picker = screen.getByRole("dialog", { name: "Sort active threads" });
   const toggle = within(picker).getByRole("checkbox", { name: "Group by worktree" });
-  expect((toggle as HTMLInputElement).checked).toBe(false);
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
   expect(screen.queryByRole("region", { name: "search worktree" })).toBeNull();
   fireEvent.click(toggle);
   expect(screen.getByRole("region", { name: "search worktree" })).toBeDefined();
   expect(localStorage.getItem("bb-sidebar:environment-grouping:v1")).toBe("true");
-  fireEvent.click(within(picker).getByRole("radio", { name: "Manual order" }), { detail: 1 });
+  fireEvent.click(within(picker).getByRole("checkbox", { name: "Group by project" }));
+  fireEvent.keyDown(picker, { key: "Escape" });
   expect(screen.queryByRole("checkbox", { name: "Group by worktree" })).toBeNull();
   expect(screen.queryByRole("region", { name: "search worktree" })).toBeNull();
   expect(rowLinks()).toHaveLength(4);
   fireEvent.keyDown(screen.getByRole("button", { name: "Sort active threads: Manual order" }), { key: "ArrowDown" });
   expect(screen.queryByRole("checkbox", { name: "Group by worktree" })).toBeNull();
-  fireEvent.click(screen.getByRole("radio", { name: "Project" }), { detail: 1 });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Group by project" }), { detail: 1 });
   const restored = await screen.findByRole("checkbox", { name: "Group by worktree" });
-  expect((restored as HTMLInputElement).checked).toBe(true);
+  expect(restored.getAttribute("aria-checked")).toBe("true");
   fireEvent.keyDown(restored, { key: "Escape" });
   expect(screen.queryByRole("checkbox", { name: "Group by worktree" })).toBeNull();
   expect(screen.getByRole("region", { name: "search worktree" })).toBeDefined();

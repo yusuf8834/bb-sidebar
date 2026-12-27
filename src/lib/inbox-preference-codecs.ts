@@ -1,5 +1,5 @@
 import { isActiveSortMode } from "../inbox-layout";
-import type { ActiveSortMode } from "../inbox-layout";
+import type { ActiveView } from "../inbox-layout";
 import type { ShelfExpansionState } from "../ThreadInboxView";
 import { MAX_CHILD_EXPANSION, pruneChildExpansion } from "./safe-storage";
 import { readStorageRaw } from "./storage-codec";
@@ -144,12 +144,22 @@ export const shelfExpansionCodec: PreferenceCodec<ShelfExpansionState> = {
   encode: JSON.stringify,
 };
 
-export const activeSortCodec: PreferenceCodec<ActiveSortMode> = {
-  fallback: () => "manual",
+// Keep the original values for flat lists and manually ordered projects.
+// A single preference restores both choices together on reload.
+export const activeViewCodec: PreferenceCodec<ActiveView> = {
+  fallback: () => ({ mode: "manual", groupByProject: false }),
   decode: (stored) => {
-    if (stored && isActiveSortMode(stored)) return stored;
-    // Read-only migration from the fifth inbox preference. Never write this key.
-    return readStorageRaw(STORAGE_KEYS.activeGrouping.key) === "true" ? "project" : "manual";
+    if (stored === "project") return { mode: "manual", groupByProject: true };
+    if (stored && isActiveSortMode(stored)) return { mode: stored, groupByProject: false };
+    if (stored?.startsWith("project:")) {
+      const mode = stored.slice("project:".length);
+      if (isActiveSortMode(mode)) return { mode, groupByProject: true };
+    }
+    // Read-only migration from the original project grouping preference.
+    return { mode: "manual", groupByProject: readStorageRaw(STORAGE_KEYS.activeGrouping.key) === "true" };
   },
-  encode: (value) => value,
+  encode: ({ mode, groupByProject }) => {
+    if (!groupByProject) return mode;
+    return mode === "manual" ? "project" : `project:${mode}`;
+  },
 };

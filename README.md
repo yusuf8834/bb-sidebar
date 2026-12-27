@@ -10,7 +10,7 @@ A stable thread list for [bb](https://github.com/get-bb/bb). Keep threads in you
 
 ## Features
 
-- Keep Active in manual order or sort by Recent activity, Waiting longest, Date created, or Project.
+- Keep Active in **Manual order** or sort by **Recent activity**, **Last status change**, **Waiting longest**, or **Date created**.
 - Group threads by project and optionally by worktree. Hover or focus a project heading to filter by that project or pin its shortcut. The project picker remembers each window’s selection.
 - Choose full or compact cards, set project colors, and override automatically detected project icons.
 - Expand a thread’s child badge to see which threads are working or need an answer. Hover over a thread for its branch, pull requests, provider, and workspace ports.
@@ -18,6 +18,10 @@ A stable thread list for [bb](https://github.com/get-bb/bb). Keep threads in you
 - Set rules for inactive threads and automatic settling. Use **Clean** on the Settled shelf to preview which terminals and listening ports it can close.
 - Rename, split, archive, or delete threads from their menus. **Regenerate title** uses bb’s configured title service, which the sidebar also uses for threads left untitled.
 - Agents can list threads and manage their shelves, pins, and parents with `bb sidebar`.
+
+Turn on **Group by project** in the Active sort menu to apply the same order within each project. You can always move whole projects. A worktree takes the position of its first thread in the chosen order. Choose **Manual order** to restore your saved arrangement and move individual threads or worktrees again.
+
+**Last status change** puts recent runs first. Reading or renaming a thread leaves it in place. On bb versions before 0.51 and for threads without a status timestamp, the sidebar uses the later of the thread’s creation time and its last attention time.
 
 Use **Park thread** when you’re waiting on someone else. Opening a parked thread leaves it parked. Choose **Resume** to bring it back to Active, or let new thread activity bring it back automatically. A pinned thread keeps its pin while it’s parked or snoozed, then returns to its old place in Pinned. Settling unpins it.
 

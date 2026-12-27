@@ -8,7 +8,7 @@ test("a collapsed project pulses a blue dot until its hidden turn stops", async 
   await reset(request);
   await open(page);
   await page.getByRole("button", { name: "Sort active threads: Manual order" }).click();
-  await page.getByRole("dialog").getByText("Project", { exact: true }).click();
+  await page.getByRole("dialog").getByRole("checkbox", { name: "Group by project", exact: true }).click();
   await page.keyboard.press("Escape");
   const group = shelf(page, "Active").getByRole("region", { name: "Sidebar smoke project" });
   const heading = group.getByRole("button", { name: /^Sidebar smoke \(/ });
@@ -48,7 +48,7 @@ test("folding a project keeps its heading still and the next project clear of it
   });
   await open(page);
   await page.getByRole("button", { name: "Sort active threads: Manual order" }).click();
-  await page.getByRole("dialog").getByText("Project", { exact: true }).click();
+  await page.getByRole("dialog").getByRole("checkbox", { name: "Group by project", exact: true }).click();
   await page.keyboard.press("Escape");
   const groups = shelf(page, "Active").getByRole("region", { name: / project$/ });
   await expect(groups).toHaveCount(2);

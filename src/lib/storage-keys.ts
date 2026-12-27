@@ -26,14 +26,13 @@ export const STORAGE_KEYS = {
   environmentGrouping: { key: "bb-sidebar:environment-grouping:v1", evictionPriority: 71 },
   // Whether a project with one Active thread still gets a header.
   singleThreadProjectGrouping: { key: "bb-sidebar:single-thread-project-grouping:v1", evictionPriority: 72 },
-  projectStatusSort: { key: "bb-sidebar:project-status-sort:v1", evictionPriority: 74 },
   // Shelf disclosure booleans.
   shelfExpansion: { key: "bb-sidebar:shelf-expansion:v1", evictionPriority: 60 },
   // Evict after both upgrade signals (shelfExpansion and activeSort) to avoid replaying a dismissal.
   whatsNew: { key: "bb-sidebar:whats-new:v1", evictionPriority: 71 },
   randomSettleNotice: { key: "bb-sidebar:random-settle-notice:v1", evictionPriority: 73 },
   settleWithReducedMotion: { key: "bb-sidebar:settle-with-reduced-motion:v1", evictionPriority: 76 },
-  // Active shelf sort mode.
+  // Active shelf sort mode and project grouping.
   activeSort: { key: "bb-sidebar:active-sort:v1", evictionPriority: 70 },
   // Last RPC sidebar settings.
   settings: { key: "bb-sidebar:settings-cache:v1", evictionPriority: 80 },

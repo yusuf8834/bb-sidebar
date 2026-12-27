@@ -4,7 +4,7 @@ import type { ThreadReorderControls } from "./ThreadCard";
 import type { createDragPreview } from "./drag-preview";
 import { createDragReorderHandler } from "./drag-reorder";
 import type { InboxDragOrder } from "./drag-reorder-geometry";
-import { sameOrder, type ActiveSortMode, type ReorderMode, type ReorderScope } from "./inbox-layout";
+import { sameOrder, type ReorderMode, type ReorderScope } from "./inbox-layout";
 import { threadDisplayTitle } from "./inbox";
 import { movePinnedIdByOffset, rebaseMovedId, type OrderUnit } from "./pinned-order";
 import type { ListAnimationController } from "./useListMotion";
@@ -22,7 +22,7 @@ export function useInboxReorderControls({
   pinnedReorder,
   inboxReorder,
   projectGroups,
-  activeSortMode,
+  groupByProject,
   visiblePinned,
   visibleInbox,
   dragOrder,
@@ -55,7 +55,7 @@ export function useInboxReorderControls({
       parentKey: string | null,
     ) => string[] | null;
   };
-  activeSortMode: ActiveSortMode;
+  groupByProject: boolean;
   visiblePinned: readonly PluginSidebarThread[];
   visibleInbox: readonly PluginSidebarThread[];
   dragOrder: InboxDragOrder | null;
@@ -74,12 +74,12 @@ export function useInboxReorderControls({
   projectGroupsRef.current = projectGroups;
   const storedOrderUnitsRef = useRef(projectGroups.orderUnits);
   storedOrderUnitsRef.current = projectGroups.orderUnits;
-  const activeSortModeRef = useRef(activeSortMode);
-  activeSortModeRef.current = activeSortMode;
+  const groupByProjectRef = useRef(groupByProject);
+  groupByProjectRef.current = groupByProject;
 
   const reorderScope = useCallback(
     (key: string, shelf: ActiveShelfKind): ReorderScope => {
-      if (shelf === "inbox" && activeSortMode === "project") {
+      if (shelf === "inbox" && groupByProject) {
         return projectGroups.reorderScope(key);
       }
       return {
@@ -87,7 +87,7 @@ export function useInboxReorderControls({
         ids: (shelf === "pinned" ? visiblePinned : visibleInbox).map((candidate) => candidate.id),
       };
     },
-    [activeSortMode, projectGroups, visibleInbox, visiblePinned],
+    [groupByProject, projectGroups, visibleInbox, visiblePinned],
   );
   const reorderScopeRef = useRef(reorderScope);
   reorderScopeRef.current = reorderScope;
@@ -107,7 +107,7 @@ export function useInboxReorderControls({
       }
       const live = reorderTargetsRef.current.inbox;
       const ids =
-        activeSortModeRef.current === "project" || mode === "unit"
+        groupByProjectRef.current || mode === "unit"
           ? projectGroupsRef.current.rebaseOrder(live.ids, previewIds, movingId, parentKey)
           : rebaseMovedId(live.ids, previewIds, movingId);
       if (ids) void live.reorder(ids);

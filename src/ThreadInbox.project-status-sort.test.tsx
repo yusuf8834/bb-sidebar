@@ -7,8 +7,7 @@ import { renderSlot } from "./test-slot";
 await loadInboxApp();
 
 const ORDER_KEY = "bb-sidebar:project-order:v1";
-const SORT_KEY = "bb-sidebar:project-status-sort:v1";
-const TOGGLE = "Sort by last status change";
+const SORT_KEY = "bb-sidebar:active-sort:v1";
 
 function worktree(id: string): NonNullable<PluginSidebarThread["environment"]> {
   return {
@@ -49,25 +48,23 @@ function setup(threads: PluginSidebarThread[], activeThreadId: string | null = n
   return { reorders: () => rendered.rpcCalls.filter(({ method }) => method === "reorderInbox") };
 }
 
-async function toggleSort() {
-  if (!screen.queryByRole("checkbox", { name: TOGGLE })) {
-    fireEvent.keyDown(await screen.findByRole("button", { name: "Sort active threads: Project" }), { key: "Enter" });
-  }
-  fireEvent.click(screen.getByRole("checkbox", { name: TOGGLE }));
+async function selectSort(name = "Last status change") {
+  fireEvent.keyDown(await screen.findByRole("button", { name: /^Sort active threads:/ }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("radio", { name }), { detail: 1 });
 }
 
 const active = () => screen.getByRole("region", { name: "Active" });
 const titles = () => rowLinks(active()).map((row) => row.getAttribute("aria-label"));
 const savedProjects = () => JSON.parse(localStorage.getItem(ORDER_KEY) ?? "null");
 
-beforeEach(() => localStorage.setItem("bb-sidebar:active-sort:v1", "project"));
+beforeEach(() => localStorage.setItem(SORT_KEY, "project"));
 
 it("sorts inside each project, keeps projects in place, and restores the manual order", async () => {
   const { reorders } = setup([web("w1", 1), api("a1", 50), web("w2", 9), api("a2", 99)]);
   await waitFor(() => expect(titles()).toEqual(["w1", "w2", "a1", "a2"]));
-  await toggleSort();
+  await selectSort();
   expect(titles()).toEqual(["w2", "w1", "a2", "a1"]);
-  await toggleSort();
+  await selectSort("Manual order");
   expect(titles()).toEqual(["w1", "w2", "a1", "a2"]);
   expect(savedProjects()).toEqual(["web", "api"]);
   expect(reorders()).toEqual([]);
@@ -89,7 +86,7 @@ it("leaves pinned threads and children in their own order", async () => {
   await waitFor(() => expect(titles()).toEqual(["w1", "w2"]));
   const before = children();
   expect(before).toHaveLength(2);
-  await toggleSort();
+  await selectSort();
   expect(titles()).toEqual(["w2", "w1"]);
   expect(children()).toEqual(before);
   expect(rowLinks(screen.getByRole("region", { name: "Pinned" })).map((row) => row.getAttribute("aria-label"))).toEqual(
@@ -108,7 +105,7 @@ it("locks threads and worktree headers inside a sorted project, collapsed or not
     ],
     "s1",
   );
-  await toggleSort();
+  await selectSort();
   expect(titles()).toEqual(["s2", "s1", "m2", "m1"]);
   const refuse = (row: HTMLElement, key: string, target: HTMLElement) => {
     const before = titles();
@@ -136,8 +133,7 @@ it("sorts and locks project rows in the folded Active shelf", async () => {
     web("w2", 9),
     ...["w1", "w2"].map((id) => web(`child-${id}`, 1, { parentThreadId: id, indicator: "runtime" })),
   ]);
-  await toggleSort();
-  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+  await selectSort();
   fireEvent.click(within(active()).getByRole("button", { name: /^Active/, expanded: true }));
   expect(titles()).toEqual(["w2", "w1"]);
   const row = screen.getByRole("link", { name: "w2" });
@@ -151,7 +147,7 @@ it("still moves whole projects and ungrouped lone threads", async () => {
   localStorage.setItem("bb-sidebar:single-thread-project-grouping:v1", "false");
   const { reorders } = setup([web("w1", 1), web("w2", 9), api("a1", 5)]);
   await waitFor(() => expect(savedProjects()).toEqual(["web", "api"]));
-  await toggleSort();
+  await selectSort();
   fireEvent.keyDown(screen.getByRole("button", { name: "Web (2)" }), { key: "ArrowDown", altKey: true });
   await waitFor(() => expect(titles()).toEqual(["a1", "w2", "w1"]));
   fireEvent.keyDown(screen.getByRole("link", { name: "a1" }), { key: "ArrowDown", altKey: true });
@@ -160,26 +156,60 @@ it("still moves whole projects and ungrouped lone threads", async () => {
   expect(reorders()).toEqual([]);
 });
 
-it("remembers the sort on this device and applies it only to the Project view", async () => {
-  const threads = [web("w1", 1, { updatedAt: 99, lastReadAt: 99 }), web("w2", 9)];
+it("remembers status order across reloads and switches between flat and grouped lists", async () => {
+  const threads = [web("w1", 1, { updatedAt: 99, lastReadAt: 99 }), web("w2", 9), api("a1", 20)];
   setup(threads);
-  expect(localStorage.getItem(SORT_KEY)).toBe("false");
-  await toggleSort();
-  expect(localStorage.getItem(SORT_KEY)).toBe("true");
+  expect(localStorage.getItem(SORT_KEY)).toBe("project");
+  await selectSort();
   cleanup();
   setup(threads);
-  await waitFor(() => expect(titles()).toEqual(["w2", "w1"]));
-  fireEvent.keyDown(screen.getByRole("button", { name: "Sort active threads: Project" }), { key: "Enter" });
-  expect(screen.getByRole("checkbox", { name: TOGGLE, checked: true })).toBeDefined();
-  fireEvent.click(screen.getByRole("radio", { name: "Manual order" }), { detail: 1 });
-  expect(titles()).toEqual(["w1", "w2"]);
+  await waitFor(() => expect(titles()).toEqual(["w2", "w1", "a1"]));
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Sort active threads:/ }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Group by project", checked: true }));
+  expect(screen.getByRole("radio", { name: "Last status change", checked: true })).toBeDefined();
+  expect(titles()).toEqual(["a1", "w2", "w1"]);
+  expect(screen.getByRole("link", { name: "w1" }).getAttribute("aria-keyshortcuts")).toBeNull();
+  cleanup();
+  setup(threads);
+  await waitFor(() => expect(titles()).toEqual(["a1", "w2", "w1"]));
+  await selectSort("Manual order");
+  expect(titles()).toEqual(["w1", "w2", "a1"]);
   expect(screen.getByRole("link", { name: "w1" }).getAttribute("aria-keyshortcuts")).toContain("Alt+Arrow");
 });
 
 it("restores manual reordering when the sort is turned off", async () => {
   const { reorders } = setup([web("w1", 1), web("w2", 9)]);
-  await toggleSort();
-  await toggleSort();
+  await selectSort();
+  await selectSort("Manual order");
   fireEvent.keyDown(screen.getByRole("link", { name: "w1" }), { key: "ArrowDown", altKey: true });
   await waitFor(() => expect(reorders().map(({ input }) => input)).toEqual([{ inboxThreadIds: ["w2", "w1"] }]));
 });
+
+it.each([
+  ["Recent activity", ["b", "a", "c"], ["api", "b", "a", "c"]],
+  ["Waiting longest", ["a", "b", "c"], ["api", "a", "b", "c"]],
+  ["Date created", ["c", "b", "a"], ["api", "c", "b", "a"]],
+  ["Last status change", ["b", "a", "c"], ["api", "b", "c", "a"]],
+] as const)(
+  "orders worktrees by their first matching thread and keeps %s when ungrouping",
+  async (name, grouped, flat) => {
+    localStorage.setItem("bb-sidebar:environment-grouping:v1", "true");
+    const environment = worktree("feature");
+    const { reorders } = setup([
+      web("c", 2, { createdAt: 3, updatedAt: 1, latestAttentionAt: 4 }),
+      web("a", 1, { environment, createdAt: 1, updatedAt: 2, latestAttentionAt: 2 }),
+      web("api", 4, { projectId: "api", createdAt: 4, updatedAt: 4, latestAttentionAt: 1 }),
+      web("b", 3, { environment, createdAt: 2, updatedAt: 3, latestAttentionAt: 3 }),
+    ]);
+    await waitFor(() => expect(savedProjects()).toEqual(["web", "api"]));
+    await selectSort(name);
+    expect(titles()).toEqual([...grouped, "api"]);
+    expect(screen.getByRole("button", { name: "feature (2)" }).hasAttribute("aria-keyshortcuts")).toBe(false);
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Sort active threads:/ }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Group by project" }));
+    expect(titles()).toEqual(flat);
+    expect(screen.queryByRole("button", { name: "feature (2)" })).toBeNull();
+    expect(savedProjects()).toEqual(["web", "api"]);
+    expect(reorders()).toEqual([]);
+  },
+);

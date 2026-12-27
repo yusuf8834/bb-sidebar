@@ -18,7 +18,7 @@ import { layoutActiveGroups, projectGroupView } from "./environment-groups";
 
 describe("layoutActiveThreadsByProject", () => {
   const statusOrder = (threads: PluginSidebarThread[]) =>
-    projectOrderUnits(layoutActiveThreadsByProject(threads, [], true, true)).flatMap(({ ids }) => ids);
+    projectOrderUnits(layoutActiveThreadsByProject(threads, [], true, "status")).flatMap(({ ids }) => ids);
   it("ignores metadata changes and keeps the given order on ties when sorting by status change", () => {
     const a = thread({ id: "a", createdAt: 1, experimental_statusChangedAt: 5 });
     const b = thread({ id: "b", createdAt: 2, experimental_statusChangedAt: 5 });
@@ -48,7 +48,7 @@ describe("layoutActiveThreadsByProject", () => {
       thread({ id: "c", projectId: "p", experimental_statusChangedAt: 9 }),
       thread({ id: "d", projectId: "q", experimental_statusChangedAt: 99 }),
     ];
-    expect(projectOrderUnits(layoutActiveThreadsByProject(threads, [], false, true))).toEqual([
+    expect(projectOrderUnits(layoutActiveThreadsByProject(threads, [], false, "status"))).toEqual([
       { key: "project:p", ids: ["c", "a"] },
       { key: "project:q", ids: ["d", "b"] },
     ]);
@@ -141,8 +141,8 @@ describe("sortActiveThreads", () => {
     const tied = [...rows, thread({ id: "d", createdAt: 3, updatedAt: 5 })];
     expect(sortActiveThreads(tied, "created").map((row) => row.id)).toEqual(["d", "a", "b", "c"]);
   });
-  it.each(["manual", "project"] as const)("copies %s order unchanged", (mode) => {
-    const result = sortActiveThreads(rows, mode);
+  it("copies manual order unchanged", () => {
+    const result = sortActiveThreads(rows, "manual");
     expect(result).toEqual(rows);
     expect(result).not.toBe(rows);
   });
@@ -220,10 +220,10 @@ describe("expandProjectUnits", () => {
 });
 
 describe("isActiveSortMode", () => {
-  it.each(["manual", "activity", "created", "project"])("accepts %s", (mode) => {
+  it.each(["manual", "activity", "created", "waiting", "status"])("accepts %s", (mode) => {
     expect(isActiveSortMode(mode)).toBe(true);
   });
-  it.each(["", "Manual", "activity ", "updated"])("rejects %j", (mode) => {
+  it.each(["", "Manual", "activity ", "updated", "project"])("rejects %j", (mode) => {
     expect(isActiveSortMode(mode)).toBe(false);
   });
 });

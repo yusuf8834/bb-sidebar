@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { ACTIVE_SORT_MODES, type ActiveSortMode } from "./inbox-layout";
+import { ACTIVE_SORT_MODES, type ActiveSortMode, type ActiveView } from "./inbox-layout";
 import { Icon } from "./components/Icon";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/Popover";
 import { cn } from "./lib/utils";
@@ -9,28 +9,27 @@ const SORT_LABELS: Record<ActiveSortMode, string> = {
   activity: "Recent activity",
   waiting: "Waiting longest",
   created: "Date created",
-  project: "Project",
+  status: "Last status change",
 };
 
 export function ActiveSortPicker({
-  mode,
-  onModeChange,
+  view,
+  onViewChange,
   groupEnvironments,
   onGroupEnvironmentsChange,
   groupSingleThreadProjects,
   onGroupSingleThreadProjectsChange,
-  sortProjectThreads,
-  onSortProjectThreadsChange,
 }: {
-  mode: ActiveSortMode;
-  onModeChange: (mode: ActiveSortMode) => void;
+  view: ActiveView;
+  onViewChange: (view: ActiveView) => void;
   groupEnvironments: boolean;
   onGroupEnvironmentsChange: (enabled: boolean) => void;
   groupSingleThreadProjects: boolean;
   onGroupSingleThreadProjectsChange: (enabled: boolean) => void;
-  sortProjectThreads: boolean;
-  onSortProjectThreadsChange: (enabled: boolean) => void;
 }) {
+  const { mode, groupByProject } = view;
+  const label = `Sort active threads: ${SORT_LABELS[mode]}${groupByProject ? ", grouped by project" : ""}`;
+  const heading = groupByProject ? "Sort within projects" : "Sort threads";
   const [open, setOpen] = useState(false);
   const groupName = useId();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -39,8 +38,8 @@ export function ActiveSortPicker({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`Sort active threads: ${SORT_LABELS[mode]}`}
-          title={`Sort active threads: ${SORT_LABELS[mode]}`}
+          aria-label={label}
+          title={label}
           onKeyDown={(event) => {
             if (!open && ["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) {
               event.preventDefault();
@@ -49,7 +48,7 @@ export function ActiveSortPicker({
           }}
           className={cn(
             "absolute bottom-1 right-[1.875rem] z-10 flex size-4 items-center justify-between rounded-md border-0 bg-transparent p-0 text-muted-foreground/40 shadow-none transition-colors duration-150 hover:bg-sidebar-accent hover:text-muted-foreground hover:duration-0 focus:outline-none focus:ring-0 focus-visible:ring-1 focus-visible:ring-ring",
-            mode !== "manual" && "bg-sidebar-accent/60 text-muted-foreground/80",
+            (groupByProject || mode !== "manual") && "bg-sidebar-accent/60 text-muted-foreground/80",
           )}
         >
           <Icon name="ArrowUpDown" className="size-3" />
@@ -59,13 +58,14 @@ export function ActiveSortPicker({
         ref={contentRef}
         align="end"
         aria-label="Sort active threads"
-        className="min-w-48 p-1"
+        className="w-60 max-w-[calc(100vw-1rem)] overflow-y-auto max-h-[var(--radix-popover-content-available-height)] p-1"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           contentRef.current?.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.focus();
         }}
       >
-        <div role="radiogroup" aria-label="Sort by">
+        <div className="px-2 pb-1 pt-1.5 text-2xs font-medium text-muted-foreground">{heading}</div>
+        <div role="radiogroup" aria-label={heading}>
           {ACTIVE_SORT_MODES.map((value) => (
             <label key={value} className="block cursor-default">
               <input
@@ -74,12 +74,12 @@ export function ActiveSortPicker({
                 value={value}
                 checked={mode === value}
                 className="peer sr-only"
-                onChange={() => onModeChange(value)}
+                onChange={() => onViewChange({ ...view, mode: value })}
                 onClick={(event) => {
-                  if (event.detail > 0 && value !== "project") setOpen(false);
+                  if (event.detail > 0) setOpen(false);
                 }}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && value !== "project") {
+                  if (event.key === "Enter") {
                     event.preventDefault();
                     setOpen(false);
                   }
@@ -87,34 +87,38 @@ export function ActiveSortPicker({
               />
               <span className="flex items-center justify-between gap-4 rounded-sm px-2 py-1.5 text-xs hover:bg-state-hover peer-focus-visible:bg-state-hover">
                 {SORT_LABELS[value]}
-                <span className="flex size-3.5 items-center justify-center">
-                  {mode === value ? <Icon name="Check" className="size-4" aria-hidden /> : null}
-                </span>
+                <OptionCheck checked={mode === value} />
               </span>
             </label>
           ))}
         </div>
-        {mode === "project" ? (
-          <div className="mt-1 border-t border-border pt-1">
-            <SortOption
-              label="Group single-thread projects"
-              checked={groupSingleThreadProjects}
-              onChange={onGroupSingleThreadProjectsChange}
-            />
-            <SortOption label="Group by worktree" checked={groupEnvironments} onChange={onGroupEnvironmentsChange} />
-            <SortOption
-              label="Sort by last status change"
-              checked={sortProjectThreads}
-              onChange={onSortProjectThreadsChange}
-            />
-          </div>
-        ) : null}
+        <div className="mt-1 border-t border-border pt-1">
+          <GroupingOption
+            label="Group by project"
+            checked={groupByProject}
+            onChange={(checked) => onViewChange({ ...view, groupByProject: checked })}
+          />
+          {groupByProject && (
+            <div className="pl-3">
+              <GroupingOption
+                label="Group single-thread projects"
+                checked={groupSingleThreadProjects}
+                onChange={onGroupSingleThreadProjectsChange}
+              />
+              <GroupingOption
+                label="Group by worktree"
+                checked={groupEnvironments}
+                onChange={onGroupEnvironmentsChange}
+              />
+            </div>
+          )}
+        </div>
       </PopoverContent>
     </Popover>
   );
 }
 
-function SortOption({
+function GroupingOption({
   label,
   checked,
   onChange,
@@ -124,19 +128,23 @@ function SortOption({
   onChange: (enabled: boolean) => void;
 }) {
   return (
-    <label className="block cursor-default">
-      <input
-        type="checkbox"
-        className="peer sr-only"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span className="flex items-center justify-between gap-4 rounded-sm px-2 py-1.5 text-xs hover:bg-state-hover peer-focus-visible:bg-state-hover">
-        {label}
-        <span className="flex size-3.5 items-center justify-center">
-          {checked ? <Icon name="Check" className="size-4" aria-hidden /> : null}
-        </span>
-      </span>
-    </label>
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-state-hover focus-visible:bg-state-hover focus-visible:outline-none"
+    >
+      {label}
+      <OptionCheck checked={checked} />
+    </button>
+  );
+}
+
+function OptionCheck({ checked }: { checked: boolean }) {
+  return (
+    <span className="flex size-3.5 shrink-0 items-center justify-center">
+      {checked ? <Icon name="Check" className="size-4" aria-hidden /> : null}
+    </span>
   );
 }
