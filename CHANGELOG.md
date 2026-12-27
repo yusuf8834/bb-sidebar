@@ -2,14 +2,16 @@
 
 ## [Unreleased]
 
+## [0.3.30] - 2026-12-27
+
 ### Changed
 
-- **The Inactive shelf is now off for new installs.** Quiet threads stay in Active until you turn on **Settings → BB Sidebar → Shelves → Inactive shelf**. Installs that already have sidebar data keep the shelf on, and saved settings don't change.
-- Child threads that need you no longer have a curved amber edge in dark mode. The amber background and **Needs you** label stay.
+- **The Inactive shelf is now off for new installs.** Quiet threads stay in Active until you turn on **Settings → BB Sidebar → Shelves → Inactive shelf**. Installs that already have sidebar data keep the shelf on, and saved settings don't change. [#112](https://github.com/yusuf8834/bb-sidebar/pull/112)
+- Child threads that need you no longer have a curved amber edge in dark mode. The amber background and **Needs you** label stay. [#112](https://github.com/yusuf8834/bb-sidebar/pull/112)
 
 ### Improved
 
-- **Settle from a compact row** — Hover over a one-line thread and the Settle button takes the place of its provider icon. Touch screens show both.
+- **Settle from a compact row** — Hover over a one-line thread and the Settle button takes the place of its provider icon. Touch screens show both. [#111](https://github.com/yusuf8834/bb-sidebar/pull/111)
 
 ## [0.3.29] - 2026-12-26
 

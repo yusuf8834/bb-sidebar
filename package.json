@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-bb-sidebar",
-  "version": "0.3.29",
+  "version": "0.3.30",
   "type": "module",
   "description": "A bb thread sidebar with manual and automatic sorting, snooze, and settle actions.",
   "license": "MIT",
@@ -19,7 +19,7 @@
   },
   "bb": {
     "name": "BB Sidebar",
-    "description": "Organizes bb threads with manual and automatic sorting, snooze, and settle actions.",
+    "description": "A sidebar inspired by T3 Code that adds manual and automatic thread sorting, collapsible shelves, and bulk actions to bb.",
     "branding": {
       "icon": "PanelLeft"
     },
@@ -27,7 +27,16 @@
     "server": "./src/server.ts",
     "host": "./src/ports-host.ts"
   },
-  "keywords": ["bb-plugin", "sidebar", "threads", "inbox", "productivity"],
+  "bbMarketplace": {
+    "category": "thread-management",
+    "screenshots": [
+      "./docs/screenshots/overview-light.jpeg",
+      "./docs/screenshots/overview-dark.jpeg",
+      "./docs/screenshots/grouped-light.jpeg",
+      "./docs/screenshots/three-views.jpeg"
+    ]
+  },
+  "keywords": ["bb-plugin", "interface", "sidebar", "threads", "inbox", "productivity"],
   "files": [
     "dist",
     "src",

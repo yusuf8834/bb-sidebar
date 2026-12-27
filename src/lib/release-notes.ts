@@ -8,6 +8,22 @@ interface Release {
 // Prepend new announcements here and keep the ten most recent. See AGENTS.md.
 export const releaseHistory: Release[] = [
   {
+    version: "0.3.30",
+    changes: [
+      {
+        icon: "Check",
+        title: "Settle from a compact row",
+        description:
+          "Hover over a one-line thread and the Settle button takes the place of its provider icon. Touch screens show both.",
+      },
+      {
+        icon: "CircleQuestion",
+        title: "Cleaner rows in dark mode",
+        description: "Child threads that need you no longer have a curved amber edge. The amber background stays.",
+      },
+    ],
+  },
+  {
     version: "0.3.29",
     changes: [
       {
@@ -178,21 +194,6 @@ export const releaseHistory: Release[] = [
         icon: "GitBranch",
         title: "Settle local work",
         description: "Quiet threads can now settle automatically in Git workspaces without a remote.",
-      },
-    ],
-  },
-  {
-    version: "0.3.20",
-    changes: [
-      {
-        icon: "Workflow",
-        title: "Quieter workflow icons",
-        description: "The workflow icon now sits beside the ports icon on compact and child rows.",
-      },
-      {
-        icon: "Pin",
-        title: "More room for pinned titles",
-        description: "On one-line rows, hover or use the keyboard to reveal Unpin in place of the status or age.",
       },
     ],
   },
