@@ -22,6 +22,7 @@ import { DRAG_LIFT_CLASS } from "./drag-preview";
 import { rowKeyshortcuts } from "./lib/keyshortcuts";
 import { RowContextMenu } from "./RowContextMenu";
 import { ProviderGlyph } from "./ProviderGlyph";
+import { ProviderOrSettle, SettleButton } from "./SettleButton";
 import { useThreadWorkflow, WorkflowBadge } from "./WorkflowBadge";
 import { limitSlotClass, STATUS_SLOT_CLASS, StatusOrTime, useStatusLimit, useWorkingForDisplay } from "./StatusSlot";
 import { CompactStatusOrTime } from "./StatusGlyph";
@@ -302,7 +303,9 @@ export function ThreadCard({
                       <CompactStatusOrTime thread={thread} now={now} hoverAction={unpinButton} />
                     </>
                   )}
-                  <ProviderGlyph providerId={thread.providerId} provider={provider} />
+                  <ProviderOrSettle onSettle={showParkActions ? startSettle : undefined}>
+                    <ProviderGlyph providerId={thread.providerId} provider={provider} />
+                  </ProviderOrSettle>
                 </span>
               }
             />
@@ -442,7 +445,7 @@ export function ThreadCard({
                           onSnooze={onSnooze}
                           onPark={onPark}
                         />
-                        <ParkButton label="Settle thread" onActivate={startSettle} />
+                        <SettleButton onActivate={startSettle} />
                       </span>
                     ) : null}
                   </span>
@@ -497,39 +500,6 @@ export function ThreadCard({
         </div>
       </li>
     </RowContextMenu>
-  );
-}
-
-function ParkButton({ label, onActivate }: { label: string; onActivate: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onActivate();
-      }}
-      className={cn(
-        "bb-sidebar-settle relative flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-        "transition-colors duration-200 ease-out hover:text-[color:var(--bb-sidebar-settle-active)]",
-        "focus-visible:text-[color:var(--bb-sidebar-settle-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50",
-        "motion-reduce:transition-none",
-      )}
-    >
-      {/* Move only the artwork so hovering an edge cannot move the hit area. */}
-      <span
-        aria-hidden="true"
-        className="bb-sidebar-settle-art pointer-events-none relative flex size-full items-center justify-center rounded-[inherit]"
-      >
-        <Icon name="Check" aria-hidden className="bb-sidebar-settle-check size-3.5" />
-        <span className="bb-sidebar-settle-stars">
-          {[0, 1, 2].map((star) => (
-            <span key={star} className="bb-sidebar-settle-star" />
-          ))}
-        </span>
-      </span>
-    </button>
   );
 }
 

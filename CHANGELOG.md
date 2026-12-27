@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Improved
+
+- **Settle from a compact row** — Hover over a one-line thread and the Settle button takes the place of its provider icon. Touch screens show both.
+
 ## [0.3.29] - 2026-12-26
 
 ### Added
