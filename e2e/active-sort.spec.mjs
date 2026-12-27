@@ -24,6 +24,10 @@ test("Active sort arrow keys keep the picker open until Enter commits", async ({
   await expect(picker).toHaveAttribute("data-state", "open");
   await activity.press("ArrowDown");
   await expect(picker).toHaveAttribute("data-state", "open");
+  const status = picker.getByRole("radio", { name: "Last status change" });
+  await expect(status).toBeChecked();
+  await expect(status).toBeFocused();
+  await status.press("ArrowDown");
   const waiting = picker.getByRole("radio", { name: "Waiting longest" });
   await expect(waiting).toBeChecked();
   await expect(waiting).toBeFocused();
@@ -43,19 +47,31 @@ test("Active sort arrow keys keep the picker open until Enter commits", async ({
   await expect(picker).toBeHidden();
 });
 
-test("Active sort keeps Project open and dismisses other pointer choices", async ({ page }) => {
-  await page.getByRole("button", { name: "Sort active threads: Manual order" }).click();
+test("Active sort keeps the thread order when toggling project grouping and reloading", async ({ page }) => {
+  const trigger = page.getByRole("button", { name: /^Sort active threads:/ });
   const picker = page.getByRole("dialog", { name: "Sort active threads" });
-  await picker.getByText("Project", { exact: true }).click();
-  const project = picker.getByRole("radio", { name: "Project", exact: true });
+  const project = picker.getByRole("checkbox", { name: "Group by project" });
+  const worktree = picker.getByRole("checkbox", { name: "Group by worktree" });
+  const status = picker.getByRole("radio", { name: "Last status change" });
+  await trigger.click();
+  await project.click();
   await expect(project).toBeChecked();
+  await expect(worktree).toBeVisible();
+  await worktree.press("Space");
+  await expect(worktree).toBeChecked();
+  await picker.getByText("Last status change", { exact: true }).click();
+  await expect(picker).toBeHidden();
+  await page.reload();
+  await expect(trigger).toHaveAccessibleName("Sort active threads: Last status change, grouped by project");
+  await trigger.press("Enter");
+  await expect(status).toBeFocused();
+  await expect(status).toBeChecked();
+  await expect(worktree).toBeChecked();
   await project.press("Enter");
-  await expect(picker).toHaveAttribute("data-state", "open");
-  const toggle = picker.getByRole("checkbox", { name: "Group by worktree" });
-  await expect(toggle).toBeVisible();
-  await toggle.press("Space");
-  await expect(toggle).toBeChecked();
+  await expect(worktree).toHaveCount(0);
+  await expect(status).toBeChecked();
+  await expect(picker.getByRole("radiogroup", { name: "Sort threads" })).toBeVisible();
   await picker.getByText("Manual order", { exact: true }).click();
   await expect(picker).toBeHidden();
-  await expect(page.getByRole("button", { name: "Sort active threads: Manual order" })).toBeVisible();
+  await expect(trigger).toHaveAccessibleName("Sort active threads: Manual order");
 });

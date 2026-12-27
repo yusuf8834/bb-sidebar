@@ -1,6 +1,6 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
 import { layoutActiveThreadsByProject, projectOrderUnits, visibleShelfThreads } from "./inbox-layout";
-import type { GroupAlert, ProjectUnit, ProjectViewUnit } from "./inbox-layout";
+import type { ActiveSortMode, GroupAlert, ProjectUnit, ProjectViewUnit } from "./inbox-layout";
 import { threadNewsKind } from "./child-status";
 import type { OrderUnit } from "./pinned-order";
 
@@ -51,8 +51,9 @@ export function layoutActiveGroups(
   groupEnvironments: boolean,
   projectOrder: readonly string[] = [],
   groupSingleThreads = false,
+  mode: ActiveSortMode = "manual",
 ): ProjectUnit[] {
-  return layoutActiveThreadsByProject(threads, projectOrder, groupSingleThreads).map((unit) => {
+  return layoutActiveThreadsByProject(threads, projectOrder, groupSingleThreads, mode).map((unit) => {
     if (unit.kind === "thread" || !groupEnvironments) return unit;
     const children = environmentUnits(unit.threads);
     return {

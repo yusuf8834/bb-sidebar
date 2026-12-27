@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
 import {
-  activeSortCodec,
+  activeViewCodec,
   childExpansionCodec,
   projectCollapseCodec,
   projectScopeCodec,
@@ -59,13 +59,19 @@ it("fills older shelf shapes and drops unknown keys without stricter primitive r
 
 it("uses legacy grouping only for missing or invalid sort modes without rewriting it", () => {
   localStorage.setItem(STORAGE_KEYS.activeGrouping.key, "true");
-  expect(activeSortCodec.decode(null)).toBe("project");
-  expect(activeSortCodec.decode("invalid")).toBe("project");
-  for (const mode of ["manual", "project", "created", "activity"] as const) {
-    expect(activeSortCodec.decode(mode)).toBe(mode);
-    expect(activeSortCodec.encode(mode)).toBe(mode);
+  const grouped = { mode: "manual", groupByProject: true };
+  expect(activeViewCodec.decode(null)).toEqual(grouped);
+  expect(activeViewCodec.decode("invalid")).toEqual(grouped);
+  expect(activeViewCodec.decode("project")).toEqual(grouped);
+  for (const mode of ["manual", "created", "activity", "waiting", "status"] as const) {
+    expect(activeViewCodec.decode(mode)).toEqual({ mode, groupByProject: false });
+    for (const groupByProject of [false, true]) {
+      const view = { mode, groupByProject };
+      expect(activeViewCodec.decode(activeViewCodec.encode(view))).toEqual(view);
+    }
   }
   expect(localStorage.getItem(STORAGE_KEYS.activeGrouping.key)).toBe("true");
   localStorage.setItem(STORAGE_KEYS.activeGrouping.key, "false");
-  expect(activeSortCodec.decode(null)).toBe("manual");
+  expect(activeViewCodec.decode(null)).toEqual({ mode: "manual", groupByProject: false });
+  expect(activeViewCodec.decode("project:unknown")).toEqual(activeViewCodec.fallback());
 });

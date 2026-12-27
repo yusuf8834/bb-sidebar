@@ -3,8 +3,13 @@ import type { ChildStatusKind } from "./child-status";
 import type { OrderUnit } from "./pinned-order";
 import { visibleInboxThreads } from "./inbox";
 
-export const ACTIVE_SORT_MODES = ["manual", "activity", "waiting", "created", "project"] as const;
+export const ACTIVE_SORT_MODES = ["manual", "activity", "status", "waiting", "created"] as const;
 export type ActiveSortMode = (typeof ACTIVE_SORT_MODES)[number];
+
+export interface ActiveView {
+  mode: ActiveSortMode;
+  groupByProject: boolean;
+}
 
 export type ReorderMode = "thread" | "unit";
 export interface ReorderScope {
@@ -55,11 +60,16 @@ export function projectUnitKey(projectId: string): string {
   return `${PROJECT_UNIT_KEY_PREFIX}${projectId}`;
 }
 
+function lastStatusChange(thread: PluginSidebarThread): number {
+  // Before bb 0.51.0 the field is absent. Legacy rows still report 0 on newer hosts.
+  return thread.experimental_statusChangedAt || Math.max(thread.latestAttentionAt, thread.createdAt);
+}
+
 /**
  * The project view. Each project holds one slot, taken from the saved project
  * order, so a project stays put while its threads leave Active and come back.
  * Projects the order has not seen yet come first, in the order their first
- * threads appear. Threads keep the inbox order within their project. A project
+ * threads appear. Sort only after assigning those project slots. A project
  * with enough threads is drawn as a group; a smaller one is its lone thread,
  * unless `groupSingleThreads` draws every project as a group.
  */
@@ -67,6 +77,7 @@ export function layoutActiveThreadsByProject(
   inbox: readonly PluginSidebarThread[],
   projectOrder: readonly string[] = [],
   groupSingleThreads = false,
+  mode: ActiveSortMode = "manual",
 ): ProjectUnit[] {
   const minGroupSize = groupSingleThreads ? 1 : MIN_PROJECT_GROUP_SIZE;
   const threadsByProject = new Map<string, PluginSidebarThread[]>();
@@ -79,7 +90,8 @@ export function layoutActiveThreadsByProject(
     const threads = threadsByProject.get(projectId);
     if (!threads) return [];
     if (threads.length < minGroupSize) return [{ kind: "thread", key: threads[0]!.id, thread: threads[0]! }];
-    return [{ kind: "group", key: projectUnitKey(projectId), projectId, threads }];
+    const members = mode === "manual" ? threads : sortActiveThreads(threads, mode);
+    return [{ kind: "group", key: projectUnitKey(projectId), projectId, threads: members }];
   });
 }
 
@@ -113,14 +125,14 @@ export function sameOrder(left: readonly string[], right: readonly string[]): bo
 }
 
 /** Whether the mode orders Active by time, so the rows have no manual order to drag. */
-export function sortsActiveByTime(mode: ActiveSortMode): boolean {
-  return mode === "activity" || mode === "waiting" || mode === "created";
-}
-
 export function sortActiveThreads(
   threads: readonly PluginSidebarThread[],
   mode: ActiveSortMode,
 ): PluginSidebarThread[] {
+  if (mode === "status") {
+    // Stable sort preserves the manual order when two transitions share a timestamp.
+    return [...threads].sort((left, right) => lastStatusChange(right) - lastStatusChange(left));
+  }
   if (mode === "waiting") {
     // bb moves `latestAttentionAt` when a turn finishes, not when the thread is
     // read, renamed, or pinned, so a thread joins the end once it has news and

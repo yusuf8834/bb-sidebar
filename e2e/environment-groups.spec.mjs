@@ -19,7 +19,10 @@ for (const [name, theme, width] of [
     await open(page, { theme, width });
     await page.getByRole("button", { name: "Sort active threads: Manual order" }).click();
     await expect(page.getByRole("checkbox", { name: "Group by worktree" })).toHaveCount(0);
-    await page.getByRole("dialog", { name: "Sort active threads" }).getByText("Project", { exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Sort active threads" })
+      .getByRole("checkbox", { name: "Group by project", exact: true })
+      .click();
     const toggle = page.getByRole("checkbox", { name: "Group by worktree" });
     await expect(toggle).not.toBeChecked();
     await toggle.focus();
@@ -35,7 +38,11 @@ for (const [name, theme, width] of [
     const sidebar = page.locator("[data-bb-sidebar-root]");
     await page.addStyleTag({ path: "e2e/snapshot.css" });
     await page.mouse.move(1000, 750);
-    expect(Math.round((await sidebar.boundingBox()).width)).toBe(width);
+    const bounds = await sidebar.boundingBox();
+    expect(Math.round(bounds.width)).toBe(width);
+    const picker = await page.getByRole("dialog", { name: "Sort active threads" }).boundingBox();
+    expect(picker.x).toBeGreaterThanOrEqual(bounds.x);
+    expect(picker.x + picker.width).toBeLessThanOrEqual(bounds.x + bounds.width);
     await sidebar.screenshot({ path: `e2e-artifacts/environment-picker-${name}.png`, animations: "disabled" });
     await page.keyboard.press("Escape");
     await expect(toggle).toHaveCount(0);
@@ -48,7 +55,7 @@ for (const [name, theme, width] of [
       "false",
     );
     await page.getByRole("button", { name: "feature/search (2)", exact: true }).click();
-    await page.getByRole("button", { name: "Sort active threads: Project" }).click();
+    await page.getByRole("button", { name: "Sort active threads: Manual order, grouped by project" }).click();
     await expect(toggle).toBeChecked();
     await page
       .getByRole("dialog", { name: "Sort active threads" })

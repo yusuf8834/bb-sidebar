@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
 import { sidebarThread as thread } from "./test-fixtures";
 import {
   projectOrderUnits,
@@ -16,6 +17,42 @@ import {
 import { layoutActiveGroups, projectGroupView } from "./environment-groups";
 
 describe("layoutActiveThreadsByProject", () => {
+  const statusOrder = (threads: PluginSidebarThread[]) =>
+    projectOrderUnits(layoutActiveThreadsByProject(threads, [], true, "status")).flatMap(({ ids }) => ids);
+  it("ignores metadata changes and keeps the given order on ties when sorting by status change", () => {
+    const a = thread({ id: "a", createdAt: 1, experimental_statusChangedAt: 5 });
+    const b = thread({ id: "b", createdAt: 2, experimental_statusChangedAt: 5 });
+    const c = thread({ id: "c", createdAt: 3, experimental_statusChangedAt: 9 });
+    expect(statusOrder([a, b, c])).toEqual(["c", "a", "b"]);
+    const touched = { ...b, title: "Renamed", updatedAt: 99, lastReadAt: 99, latestAttentionAt: 99, pinnedAt: 99 };
+    expect(statusOrder([a, touched, c])).toEqual(["c", "a", "b"]);
+  });
+  it.each([0, undefined])("falls back to attention or creation time when the status time is %s", (missing) => {
+    const legacy = (id: string, createdAt: number, latestAttentionAt: number) => {
+      const row = thread({ id, createdAt, latestAttentionAt, updatedAt: 100 - createdAt, lastReadAt: 100 - createdAt });
+      if (missing === undefined) Reflect.deleteProperty(row, "experimental_statusChangedAt");
+      return row;
+    };
+    const dated = thread({ id: "dated", createdAt: 1, experimental_statusChangedAt: 6 });
+    expect(statusOrder([legacy("old", 1, 2), dated, legacy("answered", 2, 8), legacy("new", 7, 0)])).toEqual([
+      "answered",
+      "new",
+      "dated",
+      "old",
+    ]);
+  });
+  it("sorts members by status change without moving projects that have no saved order", () => {
+    const threads = [
+      thread({ id: "a", projectId: "p", experimental_statusChangedAt: 1 }),
+      thread({ id: "b", projectId: "q", experimental_statusChangedAt: 50 }),
+      thread({ id: "c", projectId: "p", experimental_statusChangedAt: 9 }),
+      thread({ id: "d", projectId: "q", experimental_statusChangedAt: 99 }),
+    ];
+    expect(projectOrderUnits(layoutActiveThreadsByProject(threads, [], false, "status"))).toEqual([
+      { key: "project:p", ids: ["c", "a"] },
+      { key: "project:q", ids: ["d", "b"] },
+    ]);
+  });
   it("groups repeated projects at their first slot while preserving member order", () => {
     const a = thread({ id: "a", projectId: "p" });
     const b = thread({ id: "b", projectId: "q" });
@@ -104,8 +141,8 @@ describe("sortActiveThreads", () => {
     const tied = [...rows, thread({ id: "d", createdAt: 3, updatedAt: 5 })];
     expect(sortActiveThreads(tied, "created").map((row) => row.id)).toEqual(["d", "a", "b", "c"]);
   });
-  it.each(["manual", "project"] as const)("copies %s order unchanged", (mode) => {
-    const result = sortActiveThreads(rows, mode);
+  it("copies manual order unchanged", () => {
+    const result = sortActiveThreads(rows, "manual");
     expect(result).toEqual(rows);
     expect(result).not.toBe(rows);
   });
@@ -183,10 +220,10 @@ describe("expandProjectUnits", () => {
 });
 
 describe("isActiveSortMode", () => {
-  it.each(["manual", "activity", "created", "project"])("accepts %s", (mode) => {
+  it.each(["manual", "activity", "created", "waiting", "status"])("accepts %s", (mode) => {
     expect(isActiveSortMode(mode)).toBe(true);
   });
-  it.each(["", "Manual", "activity ", "updated"])("rejects %j", (mode) => {
+  it.each(["", "Manual", "activity ", "updated", "project"])("rejects %j", (mode) => {
     expect(isActiveSortMode(mode)).toBe(false);
   });
 });

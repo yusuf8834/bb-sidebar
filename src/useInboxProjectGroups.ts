@@ -4,7 +4,7 @@ import { childSubtree, type ThreadWorking } from "./child-status";
 import type { InboxDragOrder } from "./drag-reorder-geometry";
 import { allOrderUnits, layoutActiveGroups, projectGroupView, siblingScope, unitsAtScope } from "./environment-groups";
 import { mergeProjectOrder, projectOrderUnits, unitProjectId, visibleShelfThreads } from "./inbox-layout";
-import type { ProjectUnit, ProjectViewUnit, ReorderScope } from "./inbox-layout";
+import type { ActiveView, ProjectUnit, ProjectViewUnit, ReorderScope } from "./inbox-layout";
 import { orderSubsetInPlace, rebaseMovedId, rebaseMovedUnit } from "./pinned-order";
 import {
   environmentGroupingCodec,
@@ -42,7 +42,7 @@ export function useInboxProjectGroups({
   childrenByParentId,
   isWorking,
   projectNameById,
-  projectMode,
+  activeView: { groupByProject: projectMode, mode },
   orderReady,
 }: {
   skipNextMotion: () => void;
@@ -54,7 +54,7 @@ export function useInboxProjectGroups({
   childrenByParentId: ReadonlyMap<string, readonly PluginSidebarThread[]>;
   isWorking: ThreadWorking;
   projectNameById: ReadonlyMap<string, string>;
-  projectMode: boolean;
+  activeView: ActiveView;
   // Threads and their saved order are both known, so new projects can be told apart.
   orderReady: boolean;
 }) {
@@ -158,10 +158,22 @@ export function useInboxProjectGroups({
       dragOrder.mode === "unit" ? dragOrder.ids.flatMap((key) => idsByKey.get(key) ?? []) : dragOrder.ids,
     );
   }, [orderedInbox, reorderUnits, dragOrder, projectMode]);
-  const units = useMemo(
-    () => layoutActiveGroups(inbox, groupEnvironments, previewProjectOrder, groupSingleThreadProjects),
-    [inbox, groupEnvironments, previewProjectOrder, groupSingleThreadProjects],
-  );
+  const units = useMemo(() => {
+    if (!projectMode || (mode === "manual" && inbox === orderedInbox && previewProjectOrder === projectOrder)) {
+      return storedUnits;
+    }
+    return layoutActiveGroups(inbox, groupEnvironments, previewProjectOrder, groupSingleThreadProjects, mode);
+  }, [
+    projectMode,
+    mode,
+    inbox,
+    orderedInbox,
+    previewProjectOrder,
+    projectOrder,
+    storedUnits,
+    groupEnvironments,
+    groupSingleThreadProjects,
+  ]);
   const visibleInbox = useMemo(
     () => visibleShelfThreads(inbox, expanded, activeThreadId, undefined, attentionIds),
     [inbox, expanded, activeThreadId, attentionIds],
@@ -194,6 +206,12 @@ export function useInboxProjectGroups({
     childrenByParentId,
     isWorking,
   ]);
+  // A lone thread can represent an entire project even when its header is hidden.
+  const topLevelKeys = useMemo(
+    () => (projectMode && mode !== "manual" ? new Set(storedUnits.map((unit) => unit.key)) : null),
+    [projectMode, mode, storedUnits],
+  );
+  const canReorder = (key: string) => topLevelKeys === null || topLevelKeys.has(key);
   const reorderScope = (key: string): ReorderScope => {
     const visibleKeys = new Set(allOrderUnits(view).map((unit) => unit.key));
     const { units: scopeUnits, parentKey } = siblingScope(reorderUnits, key);
@@ -244,6 +262,7 @@ export function useInboxProjectGroups({
     units,
     view,
     orderUnits,
+    canReorder,
     reorderScope,
     rebaseOrder,
     groupEnvironments,

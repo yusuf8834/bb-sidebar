@@ -300,7 +300,7 @@ function EnvironmentGroup({
 }: {
   unit: Extract<ProjectViewUnit, { kind: "group" }>;
   onToggle: () => void;
-  reorder: ThreadReorderControls;
+  reorder?: ThreadReorderControls;
   children: React.ReactNode;
 }) {
   const attachListRef = useListMotion<HTMLUListElement>();
@@ -310,7 +310,7 @@ function EnvironmentGroup({
   return (
     <li
       data-reorder-unit={unit.key}
-      className={cn("list-none rounded-md", reorder.isDragging && ["relative z-20", DRAG_LIFT_CLASS])}
+      className={cn("list-none rounded-md", reorder?.isDragging && ["relative z-20", DRAG_LIFT_CLASS])}
     >
       <section data-drag-visual="" aria-label={`${label} worktree`}>
         <button
@@ -318,14 +318,14 @@ function EnvironmentGroup({
           data-reorder-key={unit.key}
           aria-expanded={unit.expanded}
           aria-label={`${label} (${unit.threadCount})${groupAlertPhrase(unit.alerts)}`}
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+          aria-keyshortcuts={reorder && "Alt+ArrowUp Alt+ArrowDown"}
           title={[environment.name, environment.path, host?.name].filter(Boolean).join("\n")}
           onClick={onToggle}
-          onPointerDown={reorder.onPointerDown}
-          onKeyDown={reorder.onKeyDown}
+          onPointerDown={reorder?.onPointerDown}
+          onKeyDown={reorder?.onKeyDown}
           className={cn(
             "flex w-full touch-pan-y items-center gap-1.5 px-2.5 pb-1 pt-2 text-left text-2xs text-muted-foreground",
-            !reorder.disabled && "cursor-grab active:cursor-grabbing",
+            reorder && !reorder.disabled && "cursor-grab active:cursor-grabbing",
           )}
         >
           <Icon name="FolderGit" className="size-3 shrink-0 text-muted-foreground/60" aria-hidden />
@@ -351,12 +351,14 @@ function EnvironmentGroup({
 export function ProjectGroups({
   units,
   renderActions,
+  canReorder,
   reorderControls,
   renderThread,
   onToggleEnvironment,
 }: {
   units: readonly ProjectViewUnit[];
   renderActions: (projectId: string, name: string) => React.ReactNode;
+  canReorder: (key: string) => boolean;
   reorderControls: (unit: Extract<ProjectViewUnit, { kind: "group" }>, projectName: string) => ThreadReorderControls;
   renderThread: (thread: PluginSidebarThread, options?: InboxThreadOptions) => React.ReactNode;
   onToggleEnvironment: (key: string) => void;
@@ -394,7 +396,9 @@ export function ProjectGroups({
                       key={child.key}
                       unit={child}
                       onToggle={() => onToggleEnvironment(child.key)}
-                      reorder={reorderControls(child, environmentLabel(child.environment!))}
+                      reorder={
+                        canReorder(child.key) ? reorderControls(child, environmentLabel(child.environment!)) : undefined
+                      }
                     >
                       {child.threads.map((thread) =>
                         renderThread(thread, {

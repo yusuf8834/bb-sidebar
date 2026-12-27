@@ -44,7 +44,7 @@ import { useSettleSlot } from "./useSettleSlot";
 import { useShelveActions } from "./useShelveActions";
 import { ThreadCommands } from "./ThreadCommands";
 import { usePersistedPreference } from "./lib/use-persisted-preference";
-import { activeSortCodec, childExpansionCodec, shelfExpansionCodec } from "./lib/inbox-preference-codecs";
+import { activeViewCodec, childExpansionCodec, shelfExpansionCodec } from "./lib/inbox-preference-codecs";
 const SETTLED_INITIAL_LIMIT = 10;
 
 /**
@@ -120,7 +120,7 @@ function ThreadInboxContent({
     STORAGE_KEYS.shelfExpansion.key,
     shelfExpansionCodec,
   );
-  const [activeSortMode, setActiveSortMode] = usePersistedPreference(STORAGE_KEYS.activeSort.key, activeSortCodec);
+  const [activeView, setActiveView] = usePersistedPreference(STORAGE_KEYS.activeSort.key, activeViewCodec);
   const [settledLimit, setSettledLimit] = useState(SETTLED_INITIAL_LIMIT);
   const [renamingShelfLocks, setRenamingShelfLocks] = useRenamingShelfLocks(threads, lifecycle);
   const providerById = useMemo(() => new Map(providers.map((provider) => [provider.id, provider])), [providers]);
@@ -280,7 +280,7 @@ function ThreadInboxContent({
     childrenByParentId,
     isWorking,
     projectNameById,
-    projectMode: activeSortMode === "project",
+    activeView,
     orderReady: status === "ready" && inboxReorder.loaded,
   });
   const { inbox, visibleInbox, view: inboxProjectView, toggleProjectCollapse } = projectGroups;
@@ -293,8 +293,8 @@ function ThreadInboxContent({
     [attentionParentIds, activeListThreadId, expandedShelves.inactive, inactive],
   );
   const sortedVisibleInbox = useMemo(
-    () => sortActiveThreads(visibleInbox, activeSortMode),
-    [activeSortMode, visibleInbox],
+    () => (activeView.groupByProject ? visibleInbox : sortActiveThreads(visibleInbox, activeView.mode)),
+    [activeView, visibleInbox],
   );
   // Keyboard reordering moves a row with no pointer to follow and no sound, so
   // the only feedback a screen reader gets is what this region says.
@@ -329,7 +329,7 @@ function ThreadInboxContent({
     pinnedReorder,
     inboxReorder,
     projectGroups,
-    activeSortMode,
+    groupByProject: activeView.groupByProject,
     visiblePinned,
     visibleInbox,
     dragOrder,
@@ -405,7 +405,7 @@ function ThreadInboxContent({
     setRenamingShelfLocks,
     setScope,
     setExpandedShelves,
-    setActiveSortMode,
+    setActiveView,
     setSettledLimit,
     toggleProjectCollapse,
   });
@@ -413,7 +413,6 @@ function ThreadInboxContent({
     wokeThreadIds,
     expandedChildParentIds,
     threadReorderControls,
-    activeSortMode,
   });
 
   return (
@@ -446,7 +445,7 @@ function ThreadInboxContent({
         attachDockMotionRef={attachDockMotionRef}
         expandedShelves={expandedShelves}
         renderActiveThread={renderActiveThread}
-        activeSortMode={activeSortMode}
+        activeView={activeView}
         inboxProjectView={inboxProjectView}
         environmentGrouping={projectGroups}
         reorderControls={reorderControls}

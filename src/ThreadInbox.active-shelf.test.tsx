@@ -246,7 +246,7 @@ describe("ThreadInbox", () => {
     expect(screen.getByRole("radio", { name: "Recent activity" })).toBeDefined();
     expect(screen.getByRole("radio", { name: "Waiting longest" })).toBeDefined();
     expect(screen.getByRole("radio", { name: "Date created" })).toBeDefined();
-    expect(screen.getByRole("radio", { name: "Project" })).toBeDefined();
+    expect(screen.getByRole("checkbox", { name: "Group by project" })).toBeDefined();
     fireEvent.click(screen.getByRole("radio", { name: "Recent activity" }), { detail: 1 });
 
     expect(
@@ -305,7 +305,10 @@ describe("ThreadInbox", () => {
       }),
       { key: "Enter" },
     );
-    fireEvent.click(screen.getByRole("radio", { name: "Project" }), { detail: 1 });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Group by project" }), { detail: 1 });
+    expect(screen.getByRole("radio", { name: "Date created", checked: true })).toBeDefined();
+    expect(rowLinks(activeShelf).every((link) => link.getAttribute("aria-keyshortcuts") === null)).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Manual order" }), { detail: 1 });
     // Projects sit where their first thread is in manual order.
     expect(
       within(activeShelf)
@@ -336,7 +339,7 @@ describe("ThreadInbox", () => {
 
     expect(
       screen.getByRole("button", {
-        name: "Sort active threads: Project",
+        name: "Sort active threads: Manual order, grouped by project",
       }),
     ).toBeDefined();
     await waitFor(() => expect(window.localStorage.getItem("bb-sidebar:active-sort:v1")).toBe("project"));
@@ -428,9 +431,8 @@ describe("ThreadInbox", () => {
     fireEvent.click(screen.getByRole("button", { name: "Zed (1)", expanded: true }));
     expect(screen.queryByText("Zed thread")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Sort active threads: Project" }));
-    const option = screen.getByRole("checkbox", { name: "Group single-thread projects" });
-    expect((option as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Sort active threads: Manual order, grouped by project" }));
+    const option = screen.getByRole("checkbox", { name: "Group single-thread projects", checked: true });
     fireEvent.click(option);
     expect(headers()).toEqual([]);
     await waitFor(() =>

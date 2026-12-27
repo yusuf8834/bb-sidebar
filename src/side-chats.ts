@@ -24,8 +24,8 @@ function sideChatThread(row: SideChatRow): PluginSidebarThread {
   const title = sideChatTitle(row);
   const status = row.status as PluginSidebarThread["status"];
   return {
-    // Nothing reads it; the row's last update stands in for it.
-    experimental_statusChangedAt: row.updatedAt,
+    // Side chat rows omit the status timestamp. bb uses 0 for an unknown time.
+    experimental_statusChangedAt: 0,
     id: row.id,
     projectId: row.projectId,
     // Rows draw `title`; a matching `displayTitle` keeps bb's own title out.

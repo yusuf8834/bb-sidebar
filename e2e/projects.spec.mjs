@@ -181,7 +181,10 @@ test("project headings share filter and pin actions with the picker", async ({ p
   const filter = group.getByRole("button", { name: `Filter by ${name}` });
   await expect(pin).toHaveCount(0);
   await page.getByRole("button", { name: "Sort active threads: Manual order" }).click();
-  await page.getByRole("dialog", { name: "Sort active threads" }).getByText("Project", { exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Sort active threads" })
+    .getByRole("checkbox", { name: "Group by project", exact: true })
+    .click();
   await page.keyboard.press("Escape");
   const heading = group.getByRole("button", { expanded: true });
   await heading.hover();

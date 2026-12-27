@@ -10,7 +10,7 @@ import {
   Shelf,
   SETTLED_PAGE_SIZE,
 } from "./ThreadInboxShelves";
-import type { ActiveSortMode, ProjectViewUnit } from "./inbox-layout";
+import type { ActiveView, ProjectViewUnit } from "./inbox-layout";
 import { cn } from "./lib/utils";
 import { ActiveSortPicker } from "./ActiveSortPicker";
 import { usePinnedProjects } from "./usePinnedProjects";
@@ -51,7 +51,7 @@ interface ThreadInboxViewProps {
   attachDockMotionRef: (node: HTMLDivElement | null) => void;
   expandedShelves: ShelfExpansionState;
   renderActiveThread: ReturnType<typeof createInboxThreadRenderer>;
-  activeSortMode: ActiveSortMode;
+  activeView: ActiveView;
   inboxProjectView: readonly ProjectViewUnit[];
   environmentGrouping: Pick<
     ReturnType<typeof useInboxProjectGroups>,
@@ -59,6 +59,7 @@ interface ThreadInboxViewProps {
     | "setGroupEnvironments"
     | "groupSingleThreadProjects"
     | "setGroupSingleThreadProjects"
+    | "canReorder"
     | "toggleEnvironmentCollapse"
   >;
   reorderControls: (key: string, shelf: "pinned" | "inbox", title: string) => ThreadReorderControls;
@@ -80,7 +81,7 @@ export function ThreadInboxView({
   attachDockMotionRef,
   expandedShelves,
   renderActiveThread,
-  activeSortMode,
+  activeView,
   inboxProjectView,
   environmentGrouping,
   reorderControls,
@@ -88,7 +89,7 @@ export function ThreadInboxView({
   settledLimit,
   dragOverlay,
 }: ThreadInboxViewProps) {
-  const { setExpandedShelves, setActiveSortMode, setSettledLimit, setScope } = useInboxActions();
+  const { setExpandedShelves, setActiveView, setSettledLimit, setScope } = useInboxActions();
   const { projects } = useInboxEnvironment();
   const dragReparent = useDragReparent();
   const navigate = useBbNavigate();
@@ -158,7 +159,7 @@ export function ThreadInboxView({
                       count={inbox.threads.length}
                       expanded={expandedShelves.active}
                       unparentShelf="active"
-                      manualUnparent={activeSortMode === "manual"}
+                      manualUnparent={!activeView.groupByProject && activeView.mode === "manual"}
                       onToggle={() =>
                         setExpandedShelves((current) => ({
                           ...current,
@@ -167,8 +168,8 @@ export function ThreadInboxView({
                       }
                       action={
                         <ActiveSortPicker
-                          mode={activeSortMode}
-                          onModeChange={setActiveSortMode}
+                          view={activeView}
+                          onViewChange={setActiveView}
                           groupEnvironments={environmentGrouping.groupEnvironments}
                           onGroupEnvironmentsChange={environmentGrouping.setGroupEnvironments}
                           groupSingleThreadProjects={environmentGrouping.groupSingleThreadProjects}
@@ -176,7 +177,7 @@ export function ThreadInboxView({
                         />
                       }
                     >
-                      {activeSortMode === "project" ? (
+                      {activeView.groupByProject ? (
                         <ProjectGroups
                           units={inboxProjectView}
                           renderActions={(id, name) => (
@@ -190,6 +191,7 @@ export function ThreadInboxView({
                             />
                           )}
                           onToggleEnvironment={environmentGrouping.toggleEnvironmentCollapse}
+                          canReorder={environmentGrouping.canReorder}
                           reorderControls={(unit, name) =>
                             reorderControls(
                               unit.key,
@@ -197,11 +199,18 @@ export function ThreadInboxView({
                               `${name} ${unit.environment ? "environment" : "project"}`,
                             )
                           }
-                          renderThread={(thread, options) => renderActiveThread(thread, "inbox", options)}
+                          renderThread={(thread, options) =>
+                            renderActiveThread(thread, "inbox", {
+                              reorderable: environmentGrouping.canReorder(thread.id),
+                              ...options,
+                            })
+                          }
                         />
                       ) : inbox.visibleThreads.length > 0 ? (
                         <Shelf label={null}>
-                          {sortedVisibleInbox.map((thread) => renderActiveThread(thread, "inbox"))}
+                          {sortedVisibleInbox.map((thread) =>
+                            renderActiveThread(thread, "inbox", { reorderable: activeView.mode === "manual" }),
+                          )}
                         </Shelf>
                       ) : null}
                     </CollapsibleShelf>
