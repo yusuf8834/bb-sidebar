@@ -202,7 +202,7 @@ it("filters every shelf without changing lifecycle or order", async () => {
     threads,
     projects,
     rpc: {
-      getSidebarSettings: () => ({ ...defaultSidebarSettings, workingShelf: true }),
+      getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: true, workingShelf: true }),
       listLifecycle: () => ({
         rows: projects.flatMap(({ id }) => [
           { threadId: `${id}-Snoozed`, snoozedAt: now, snoozedUntil: now + 60_000, settledAt: null },

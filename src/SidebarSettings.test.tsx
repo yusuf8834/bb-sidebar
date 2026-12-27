@@ -326,6 +326,7 @@ it("holds each invalid rule until its own threshold is corrected", async () => {
   toggle("Archive settled threads");
   toggle("Include threads already settled");
   edit("Days before auto-archive", "0");
+  toggle("Inactive shelf");
   toggle("Keep unread threads in Active");
   edit("Hours before inactive", "800");
   toggle("Working shelf");
@@ -341,6 +342,7 @@ it("holds each invalid rule until its own threshold is corrected", async () => {
     autoArchiveSettled: true,
     autoArchiveIncludeSettled: true,
     autoArchiveAfterDays: 20,
+    inactiveThreadsEnabled: true,
     keepUnreadThreadsActive: false,
     inactiveAfterHours: 12,
   });

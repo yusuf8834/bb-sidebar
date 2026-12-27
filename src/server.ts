@@ -7,7 +7,7 @@ import { createThreadPortActions } from "./thread-ports";
 import { createThreadPullRequests } from "./thread-pull-requests";
 import { createTitleRegenerator } from "./regenerate-title";
 import { AUTO_TITLE_RECOVERY_MIGRATION, createAutoTitleRecovery } from "./auto-title";
-import { createServerSettings, INSTALL_DEFAULTS_MIGRATIONS } from "./server-settings";
+import { createServerSettings, INACTIVE_SHELF_DEFAULT_MIGRATION, INSTALL_DEFAULTS_MIGRATIONS } from "./server-settings";
 import { createServerLifecycle, LIFECYCLE_BACKFILLS_MIGRATION } from "./server-lifecycle";
 import { createServerProjectIcons } from "./server-project-icons";
 import { PROJECT_ICON_MISSING_HEADER } from "./project-icons";
@@ -123,6 +123,7 @@ const migrations = [
   // clear one just because the deadlines happen to match.
   `ALTER TABLE thread_lifecycle ADD COLUMN continue_message_id TEXT`,
   `ALTER TABLE thread_lifecycle ADD COLUMN return_token TEXT`,
+  INACTIVE_SHELF_DEFAULT_MIGRATION,
 ];
 
 export default async function plugin(bb: BbPluginApi) {

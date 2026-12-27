@@ -2,11 +2,17 @@
 
 A stable thread list for [bb](https://github.com/get-bb/bb). Keep threads in your own order, snooze them until later, or settle them when the work is done.
 
-![BB Sidebar in light mode](docs/screenshots/sidebar-light.jpeg)
+![A short session in BB Sidebar: approving a command, reading a reply, moving a thread, grouping by project, opening child threads, and settling a finished thread](docs/screenshots/session.gif)
 
-![BB Sidebar in dark mode](docs/screenshots/sidebar-dark.jpeg)
+![BB Sidebar in light mode](docs/screenshots/overview-light.jpeg)
 
-![BB Sidebar empty state](docs/screenshots/sidebar-empty.jpeg)
+![BB Sidebar in dark mode](docs/screenshots/overview-dark.jpeg)
+
+![Active threads grouped by project and worktree, with a color stripe for each project](docs/screenshots/grouped-light.jpeg)
+
+![Three views of the thread list: grouped by project, compact cards, and shelves](docs/screenshots/three-views.jpeg)
+
+![BB Sidebar with no threads yet](docs/screenshots/empty.jpeg)
 
 ## Features
 

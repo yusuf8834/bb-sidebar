@@ -45,7 +45,7 @@ describe("ThreadInbox", () => {
         ],
         projects: [],
         rpc: {
-          getSidebarSettings: () => ({ ...defaultSidebarSettings, workingShelf: true }),
+          getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: true, workingShelf: true }),
           listLifecycle: () => ({
             rows: [
               {
