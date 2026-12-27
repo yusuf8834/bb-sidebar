@@ -67,6 +67,7 @@ describe("Compact project display", () => {
       rpc: {
         getSidebarSettings: () => ({
           ...defaultSidebarSettings,
+          inactiveThreadsEnabled: true,
           threadDisplay: "compact-all",
           compactProjectIconOnly: true,
           workingShelf: true,

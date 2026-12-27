@@ -144,7 +144,7 @@ describe("parking threads", () => {
     renderSlot(inbox, props, {
       sidebarThreads,
       rpc: {
-        getSidebarSettings: () => defaultSidebarSettings,
+        getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: true }),
         listLifecycle: () => ({
           rows: [
             {

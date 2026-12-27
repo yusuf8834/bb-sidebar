@@ -322,6 +322,9 @@ describe("sidebar settings", () => {
     expect(screen.getByRole("switch", { name: "Inactive shelf" }).querySelector("span")?.className).toContain(
       "data-[state=checked]:translate-x-3",
     );
+    // Off by default; its options appear once it is on.
+    expect(screen.queryByRole("switch", { name: "Keep unread threads in Active" })).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: "Inactive shelf" }));
     expect(screen.getByRole("switch", { name: "Keep unread threads in Active" }).getAttribute("aria-checked")).toBe(
       "true",
     );
@@ -345,6 +348,7 @@ describe("sidebar settings", () => {
       expect(saved).toEqual({
         ...defaultSidebarSettings,
         snoozePresets: "1h, Wait refresh=5h, Tonight=evening@20:00, Morning=tomorrow@08:30, Monday=next-week@10:00",
+        inactiveThreadsEnabled: true,
         showRunningChildrenWhenCollapsed: false,
         childSortField: "activity",
         childSortDirection: "ascending",
@@ -360,16 +364,17 @@ describe("sidebar settings", () => {
   });
 
   it("does not save invalid settings and previews valid snooze shortcuts", async () => {
+    const settings = { ...defaultSidebarSettings, inactiveThreadsEnabled: true };
     const saves: unknown[] = [];
     renderSlot(
       sidebarSettings,
       {},
       {
         rpc: {
-          getSidebarSettings: () => defaultSidebarSettings,
+          getSidebarSettings: () => settings,
           updateSidebarSettings: (input) => {
             saves.push(input);
-            return { ...defaultSidebarSettings, ...(input as Partial<typeof defaultSidebarSettings>) };
+            return { ...settings, ...(input as Partial<typeof defaultSidebarSettings>) };
           },
           listProjectIconSettings: () => ({ projects: [] }),
         },
@@ -474,6 +479,7 @@ describe("sidebar settings", () => {
   it("keeps a settings cache written before the child-thread settings", () => {
     const previous: Record<string, unknown> = {
       ...defaultSidebarSettings,
+      inactiveThreadsEnabled: true,
       inactiveAfterHours: 12,
     };
     delete previous.childSortField;
@@ -609,15 +615,16 @@ describe("sidebar settings", () => {
   });
 
   it("saves the Keep unread threads in Active toggle under Inactive shelf", async () => {
+    const settings = { ...defaultSidebarSettings, inactiveThreadsEnabled: true };
     let saved: typeof defaultSidebarSettings | null = null;
     renderSlot(
       sidebarSettings,
       {},
       {
         rpc: {
-          getSidebarSettings: () => defaultSidebarSettings,
+          getSidebarSettings: () => settings,
           updateSidebarSettings: (input) => {
-            saved = { ...defaultSidebarSettings, ...(input as Partial<typeof defaultSidebarSettings>) };
+            saved = { ...settings, ...(input as Partial<typeof defaultSidebarSettings>) };
             return saved;
           },
           listProjectIconSettings: () => ({ projects: [] }),

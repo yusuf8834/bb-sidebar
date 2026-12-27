@@ -49,13 +49,14 @@ function existingInstall(options: Parameters<typeof createFakePluginHost>[0] = {
   return host;
 }
 
-it("gives a new install the new defaults, with automatic settling off", async () => {
+it("gives a new install the new defaults, with automatic settling and the Inactive shelf off", async () => {
   const host = await start(createFakePluginHost({ pluginId: "bb-sidebar" }));
   await expect(host.harness.behavior.callRpc("getSidebarSettings", {})).resolves.toEqual({
     ...DEFAULT_SIDEBAR_SETTINGS,
     ...NEW_DEFAULTS,
     autoSettleInactive: false,
     autoSettleOnMerge: false,
+    inactiveThreadsEnabled: false,
   });
   expect(markers(host)).toEqual([]);
 
@@ -69,17 +70,19 @@ it("gives a new install the new defaults, with automatic settling off", async ()
   expect(markers(reloaded)).toEqual([]);
   await expect(reloaded.harness.behavior.callRpc("getSidebarSettings", {})).resolves.toMatchObject({
     autoSettleInactive: false,
+    inactiveThreadsEnabled: false,
   });
 });
 
-it("keeps settling quiet threads for an existing install that never saved settings", async () => {
+it("keeps settling quiet threads and the Inactive shelf for an existing install that never saved settings", async () => {
   const host = await start(existingInstall());
-  expect(markers(host)).toEqual(["settle-finished-pull-requests", "settle-quiet-threads"]);
+  expect(markers(host)).toEqual(["inactive-shelf", "settle-finished-pull-requests", "settle-quiet-threads"]);
   await expect(host.harness.behavior.callRpc("getSidebarSettings", {})).resolves.toEqual({
     ...DEFAULT_SIDEBAR_SETTINGS,
     ...NEW_DEFAULTS,
     autoSettleInactive: true,
     autoSettleOnMerge: true,
+    inactiveThreadsEnabled: true,
   });
 
   // The settings page saves one change at a time. Saving something else
@@ -95,7 +98,7 @@ it("keeps settling quiet threads for an existing install that never saved settin
         }
       ).settings_json,
     ),
-  ).toMatchObject({ autoSettleInactive: true, dockShelves: false });
+  ).toMatchObject({ autoSettleInactive: true, inactiveThreadsEnabled: true, dockShelves: false });
 
   // Turning it off sticks; the marker only supplies a default.
   await expect(
@@ -108,7 +111,7 @@ it("keeps settling quiet threads for an existing install that never saved settin
   });
 });
 
-it("marks only quiet-thread settling for an install made after finished pull requests became opt-in", async () => {
+it("marks quiet-thread settling and the Inactive shelf for an install made after finished pull requests became opt-in", async () => {
   // Installed with every earlier migration, used, then upgraded to this one.
   const host = await start(createFakePluginHost({ pluginId: "bb-sidebar" }));
   const db = host.bb.storage.database();
@@ -116,16 +119,39 @@ it("marks only quiet-thread settling for an install made after finished pull req
   // auto-archive tables can be recreated in place.
   db.exec("ALTER TABLE thread_lifecycle DROP COLUMN return_token");
   db.exec("ALTER TABLE thread_lifecycle DROP COLUMN continue_message_id");
-  db.prepare("DELETE FROM _bb_migrations WHERE id >= (SELECT MAX(id) - 4 FROM _bb_migrations)").run();
+  db.prepare("DELETE FROM _bb_migrations WHERE id >= (SELECT MAX(id) - 5 FROM _bb_migrations)").run();
   db.prepare("INSERT INTO inbox_order (thread_id, sort_index) VALUES (?, ?)").run("thr", 0);
   const upgraded = await host.harness.lifecycle.reload(plugin);
   disposers.push(() => upgraded.harness.lifecycle.dispose());
-  expect(markers(upgraded)).toEqual(["settle-quiet-threads"]);
+  expect(markers(upgraded)).toEqual(["inactive-shelf", "settle-quiet-threads"]);
   await expect(upgraded.harness.behavior.callRpc("getSidebarSettings", {})).resolves.toEqual({
     ...DEFAULT_SIDEBAR_SETTINGS,
     ...NEW_DEFAULTS,
     autoSettleInactive: true,
     autoSettleOnMerge: false,
+    inactiveThreadsEnabled: true,
+  });
+});
+
+it.each([
+  ["thread order", "INSERT INTO inbox_order (thread_id, sort_index) VALUES ('thr', 0)"],
+  // Uploading an icon removes the project's row in project_icons.
+  [
+    "an uploaded project icon",
+    "INSERT INTO project_icon_uploads VALUES ('proj', 'icon.png', 'image/png', 'aWNvbg==', 4, 1)",
+  ],
+])("marks only the Inactive shelf for a later install with %s", async (_, insertData) => {
+  const host = await start(createFakePluginHost({ pluginId: "bb-sidebar" }));
+  const db = host.bb.storage.database();
+  db.prepare("DELETE FROM _bb_migrations WHERE id = (SELECT MAX(id) FROM _bb_migrations)").run();
+  db.exec(insertData);
+  const upgraded = await host.harness.lifecycle.reload(plugin);
+  disposers.push(() => upgraded.harness.lifecycle.dispose());
+  expect(markers(upgraded)).toEqual(["inactive-shelf"]);
+  await expect(upgraded.harness.behavior.callRpc("getSidebarSettings", {})).resolves.toEqual({
+    ...DEFAULT_SIDEBAR_SETTINGS,
+    ...NEW_DEFAULTS,
+    inactiveThreadsEnabled: true,
   });
 });
 
@@ -139,6 +165,7 @@ it("keeps quiet-thread settling when an existing install imports legacy settings
   await expect(host.harness.behavior.callRpc("getSidebarSettings", {})).resolves.toMatchObject({
     snoozePresets: "20m, 6h",
     autoSettleInactive: true,
+    inactiveThreadsEnabled: true,
     ...NEW_DEFAULTS,
   });
 });

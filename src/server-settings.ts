@@ -41,6 +41,17 @@ export const INSTALL_DEFAULTS_MIGRATIONS = [
        OR EXISTS (SELECT 1 FROM sidebar_settings WHERE settings_json IS NOT NULL)`,
 ];
 
+// The Inactive shelf became opt-in later, so its marker runs last in server.ts.
+export const INACTIVE_SHELF_DEFAULT_MIGRATION = `INSERT OR IGNORE INTO install_defaults (name)
+   SELECT 'inactive-shelf'
+    WHERE EXISTS (SELECT 1 FROM thread_lifecycle)
+       OR EXISTS (SELECT 1 FROM inbox_order)
+       OR EXISTS (SELECT 1 FROM project_icons)
+       OR EXISTS (SELECT 1 FROM project_icon_uploads)
+       OR EXISTS (SELECT 1 FROM project_colors)
+       OR EXISTS (SELECT 1 FROM title_recovery_attempts)
+       OR EXISTS (SELECT 1 FROM sidebar_settings WHERE settings_json IS NOT NULL)`;
+
 function installKeeps(ctx: ServerContext, name: string): boolean {
   return ctx.db.prepare(`SELECT 1 FROM install_defaults WHERE name = ?`).get(name) !== undefined;
 }
@@ -49,6 +60,7 @@ export async function createServerSettings(ctx: ServerContext) {
   const defaults: SidebarSettingsValues = { ...DEFAULT_SIDEBAR_SETTINGS };
   if (installKeeps(ctx, "settle-finished-pull-requests")) defaults.autoSettleOnMerge = true;
   if (installKeeps(ctx, "settle-quiet-threads")) defaults.autoSettleInactive = true;
+  if (installKeeps(ctx, "inactive-shelf")) defaults.inactiveThreadsEnabled = true;
 
   const readSidebarSettings = (): SidebarSettingsValues => {
     const row = ctx.db.prepare("SELECT settings_json FROM sidebar_settings WHERE id = 1").get() as
@@ -107,7 +119,7 @@ export async function createServerSettings(ctx: ServerContext) {
         inactiveThreadsEnabled:
           typeof values.inactiveThreadsEnabled === "boolean"
             ? values.inactiveThreadsEnabled
-            : DEFAULT_SIDEBAR_SETTINGS.inactiveThreadsEnabled,
+            : defaults.inactiveThreadsEnabled,
         inactiveAfterHours:
           typeof values.inactiveAfterHours === "string"
             ? Number(values.inactiveAfterHours)

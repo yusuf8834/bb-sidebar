@@ -10,7 +10,7 @@ describe("lifecycle RPC", () => {
     await expect(harness.behavior.callRpc("getSidebarSettings", {})).resolves.toEqual({
       ...DEFAULT_SIDEBAR_SETTINGS,
       snoozePresets: "1h, Wait refresh (5 hours)=5h, evening@18:00, tomorrow@09:00, next-week@09:00",
-      inactiveThreadsEnabled: true,
+      inactiveThreadsEnabled: false,
       inactiveAfterHours: 6,
       showRunningChildrenWhenCollapsed: true,
       autoSettleInactive: false,

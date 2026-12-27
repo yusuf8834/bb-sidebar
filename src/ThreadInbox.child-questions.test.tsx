@@ -60,7 +60,7 @@ describe("a child waiting on the user", () => {
       ],
       projects,
       rpc: {
-        getSidebarSettings: () => defaultSidebarSettings,
+        getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: true }),
       },
     });
 
@@ -86,7 +86,12 @@ describe("a child waiting on the user", () => {
         thread({ id: "quiet", title: "Old quiet" }),
       ],
       rpc: {
-        getSidebarSettings: () => ({ ...defaultSidebarSettings, workingShelf: true, keepUnreadThreadsActive: false }),
+        getSidebarSettings: () => ({
+          ...defaultSidebarSettings,
+          inactiveThreadsEnabled: true,
+          workingShelf: true,
+          keepUnreadThreadsActive: false,
+        }),
       },
     });
     const inactive = await screen.findByRole("region", { name: "Inactive" });

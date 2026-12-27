@@ -84,7 +84,7 @@ export interface SidebarSettingsValues {
 export const DEFAULT_SIDEBAR_SETTINGS: SidebarSettingsValues = {
   settleAnimation: "random",
   snoozePresets: DEFAULT_SNOOZE_PRESET_CONFIG,
-  inactiveThreadsEnabled: true,
+  inactiveThreadsEnabled: false,
   inactiveAfterHours: DEFAULT_INACTIVE_AFTER_HOURS,
   keepUnreadThreadsActive: true,
   showRunningChildrenWhenCollapsed: true,
