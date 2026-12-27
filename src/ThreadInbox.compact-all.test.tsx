@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { renderReadyInbox, defaultSidebarSettings, thread, loadInboxApp } from "./test-inbox";
+import { renderReadyInbox, defaultSidebarSettings, thread, loadInboxApp, SETTLED_NOTHING } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -12,7 +12,7 @@ const folded = (title: string) => card(title).classList.contains("h-8");
 function renderCompactAll(
   threads: PluginSidebarThread[],
   { rows = [], ...settings }: { rows?: unknown[]; keepPinnedThreadsFull?: boolean; keepWokeThreadsFull?: boolean } = {},
-  acknowledgeWake?: (threadId: string) => void,
+  on: { acknowledgeWake?: (threadId: string) => void; settle?: (threadId: string) => void } = {},
 ) {
   return renderReadyInbox({
     threads,
@@ -27,8 +27,12 @@ function renderCompactAll(
       }),
       listLifecycle: () => ({ rows }),
       acknowledgeWake: (input) => {
-        acknowledgeWake?.((input as { threadId: string }).threadId);
+        on.acknowledgeWake?.((input as { threadId: string }).threadId);
         return { ok: true };
+      },
+      settle: (input) => {
+        on.settle?.((input as { threadId: string }).threadId);
+        return { ok: true, revision: "settle-revision", reclaim: SETTLED_NOTHING };
       },
     },
   });
@@ -78,6 +82,40 @@ describe("Compact all threads", () => {
     expect(screen.queryByText("Child work")).toBeNull();
   });
 
+  it("swaps the provider icon for Settle on rows that can settle", async () => {
+    const settled: string[] = [];
+    renderCompactAll(
+      [
+        thread({ id: "idle", title: "Idle work" }),
+        thread({ id: "busy", title: "Busy work", indicator: "runtime", indicatorLabel: "Working" }),
+        thread({ id: "asking", title: "Asking work", indicator: "waiting-for-input", hasPendingInteraction: true }),
+      ],
+      {},
+      { settle: (threadId) => settled.push(threadId) },
+    );
+    await screen.findByRole("link", { name: "Idle work" });
+    await waitFor(() => expect(folded("Idle work")).toBe(true));
+    for (const title of ["Busy work", "Asking work"]) {
+      expect(within(card(title)).queryByRole("button", { name: "Settle thread" })).toBeNull();
+      expect(card(title).querySelector("[data-settle-swap]")).toBeNull();
+    }
+    const button = within(card("Idle work")).getByRole("button", { name: "Settle thread" });
+    const [icon, action] = Array.from(button.closest("[data-settle-swap]")!.children) as HTMLElement[];
+    // settle-button.css finds both by this order and nesting.
+    expect(within(icon).getByRole("img")).toBeDefined();
+    expect(button.parentElement).toBe(action);
+    expect(icon.className).toContain("[@media(hover:hover)]:group-hover/card:opacity-0");
+    // At rest the unseen button leaves clicks to the row's link.
+    expect(action.classList.contains("pointer-events-none")).toBe(true);
+    expect(action.classList.contains("opacity-0")).toBe(true);
+    expect(action.className).toContain("group-hover/card:pointer-events-auto");
+    expect(action.className).toContain("has-[:focus-visible]:opacity-100");
+    // Touch has no hover: the button sits beside the icon.
+    expect(action.className).toContain("[@media(hover:none)]:static");
+    fireEvent.click(button);
+    await waitFor(() => expect(settled).toEqual(["idle"]));
+  });
+
   it.each([false, true])("keeps pinned threads full only when asked (%s)", async (keepPinnedThreadsFull) => {
     renderCompactAll(
       [
@@ -111,7 +149,7 @@ describe("Compact all threads", () => {
           },
         ],
       },
-      (threadId) => acknowledged.push(threadId),
+      { acknowledgeWake: (threadId) => acknowledged.push(threadId) },
     );
     const marker = await screen.findByRole("button", { name: "Dismiss Woke marker" });
     await waitFor(() => expect(folded("Other")).toBe(true));
