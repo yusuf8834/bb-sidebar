@@ -11,7 +11,7 @@ import {
 } from "./test-inbox";
 import { LIFECYCLE_TAG } from "./rpc-tags";
 
-await loadInboxApp();
+await loadInboxApp({ cachedLifecycle: false });
 
 const environment = (id: string): PluginSidebarThread["environment"] => ({
   id,

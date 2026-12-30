@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Opening the sidebar with hundreds of settled threads is faster. When the saved list is missing or may be incomplete, the sidebar waits for thread states before drawing Active.
+
 ## [0.3.30] - 2026-12-27
 
 ### Changed

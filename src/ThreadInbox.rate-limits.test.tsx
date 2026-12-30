@@ -15,7 +15,7 @@ import {
 import { deferred } from "./test-fixtures";
 import { RATE_LIMITS_CHANNEL } from "./realtime-channels";
 
-await loadInboxApp();
+await loadInboxApp({ cachedLifecycle: false });
 beforeEach(() => vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-26T19:49:00Z")));
 afterEach(() => vi.restoreAllMocks());
 

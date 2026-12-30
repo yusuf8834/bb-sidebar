@@ -6,14 +6,17 @@ import { useSidebarRead } from "./bb-sdk";
 import type { ThreadLifecycleRow } from "./lifecycle";
 import { createCachedRpcState } from "./lib/cached-rpc-state";
 import { lifecycleRowsCodec } from "./lib/lifecycle-cache-codec";
+import { MAX_CACHED_LIFECYCLE_ROWS } from "./lib/safe-storage";
 
 export interface LifecycleRows {
   rows: ReadonlyMap<string, ThreadLifecycleRow>;
   /**
-   * Whether the rows came from the server or its cache. Until then every
-   * thread resolves as Active, so work that skips settled threads waits.
+   * Whether we have a complete answer. Recurring work needs it to skip
+   * settled threads, even when a failed read lets the list fall back.
    */
   loaded: boolean;
+  /** Wait before showing the list only until the first answer or failure. */
+  pending: boolean;
   refresh(): Promise<void>;
 }
 
@@ -35,13 +38,19 @@ const UNLOADED_RETRY_MS = 30_000;
 export function useLifecycleRows(): LifecycleRows {
   const rpc = useRpc<typeof bbSidebarRpcContract>();
   const [saved] = useState(() => lifecycleCache.read(rpc));
-  const { data, refresh } = useSidebarRead("listLifecycle");
+  const { data, error, refresh } = useSidebarRead("listLifecycle");
   const fresh = useMemo(() => (data ? new Map(data.rows.map((row) => [row.threadId, row] as const)) : null), [data]);
   useEffect(() => {
     if (fresh) lifecycleCache.write(rpc, fresh);
   }, [fresh, rpc]);
   const rows = fresh ?? saved ?? NO_ROWS;
-  const loaded = fresh !== null || saved !== null;
+  // At the storage limit the cache may omit older settled rows. A larger
+  // in-memory answer from this client has never been pruned.
+  const loaded = fresh !== null || (saved !== null && saved.size !== MAX_CACHED_LIFECYCLE_ROWS);
+  // A retry clears the error. Keep the fallback list visible while it runs.
+  const [failed, setFailed] = useState(false);
+  if (!loaded && error && !failed) setFailed(true);
+  const pending = !loaded && !failed;
 
   // One policy pass per mounted sidebar gives a freshly opened client current
   // state immediately. The backend coalesces concurrent clients and does the
@@ -66,5 +75,5 @@ export function useLifecycleRows(): LifecycleRows {
     return () => window.clearInterval(timer);
   }, [refresh, loaded]);
 
-  return useMemo(() => ({ rows, loaded, refresh }), [rows, loaded, refresh]);
+  return useMemo(() => ({ rows, loaded, pending, refresh }), [rows, loaded, pending, refresh]);
 }
