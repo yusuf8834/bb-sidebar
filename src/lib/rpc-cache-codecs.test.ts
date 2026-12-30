@@ -71,6 +71,7 @@ describe("settings cache codec", () => {
         childIconStyle: 42,
         compactWorkingThreads: "true",
         compactProjectIconOnly: "true",
+        compactPinnedThreads: "true",
         workingShelf: 1,
         projectColorDisplay: "unknown",
       }),
@@ -99,6 +100,13 @@ describe("settings cache codec", () => {
     expect(decodeSettingsCache({ ...oldSettings, keepUnreadThreadsActive: false })?.keepUnreadThreadsActive).toBe(
       false,
     );
+  });
+  it("retains the compact pinned threads preference", () => {
+    expect(decodeSettingsCache(oldSettings)?.compactPinnedThreads).toBe(false);
+    expect(decodeSettingsCache({ ...oldSettings, compactPinnedThreads: true })).toEqual({
+      ...oldDecoded,
+      compactPinnedThreads: true,
+    });
   });
   it("retains the icon-only project preference", () => {
     expect(decodeSettingsCache({ ...oldSettings, compactProjectIconOnly: true })).toEqual({

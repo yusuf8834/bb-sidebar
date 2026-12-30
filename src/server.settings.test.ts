@@ -210,6 +210,7 @@ it("writes only JSON and keeps historical columns unchanged across reloads", asy
     inactiveAfterHours: 18,
     workingShelf: true,
     compactProjectIconOnly: true,
+    compactPinnedThreads: true,
   };
   await expect(harness.behavior.callRpc("updateSidebarSettings", next)).resolves.toEqual(next);
   const { settings_json: storedJson, ...afterColumns } = db.prepare("SELECT * FROM sidebar_settings").get() as Record<
@@ -238,6 +239,7 @@ it("defaults missing and invalid JSON fields without losing valid settings", asy
       autoSettleAfterDays: -1,
       childSortField: "invalid",
       compactProjectIconOnly: "true",
+      compactPinnedThreads: "true",
       projectColorDisplay: "invalid",
       removedSetting: true,
     }),

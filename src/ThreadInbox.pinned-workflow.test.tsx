@@ -13,9 +13,9 @@ const badgeLabel = (name: string, text: string) =>
 const workflowIcon = '[data-icon="Workflow"]';
 const workflowLink = (name: string, description: string) => screen.getByRole("link", { name, description });
 
-it.each(["full", "compact-all"])(
+it.each(["full", "compact-pinned", "compact-all"] as const)(
   "refreshes the pinned workflow badge independently of the row status (%s)",
-  async (threadDisplay) => {
+  async (mode) => {
     const running = { runs: [{ status: "running", currentPhase: "Probe" }] };
     const idleRuns = vi.fn<() => unknown>(() => ({ runs: [{ status: "queued", currentPhase: null }] }));
     const childRuns = vi.fn<() => unknown>(() => ({ runs: [{ status: "running", currentPhase: "Demo" }] }));
@@ -34,13 +34,18 @@ it.each(["full", "compact-all"])(
         thread({ id: "active", title: "Unpinned origin" }),
       ],
       rpc: {
-        getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false, threadDisplay }),
+        getSidebarSettings: () => ({
+          ...defaultSidebarSettings,
+          inactiveThreadsEnabled: false,
+          threadDisplay: mode === "compact-pinned" ? "full" : mode,
+          compactPinnedThreads: mode === "compact-pinned",
+        }),
         workflowActiveRuns,
       },
     });
 
     await waitFor(() => {
-      expect(card("Idle origin").classList.contains("h-8")).toBe(threadDisplay === "compact-all");
+      expect(card("Idle origin").classList.contains("h-8")).toBe(mode !== "full");
       expect(badgeLabel("Idle origin", "Workflow queued for Idle origin")).toBeDefined();
       expect(workflowLink("Idle origin", "Workflow queued for Idle origin")).toBeDefined();
       expect(badge("Idle origin").querySelector(workflowIcon)).not.toBeNull();

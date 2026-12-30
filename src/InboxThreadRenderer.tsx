@@ -81,9 +81,9 @@ const InboxThread = memo(function InboxThread({
       }
       compactWhenWorking={compact || settings.threadDisplay === "compact-working"}
       compactAlways={
-        settings.threadDisplay === "compact-all" &&
-        !(shelf === "pinned" && settings.keepPinnedThreadsFull) &&
-        !(isWoke && settings.keepWokeThreadsFull)
+        settings.threadDisplay === "compact-all"
+          ? !(shelf === "pinned" && settings.keepPinnedThreadsFull) && !(isWoke && settings.keepWokeThreadsFull)
+          : shelf === "pinned" && settings.compactPinnedThreads
       }
     />
   );

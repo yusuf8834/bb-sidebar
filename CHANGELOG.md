@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Compact pinned threads** — Show pinned threads on one line without compacting every Active thread, under **Settings → BB Sidebar → Appearance → Thread display**.
+
 ## [0.3.30] - 2026-12-27
 
 ### Changed

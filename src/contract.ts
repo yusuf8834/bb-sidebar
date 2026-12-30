@@ -193,6 +193,7 @@ export const sidebarSettingsSchema = z
     childIconStyle: z.enum(CHILD_THREAD_ICON_STYLES),
     threadDisplay: z.enum(THREAD_DISPLAYS),
     compactProjectIconOnly: z.boolean(),
+    compactPinnedThreads: z.boolean(),
     keepPinnedThreadsFull: z.boolean(),
     keepWokeThreadsFull: z.boolean(),
     compactWorkingThreads: z.boolean(),

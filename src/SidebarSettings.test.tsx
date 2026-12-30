@@ -373,3 +373,44 @@ it("keeps the compact project-name switch with the Working shelf when full cards
   fireEvent.click(working);
   expect(appearance.getByRole("switch", names)).toBe(shared);
 });
+
+it("offers compact pinned threads for full and compact-working views without duplicating project names", async () => {
+  const { store, writes } = renderSettings();
+  const compactPinned = await screen.findByRole("switch", { name: "Compact pinned threads" });
+  const shelves = within(screen.getByRole("region", { name: "Shelves" }));
+  const appearance = within(screen.getByRole("region", { name: "Appearance" }));
+  const names = { name: "Hide project names in compact cards" };
+
+  expect(compactPinned.getAttribute("aria-checked")).toBe("false");
+  expect(screen.queryByRole("switch", names)).toBeNull();
+
+  fireEvent.click(compactPinned);
+  expect(appearance.getByRole("switch", names)).toBeTruthy();
+  await waitFor(() => expect(writes).toEqual([{ compactPinnedThreads: true }]));
+  expect(store.settings.compactPinnedThreads).toBe(true);
+
+  const working = shelves.getByRole("switch", { name: "Working shelf" });
+  fireEvent.click(working);
+  expect(shelves.queryByRole("switch", names)).toBeNull();
+  fireEvent.click(appearance.getByRole("switch", names));
+  await waitFor(() =>
+    expect(writes).toEqual([{ compactPinnedThreads: true }, { workingShelf: true, compactProjectIconOnly: true }]),
+  );
+  await waitFor(() => expect(appearance.getByRole("status").textContent).toBe("Saved"));
+  expect(shelves.getByRole("status").textContent).toBe("");
+
+  fireEvent.click(compactPinned);
+  expect(appearance.queryByRole("switch", names)).toBeNull();
+  expect(shelves.getByRole("switch", names).getAttribute("aria-checked")).toBe("true");
+
+  const picker = appearance.getByRole("combobox", { name: "Thread display" });
+  fireEvent.keyDown(picker, { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "Compact working threads" }));
+  expect(appearance.getByRole("switch", { name: "Compact pinned threads" })).toBeTruthy();
+  expect(appearance.queryByRole("switch", { name: "Keep pinned threads full" })).toBeNull();
+
+  fireEvent.keyDown(picker, { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "Compact all threads" }));
+  expect(appearance.queryByRole("switch", { name: "Compact pinned threads" })).toBeNull();
+  expect(appearance.getByRole("switch", { name: "Keep pinned threads full" })).toBeTruthy();
+});
