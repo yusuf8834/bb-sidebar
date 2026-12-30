@@ -42,6 +42,7 @@ import { useWorkingForDisplay } from "./StatusSlot";
 import { useScrollFade } from "./useScrollFade";
 import { useSettleSlot } from "./useSettleSlot";
 import { useShelveActions } from "./useShelveActions";
+import { useMovePreview } from "./useMovePreview";
 import { ThreadCommands } from "./ThreadCommands";
 import { usePersistedPreference } from "./lib/use-persisted-preference";
 import { activeViewCodec, childExpansionCodec, shelfExpansionCodec } from "./lib/inbox-preference-codecs";
@@ -196,6 +197,7 @@ function ThreadInboxContent({
   const { activeListThreadId, pinnedBase, inboxBase, workingBase, inactiveBase, allPinnedBase, allInboxBase } = shelves;
 
   const pinnedReorder = usePinnedReorder(allPinnedBase, nests.pinOrder);
+  const previewMove = useMovePreview(nests, pinnedReorder.ids);
   const inboxReorder = useInboxReorder(allInboxBase);
   // A "unit" drag moves whole project-view units, so its ids are unit keys
   // rather than thread ids.
@@ -398,6 +400,7 @@ function ThreadInboxContent({
     now,
     onNavigate,
     parkThread,
+    previewMove,
     reserveSettleSlot,
     settleThread,
     snoozeThread,

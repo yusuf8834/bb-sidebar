@@ -25,6 +25,8 @@ interface PendingNest {
   priorShelf?: string;
   pinSortKey?: string;
   saved?: boolean;
+  /** Chosen in the row's menu, which leaves the thread's shelf and pin to bb. */
+  fromMenu?: boolean;
 }
 
 // The host snapshot can arrive before or after the RPC response. Project
@@ -55,6 +57,14 @@ export function usePendingNests(threads: readonly PluginSidebarThread[], rows: L
         threads.some((t) => {
           if (t.id !== move.id) return false;
           if (t.parentThreadId !== move.to) return move.from.includes(t.parentThreadId);
+          if (move.fromMenu) {
+            if (!move.pinnedThreadIds) return false;
+            // The pin, its sort key and the cleared shelf each arrive on their own.
+            const row = rows.get(t.id);
+            const shelved = row && (row.settledAt !== null || row.parkedAt != null || row.snoozedUntil !== null);
+            const sameShelf = shelved && JSON.stringify(row) === move.priorShelf;
+            return !move.saved || !t.isPinned || t.pinSortKey == null || !!sameShelf;
+          }
           // The parent can change before the lifecycle invalidation arrives.
           if (move.to === null && !move.pinnedThreadIds)
             return !move.saved || JSON.stringify(rows.get(t.id)) === move.priorShelf;
@@ -82,6 +92,7 @@ export function usePendingNests(threads: readonly PluginSidebarThread[], rows: L
                 (row.from.includes(thread.parentThreadId) || (row.pinnedThreadIds && thread.parentThreadId === null)),
             );
             if (move?.pinnedThreadIds) return { ...thread, parentThreadId: null, isPinned: true };
+            if (move?.fromMenu && move.to === null) return { ...thread, parentThreadId: null };
             return move
               ? { ...thread, parentThreadId: move.to, isPinned: false, pinnedAt: null, pinSortKey: null }
               : thread;
@@ -91,7 +102,13 @@ export function usePendingNests(threads: readonly PluginSidebarThread[], rows: L
   );
   return {
     projected,
-    returningIds: useMemo(() => new Set(pending.filter((move) => move.to === null).map((move) => move.id)), [pending]),
+    returningIds: useMemo(
+      () =>
+        new Set(
+          pending.filter((move) => move.to === null && (!move.fromMenu || move.pinnedThreadIds)).map((move) => move.id),
+        ),
+      [pending],
+    ),
     begin,
     clear,
     saved,

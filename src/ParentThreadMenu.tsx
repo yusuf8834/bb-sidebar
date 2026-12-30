@@ -8,11 +8,13 @@ import { Icon } from "./components/Icon";
 import { threadDisplayTitle } from "./inbox";
 import { usePortalScopeProps } from "./lib/portal-scope";
 import { parentCandidates } from "./parent-threads";
+import { useMovePreviewAction } from "./InboxContext";
 
 export function ParentThreadMenu({ thread }: { thread: PluginSidebarThread }) {
   const { projects, threads } = useSidebarThreads();
   const rpc = useRpc<typeof bbSidebarRpcContract>();
   const portalScope = usePortalScopeProps();
+  const previewMove = useMovePreviewAction();
   const [open, setOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -54,8 +56,10 @@ export function ParentThreadMenu({ thread }: { thread: PluginSidebarThread }) {
     if (inFlight.current || parentThreadId === thread.parentThreadId) return;
     inFlight.current = true;
     setSaving(true);
+    const preview = previewMove?.(thread, { parentThreadId });
     try {
       const result = await rpc.call("setThreadParent", { threadId: thread.id, parentThreadId });
+      preview?.saved();
       if (result.unpinFailed) {
         toast.error("Parent updated, but unpinning could not be confirmed", {
           description: "If the thread is still pinned, choose Unpin manually.",
@@ -64,6 +68,7 @@ export function ParentThreadMenu({ thread }: { thread: PluginSidebarThread }) {
         toast.success(parentThreadId === null ? "Parent removed" : "Parent updated");
       }
     } catch (error) {
+      preview?.cancel();
       toast.error("Could not update parent", { description: errorDetail(error) });
     } finally {
       inFlight.current = false;

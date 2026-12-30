@@ -22,6 +22,7 @@ import { ChildThreadDisplayContext, type ChildThreadDisplay } from "./ChildThrea
 import { OpenPortsProvider, type PortScanScope } from "./OpenPorts";
 import type { ActiveView } from "./inbox-layout";
 import type { useRenamingShelfLocks } from "./useRenamingShelfLocks";
+import type { PreviewMove } from "./useMovePreview";
 import { DragReparentProvider, type DragReparentContextValue } from "./DragReparentContext";
 
 interface InboxContextInputs {
@@ -39,6 +40,7 @@ interface InboxContextInputs {
   onNavigate: () => void;
   reserveSettleSlot: (threadId: string, until: AbortSignal) => void;
   parkThread: (thread: PluginSidebarThread) => void;
+  previewMove: PreviewMove;
   settleThread: (thread: PluginSidebarThread, animation?: SettleAnimation) => Promise<boolean>;
   snoozeThread: (thread: PluginSidebarThread, until: number) => void;
   toggleChildExpansion: (threadId: string) => void;
@@ -66,6 +68,7 @@ export function useInboxContextValues({
   onNavigate,
   reserveSettleSlot,
   parkThread,
+  previewMove,
   settleThread,
   snoozeThread,
   toggleChildExpansion,
@@ -105,6 +108,7 @@ export function useInboxContextValues({
       onNavigate,
       reserveSettleSlot,
       parkThread,
+      previewMove,
       settleThread,
       snoozeThread,
       toggleChildExpansion,
@@ -120,6 +124,7 @@ export function useInboxContextValues({
       onNavigate,
       reserveSettleSlot,
       parkThread,
+      previewMove,
       settleThread,
       snoozeThread,
       toggleChildExpansion,
@@ -205,6 +210,11 @@ export function useInboxChildrenByParent() {
 
 export function useInboxActions() {
   return useRequiredContext(InboxActionsContext);
+}
+
+/** Moves a row before the server confirms it; null for a menu outside the inbox. */
+export function useMovePreviewAction() {
+  return useContext(InboxActionsContext)?.previewMove ?? null;
 }
 
 export function useInboxActivity() {

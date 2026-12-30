@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Improved
+
+- **Pin and Parent respond right away** — Choosing **Pin** or a **Parent** from a thread's menu moves the row when you click. If the change fails, the row goes back with the usual message.
+
 ## [0.3.30] - 2026-12-27
 
 ### Changed
