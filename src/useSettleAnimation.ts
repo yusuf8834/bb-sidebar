@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { useInboxEnvironment, useInboxActions } from "./InboxContext";
 import { threadDisplayTitle } from "./inbox";
@@ -12,10 +12,17 @@ export function pickAnimation(choice: SettleChoice) {
 }
 
 export function useSettleAnimation(thread: PluginSidebarThread, row: RefObject<HTMLElement | null>) {
-  const { sidebarSettings, projectNameById } = useInboxEnvironment();
+  const { sidebarSettings, projectNameById, lifecycle } = useInboxEnvironment();
   const { settleThread, reserveSettleSlot } = useInboxActions();
   const pending = useRef(false);
+  const exit = useRef<ReturnType<typeof prepareAnimation>>(undefined);
   const [height, setHeight] = useState<number>();
+  // The RPC answers only after it has released the thread's resources, which a
+  // slow host can hold up. The saved shelf move confirms the settle sooner.
+  const isSettled = lifecycle.shelfFor(thread) === "settled";
+  useEffect(() => {
+    if (isSettled) exit.current?.confirm();
+  }, [isSettled]);
   async function startSettle() {
     if (pending.current) return;
     const card = row.current?.querySelector<HTMLElement>("[data-parent-card]");
@@ -30,23 +37,30 @@ export function useSettleAnimation(thread: PluginSidebarThread, row: RefObject<H
             thread.environment?.branchName ?? "",
           )
         : undefined;
-    // The lifecycle invalidation can beat the RPC response. Reserve the
-    // original position now, but leave the card intact until success.
-    const slotHeight = animation ? row.current?.getBoundingClientRect().height : undefined;
-    if (animation) reserveSettleSlot(thread.id, animation.slot);
+    const focused = row.current?.contains(document.activeElement) ? document.activeElement : null;
+    exit.current = animation;
+    if (animation) {
+      // Answer the click now. The hidden row holds its original position, and
+      // returns if the settle fails.
+      reserveSettleSlot(thread.id, animation.slot);
+      setHeight(row.current?.getBoundingClientRect().height);
+      animation.slot.addEventListener("abort", () => setHeight(undefined), { once: true });
+      animation.play();
+    }
     pending.current = true;
     let settled = false;
     try {
       settled = await settleThread(thread, animation && { cancel: animation.cancel, random: choice === "random" });
     } finally {
       pending.current = false;
-      if (!settled) animation?.cancel();
-    }
-    if (settled && animation && !animation.slot.aborted) {
-      if (!row.current?.isConnected) return animation.cancel();
-      setHeight(slotHeight);
-      animation.slot.addEventListener("abort", () => setHeight(undefined), { once: true });
-      animation.play();
+      if (settled) animation?.confirm();
+      else if (animation) {
+        animation.cancel();
+        // Hiding the row dropped its focus. Give it back once the row renders.
+        requestAnimationFrame(() => {
+          if (focused instanceof HTMLElement && document.activeElement === document.body) focused.focus();
+        });
+      }
     }
   }
   const slotProps =

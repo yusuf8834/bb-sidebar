@@ -2,7 +2,7 @@
  * Settle. While hovered the check lifts and tilts and three sparkles spring
  * in and shimmer. A click pops the check, throws the sparkles off, sweeps the
  * row green from the button, passes a glint across it and dims the text; the
- * animation runs on a visual copy after the settle succeeds.
+ * animation runs on a visual copy from the click, while the settle is saved.
  */
 
 .bb-sidebar-settle {
