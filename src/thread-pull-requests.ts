@@ -13,20 +13,51 @@ import type { ThreadPullRequest } from "./contract";
 // bb rejects event pages larger than 100.
 const EVENT_PAGE_SIZE = 100;
 const OPEN_STATUS_TTL_MS = 60_000;
+// Change the prefix when `createdPullRequestUrls` learns to find more, so
+// threads scanned before that are read again from the start.
+const SCAN_KEY_PREFIX = "pull-request-scan:v1:";
+
+interface Scan {
+  afterSeq: number | null;
+  urls: string[];
+}
+
+function storedScan(value: unknown): Scan | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const { afterSeq, urls } = value as Partial<Record<keyof Scan, unknown>>;
+  if (typeof afterSeq !== "number" || !Array.isArray(urls)) return undefined;
+  return { afterSeq, urls: urls.filter((url) => typeof url === "string") };
+}
 
 export function createThreadPullRequests(bb: BbPluginApi) {
   const host = bb.hosts.experimental_client({ contract: portScanContract });
   const controller = new AbortController();
   bb.onDispose(() => controller.abort());
   // Event logs only grow, so each thread is scanned once and then from its
-  // last seen sequence.
-  const scans = new Map<string, { afterSeq: number | null; urls: string[] }>();
+  // last seen sequence. A long thread's log runs to many megabytes, so that
+  // place is stored too: a restart must not read every log again.
+  const scans = new Map<string, Scan>();
   const pendingScans = new Map<string, Promise<string[]>>();
   // Merged and closed PRs never change; open ones are rechecked after a minute.
   const statuses = new Map<string, { value: ThreadPullRequest; expiresAt: number }>();
 
-  async function scan(threadId: string) {
-    const previous = scans.get(threadId) ?? { afterSeq: null, urls: [] };
+  async function readStoredScan(threadId: string) {
+    try {
+      return storedScan(await bb.storage.kv.get(SCAN_KEY_PREFIX + threadId));
+    } catch {
+      return undefined; // Reading the log from the start still works.
+    }
+  }
+
+  function storeScan(threadId: string, scan: Scan | null) {
+    const key = SCAN_KEY_PREFIX + threadId;
+    void (scan ? bb.storage.kv.set(key, scan) : bb.storage.kv.delete(key)).catch((error: unknown) => {
+      bb.log.debug(`Could not store the pull request scan of ${threadId}: ${String(error)}`);
+    });
+  }
+
+  async function scan(threadId: string): Promise<Scan> {
+    const previous = scans.get(threadId) ?? (await readStoredScan(threadId)) ?? { afterSeq: null, urls: [] };
     const urls = new Set(previous.urls);
     let afterSeq = previous.afterSeq;
     for (;;) {
@@ -51,7 +82,10 @@ export function createThreadPullRequests(bb: BbPluginApi) {
     // forgetThread drops a pending scan, so only the current one may write.
     const pending: Promise<string[]> = scan(threadId)
       .then((next) => {
-        if (pendingScans.get(threadId) === pending) scans.set(threadId, next);
+        if (pendingScans.get(threadId) === pending) {
+          if (next.afterSeq !== null && next.afterSeq !== scans.get(threadId)?.afterSeq) storeScan(threadId, next);
+          scans.set(threadId, next);
+        }
         return next.urls;
       })
       .finally(() => {
@@ -93,6 +127,7 @@ export function createThreadPullRequests(bb: BbPluginApi) {
     forgetThread(threadId: string) {
       scans.delete(threadId);
       pendingScans.delete(threadId);
+      storeScan(threadId, null);
       const referenced = new Set([...scans.values()].flatMap((entry) => entry.urls));
       for (const url of statuses.keys()) if (!referenced.has(url)) statuses.delete(url);
     },
