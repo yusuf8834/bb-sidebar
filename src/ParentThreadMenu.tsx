@@ -8,13 +8,13 @@ import { Icon } from "./components/Icon";
 import { threadDisplayTitle } from "./inbox";
 import { usePortalScopeProps } from "./lib/portal-scope";
 import { parentCandidates } from "./parent-threads";
-import { useMovePreviewAction } from "./InboxContext";
+import { useMovePreviewActions } from "./InboxContext";
 
 export function ParentThreadMenu({ thread }: { thread: PluginSidebarThread }) {
   const { projects, threads } = useSidebarThreads();
   const rpc = useRpc<typeof bbSidebarRpcContract>();
   const portalScope = usePortalScopeProps();
-  const previewMove = useMovePreviewAction();
+  const { previewMove } = useMovePreviewActions();
   const [open, setOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");

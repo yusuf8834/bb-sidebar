@@ -1,36 +1,60 @@
 import { useCallback, useRef } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import type { usePendingNests } from "./useThreadDragReparent";
-
-export interface MovePreview {
-  /** The server has the move; the row stays put until bb's own update shows it. */
-  saved(): void;
-  /** The move failed; the row returns to where it was. */
-  cancel(): void;
-}
+import type { PendingMove, usePendingNests } from "./useThreadDragReparent";
 
 export type PreviewMove = (
   thread: PluginSidebarThread,
   move: { pin: true } | { parentThreadId: string | null },
-) => MovePreview;
+) => PendingMove;
+
+export type UnpinThread = (threadId: string, unpin: () => unknown) => Promise<void>;
 
 /** Shows a move chosen in a row's menu at once, the way a drop does. */
 export function useMovePreview(
-  { begin, clear, saved }: ReturnType<typeof usePendingNests>,
+  { begin }: ReturnType<typeof usePendingNests>,
   pinnedIds: readonly string[],
-): PreviewMove {
+): { previewMove: PreviewMove; unpinThread: UnpinThread } {
   const latestPinnedIds = useRef(pinnedIds);
   latestPinnedIds.current = pinnedIds;
-  return useCallback(
+  const pins = useRef(new Map<string, { answered: Promise<void>; cancel: () => void }>());
+
+  const previewMove = useCallback<PreviewMove>(
     (thread, move) => {
       const { id } = thread;
-      const to = "pin" in move ? null : move.parentThreadId;
+      const from = [thread.parentThreadId];
+      if (!("pin" in move)) return begin({ id, from, to: move.parentThreadId, fromMenu: true });
       // bb puts a new pin above the others.
-      const pinnedThreadIds =
-        "pin" in move ? [id, ...latestPinnedIds.current.filter((pinnedId) => pinnedId !== id)] : undefined;
-      begin({ id, from: [thread.parentThreadId], to, pinnedThreadIds, fromMenu: true });
-      return { saved: () => saved(id, to), cancel: () => clear(id) };
+      const pinnedThreadIds = [id, ...latestPinnedIds.current.filter((pinnedId) => pinnedId !== id)];
+      const pending = begin({ id, from, to: null, pinnedThreadIds, fromMenu: true });
+      let answer!: () => void;
+      const answered = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      pins.current.set(id, { answered, cancel: pending.cancel });
+      return {
+        saved: () => {
+          pending.saved();
+          answer();
+        },
+        cancel: () => {
+          pending.cancel();
+          answer();
+        },
+      };
     },
-    [begin, clear, saved],
+    [begin],
   );
+
+  // The row offers Unpin while its pin is still being saved. Sent right away,
+  // the unpin could reach bb first and leave the thread pinned.
+  const unpinThread = useCallback<UnpinThread>(async (threadId, unpin) => {
+    const pin = pins.current.get(threadId);
+    if (!pin) return void (await unpin());
+    await pin.answered;
+    await unpin();
+    pin.cancel();
+    if (pins.current.get(threadId) === pin) pins.current.delete(threadId);
+  }, []);
+
+  return { previewMove, unpinThread };
 }

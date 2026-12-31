@@ -197,7 +197,7 @@ function ThreadInboxContent({
   const { activeListThreadId, pinnedBase, inboxBase, workingBase, inactiveBase, allPinnedBase, allInboxBase } = shelves;
 
   const pinnedReorder = usePinnedReorder(allPinnedBase, nests.pinOrder);
-  const previewMove = useMovePreview(nests, pinnedReorder.ids);
+  const { previewMove, unpinThread } = useMovePreview(nests, pinnedReorder.ids);
   const inboxReorder = useInboxReorder(allInboxBase);
   // A "unit" drag moves whole project-view units, so its ids are unit keys
   // rather than thread ids.
@@ -401,6 +401,7 @@ function ThreadInboxContent({
     onNavigate,
     parkThread,
     previewMove,
+    unpinThread,
     reserveSettleSlot,
     settleThread,
     snoozeThread,

@@ -51,6 +51,25 @@ describe("moves chosen in a row's menu", () => {
     expect(ids("Pinned")).toEqual(["new", "old"]);
   });
 
+  it.each(["menu", "button"])("unpins after the pin is saved when Unpin follows at once from the %s", async (from) => {
+    const saving = deferred<{ ok: boolean }>();
+    const view = renderReadyInbox({
+      threads: [thread({ id: "new", title: "New pin" })],
+      rpc: { pin: () => saving.promise },
+    });
+    const sent = () => view.sdkCalls.map(({ method }) => method).filter((method) => /pin$/i.test(method));
+    fireEvent.click(within(await openMenu("New pin")).getByRole("menuitem", { name: "Pin" }));
+    await waitFor(() => expect(ids("Pinned")).toEqual(["new"]));
+    if (from === "menu") fireEvent.click(within(await openMenu("New pin")).getByRole("menuitem", { name: "Unpin" }));
+    else fireEvent.click(await screen.findByRole("button", { name: "Unpin New pin" }));
+    // Sent now, the unpin could overtake the pin.
+    await act(async () => {});
+    expect(sent()).toEqual([]);
+    await act(async () => saving.resolve({ ok: true }));
+    await waitFor(() => expect(ids("Active")).toEqual(["new"]));
+    expect(sent()).toEqual(["threads.unpin"]);
+  });
+
   it("nests a thread under the chosen parent on click, and puts it back when that fails", async () => {
     const saving = deferred<{ ok: boolean }>();
     renderReadyInbox({
@@ -97,7 +116,7 @@ describe("holding a menu move until bb confirms it", () => {
     const view = renderHook(
       ({ threads, rows }: { threads: PluginSidebarThread[]; rows: Rows }) => {
         const nests = usePendingNests(threads, rows);
-        return { nests, previewMove: useMovePreview(nests, ["p"]) };
+        return { nests, ...useMovePreview(nests, ["p"]) };
       },
       { initialProps: { threads: [initial, thread({ id: "p", isPinned: true })], rows } },
     );
@@ -140,6 +159,36 @@ describe("holding a menu move until bb confirms it", () => {
     preview({ pin: true }).saved();
     host({ ...before, isPinned: true, pinnedAt: 5, pinSortKey: "A" }, row({ parkedAt: 900 }));
     expect(state().returning).toBe(false);
+  });
+
+  it("follows a thread unpinned again before the pin's answer came", () => {
+    const before = thread({ id: "a" });
+    const { host, preview, state } = mount(before, none);
+    const move = preview({ pin: true });
+    host({ ...before, isPinned: true, pinnedAt: 5, pinSortKey: "A" }, none);
+    expect(state().shown.isPinned).toBe(true);
+    host(before, none);
+    expect(state()).toMatchObject({ shown: { isPinned: false }, returning: false });
+    move.saved();
+    expect(state()).toMatchObject({ shown: { isPinned: false }, returning: false });
+  });
+
+  it("follows a thread settled before the pin's answer came", () => {
+    const before = thread({ id: "a" });
+    const { host, preview, state } = mount(before, none);
+    preview({ pin: true });
+    host(before, settled);
+    expect(state()).toMatchObject({ shown: { isPinned: false }, returning: false });
+  });
+
+  it("keeps a newer move when an older one fails", () => {
+    const { preview, state } = mount(thread({ id: "a" }), none);
+    const pin = preview({ pin: true });
+    const nest = preview({ parentThreadId: "p" });
+    pin.cancel();
+    expect(state().shown.parentThreadId).toBe("p");
+    nest.cancel();
+    expect(state().shown).toMatchObject({ parentThreadId: null, isPinned: false });
   });
 
   it("goes back at once when the pin fails, and after a while when bb never confirms it", () => {
