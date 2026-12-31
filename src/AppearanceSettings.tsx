@@ -51,24 +51,30 @@ export function AppearanceSettings({
         options={THREAD_DISPLAYS.map((key) => ({ key, ...displays[key] }))}
         onChange={(value) => update("threadDisplay", value)}
       >
-        {draft.threadDisplay !== "full" ? (
+        {draft.threadDisplay !== "compact-all" ? (
+          <SwitchRow
+            title="Compact pinned threads"
+            description="Always use one line. Children that need attention show only in the count badge."
+            checked={draft.compactPinnedThreads}
+            onChange={(checked) => update("compactPinnedThreads", checked)}
+          />
+        ) : null}
+        {draft.threadDisplay !== "full" || draft.compactPinnedThreads ? (
+          <CompactProjectNames draft={draft} update={update} />
+        ) : null}
+        {draft.threadDisplay === "compact-all" ? (
           <>
-            <CompactProjectNames draft={draft} update={update} />
-            {draft.threadDisplay === "compact-all" ? (
-              <>
-                <SwitchRow
-                  title="Keep pinned threads full"
-                  checked={draft.keepPinnedThreadsFull}
-                  onChange={(checked) => update("keepPinnedThreadsFull", checked)}
-                />
-                <SwitchRow
-                  title="Keep woken threads full"
-                  description="Until you open the thread or dismiss its Woke marker."
-                  checked={draft.keepWokeThreadsFull}
-                  onChange={(checked) => update("keepWokeThreadsFull", checked)}
-                />
-              </>
-            ) : null}
+            <SwitchRow
+              title="Keep pinned threads full"
+              checked={draft.keepPinnedThreadsFull}
+              onChange={(checked) => update("keepPinnedThreadsFull", checked)}
+            />
+            <SwitchRow
+              title="Keep woken threads full"
+              description="Until you open the thread or dismiss its Woke marker."
+              checked={draft.keepWokeThreadsFull}
+              onChange={(checked) => update("keepWokeThreadsFull", checked)}
+            />
           </>
         ) : null}
       </ChoiceDropdownSetting>

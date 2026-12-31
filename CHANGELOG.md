@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Compact pinned threads** — Show pinned threads on one line without compacting every Active thread, under **Settings → BB Sidebar → Appearance → Thread display**. [#117](https://github.com/yusuf8834/bb-sidebar/pull/117) by [@crispearson](https://github.com/crispearson)
+
 ### Improved
 
 - The first hover on a long thread after a restart no longer reads the thread's whole history again to find its pull requests. [#118](https://github.com/yusuf8834/bb-sidebar/pull/118) by [@jacobmichels](https://github.com/jacobmichels)

@@ -28,7 +28,7 @@ export function ShelfSettings({
         checked={draft.workingShelf}
         onChange={(checked) => update("workingShelf", checked)}
       >
-        {draft.workingShelf && draft.threadDisplay === "full" ? (
+        {draft.workingShelf && draft.threadDisplay === "full" && !draft.compactPinnedThreads ? (
           <CompactProjectNames draft={draft} update={update} />
         ) : null}
       </SwitchRow>

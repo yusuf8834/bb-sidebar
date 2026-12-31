@@ -63,6 +63,8 @@ export interface SidebarSettingsValues {
   threadDisplay: ThreadDisplay;
   /** Show only project icons on compact Active, Pinned, and Working cards. */
   compactProjectIconOnly: boolean;
+  /** With Full cards or Compact working threads: show pinned threads as one-line compact cards. */
+  compactPinnedThreads: boolean;
   /** With Compact all threads: keep pinned threads as full cards. */
   keepPinnedThreadsFull: boolean;
   /** With Compact all threads: keep threads that just woke as full cards. */
@@ -100,6 +102,7 @@ export const DEFAULT_SIDEBAR_SETTINGS: SidebarSettingsValues = {
   childIconStyle: "provider",
   threadDisplay: "full",
   compactProjectIconOnly: false,
+  compactPinnedThreads: false,
   keepPinnedThreadsFull: false,
   keepWokeThreadsFull: false,
   compactWorkingThreads: false,

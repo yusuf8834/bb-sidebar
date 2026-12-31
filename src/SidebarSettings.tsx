@@ -48,6 +48,7 @@ const SECTION_BY_SETTING: Record<keyof SidebarSettingsValues, string> = {
   childIconStyle: "Child threads",
   threadDisplay: "Appearance",
   compactProjectIconOnly: "Appearance",
+  compactPinnedThreads: "Appearance",
   keepPinnedThreadsFull: "Appearance",
   keepWokeThreadsFull: "Appearance",
   compactWorkingThreads: "Appearance",
@@ -176,7 +177,7 @@ export function SidebarSettings() {
         if (!lastKey) break;
         const sent = { ...draftRef.current };
         const section =
-          lastKey === "compactProjectIconOnly" && sent.threadDisplay === "full"
+          lastKey === "compactProjectIconOnly" && sent.threadDisplay === "full" && !sent.compactPinnedThreads
             ? "Shelves"
             : SECTION_BY_SETTING[lastKey];
         if (!isValidInactiveAfterHours(sent.inactiveAfterHours))

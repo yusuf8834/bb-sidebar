@@ -56,6 +56,7 @@ export function decodeSettingsCache(input: unknown): SidebarSettingsValues | nul
     settleAnimation: settleChoiceOf(value.settleAnimation),
     threadDisplay: threadDisplayOf(value),
     compactProjectIconOnly: value.compactProjectIconOnly === true,
+    compactPinnedThreads: value.compactPinnedThreads === true,
     keepPinnedThreadsFull: value.keepPinnedThreadsFull === true,
     keepWokeThreadsFull: value.keepWokeThreadsFull === true,
     // On by default, so a cache from before the setting keeps it on.

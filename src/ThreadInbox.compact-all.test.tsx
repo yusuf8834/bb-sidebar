@@ -11,7 +11,15 @@ const folded = (title: string) => card(title).classList.contains("h-8");
 
 function renderCompactAll(
   threads: PluginSidebarThread[],
-  { rows = [], ...settings }: { rows?: unknown[]; keepPinnedThreadsFull?: boolean; keepWokeThreadsFull?: boolean } = {},
+  {
+    rows = [],
+    ...settings
+  }: {
+    rows?: unknown[];
+    compactPinnedThreads?: boolean;
+    keepPinnedThreadsFull?: boolean;
+    keepWokeThreadsFull?: boolean;
+  } = {},
   on: { acknowledgeWake?: (threadId: string) => void; settle?: (threadId: string) => void } = {},
 ) {
   return renderReadyInbox({
@@ -157,6 +165,115 @@ describe("Compact all threads", () => {
     expect(card("Woke work").contains(marker)).toBe(true);
     fireEvent.click(marker);
     await waitFor(() => expect(acknowledged).toEqual(["woke"]));
+  });
+
+  it.each(["full", "compact-working"] as const)(
+    "shows pinned threads on one line when compactPinnedThreads is on (%s)",
+    async (threadDisplay) => {
+      const now = Date.now();
+      renderReadyInbox({
+        threads: [
+          thread({ id: "active-idle", title: "Active idle" }),
+          thread({ id: "active-busy", title: "Active busy", indicator: "runtime", indicatorLabel: "Working" }),
+          thread({ id: "pinned-idle", title: "Pinned idle", isPinned: true, pinnedAt: 1, pinSortKey: "a" }),
+          thread({
+            id: "pinned-busy",
+            title: "Pinned busy",
+            isPinned: true,
+            pinnedAt: 2,
+            pinSortKey: "b",
+            indicator: "runtime",
+            indicatorLabel: "Working",
+          }),
+          thread({
+            id: "pinned-asking",
+            title: "Pinned asking",
+            isPinned: true,
+            pinnedAt: 3,
+            pinSortKey: "c",
+            indicator: "waiting-for-input",
+            hasPendingInteraction: true,
+          }),
+          thread({
+            id: "pinned-unread",
+            title: "Pinned unread",
+            isPinned: true,
+            pinnedAt: 4,
+            pinSortKey: "d",
+            isUnread: true,
+          }),
+          thread({ id: "pinned-woke", title: "Pinned woke", isPinned: true, pinnedAt: 5, pinSortKey: "e" }),
+          thread({ id: "pinned-parent", title: "Pinned parent", isPinned: true, pinnedAt: 6, pinSortKey: "f" }),
+          thread({
+            id: "pinned-child",
+            title: "Pinned child",
+            parentThreadId: "pinned-parent",
+            indicator: "waiting-for-input",
+            hasPendingInteraction: true,
+          }),
+        ],
+        projects,
+        rpc: {
+          getSidebarSettings: () => ({
+            ...defaultSidebarSettings,
+            inactiveThreadsEnabled: false,
+            threadDisplay,
+            compactWorkingThreads: threadDisplay !== "full",
+            compactPinnedThreads: true,
+            compactProjectIconOnly: true,
+            showRunningChildrenWhenCollapsed: true,
+          }),
+          listLifecycle: () => ({
+            rows: [
+              {
+                threadId: "pinned-woke",
+                revision: "wake-revision",
+                settledAt: null,
+                snoozedUntil: now - 1,
+                snoozedAt: now - 60_000,
+              },
+            ],
+          }),
+        },
+      });
+      await screen.findByRole("link", { name: "Pinned idle" });
+      await waitFor(() => expect(folded("Pinned idle")).toBe(true));
+      for (const title of [
+        "Pinned idle",
+        "Pinned busy",
+        "Pinned asking",
+        "Pinned unread",
+        "Pinned woke",
+        "Pinned parent",
+      ]) {
+        expect(folded(title)).toBe(true);
+      }
+      expect(folded("Active idle")).toBe(false);
+      expect(folded("Active busy")).toBe(threadDisplay === "compact-working");
+      expect(within(card("Pinned idle")).getByRole("button", { name: "Unpin Pinned idle" })).toBeDefined();
+      expect(within(card("Pinned asking")).getByText(/Needs you|Waiting/)).toBeDefined();
+      expect(within(card("Pinned unread")).getByText("Pinned unread").className).toContain("font-medium");
+      expect(within(card("Pinned woke")).getByRole("button", { name: "Dismiss Woke marker" })).toBeDefined();
+      expect(
+        within(card("Pinned parent")).getByRole("button", { name: /1 child thread.*1 needs? you/i }),
+      ).toBeDefined();
+      expect(screen.queryByText("Pinned child")).toBeNull();
+      expect(within(card("Pinned idle")).getByText("bb").classList.contains("sr-only")).toBe(true);
+      expect(within(card("Active idle")).getByText("bb").classList.contains("sr-only")).toBe(false);
+    },
+  );
+
+  it("ignores compactPinnedThreads when Compact all keeps pinned threads full", async () => {
+    renderCompactAll(
+      [
+        thread({ id: "active", title: "Active work" }),
+        thread({ id: "pinned", title: "Pinned work", isPinned: true, pinnedAt: 1, pinSortKey: "a" }),
+      ],
+      { keepPinnedThreadsFull: true, compactPinnedThreads: true },
+    );
+    await screen.findByRole("link", { name: "Pinned work" });
+    await waitFor(() => expect(folded("Active work")).toBe(true));
+    expect(folded("Pinned work")).toBe(false);
   });
 
   // bb numbers compact cards and shelf rows too; each announces the key it shows.

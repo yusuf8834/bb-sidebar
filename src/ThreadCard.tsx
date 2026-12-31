@@ -83,7 +83,7 @@ export function ThreadCard({
   reorder?: ThreadReorderControls;
   /** Show threads with live work as a single line. */
   compactWhenWorking?: boolean;
-  /** Compact all threads: one line regardless of work, woke state included. */
+  /** Always one line regardless of work, woke state included. */
   compactAlways?: boolean;
   onRenamingChange?: (editing: boolean) => void;
 }) {
