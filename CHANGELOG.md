@@ -4,7 +4,15 @@
 
 ### Added
 
-- **Compact pinned threads** — Show pinned threads on one line without compacting every Active thread, under **Settings → BB Sidebar → Appearance → Thread display**.
+- **Compact pinned threads** — Show pinned threads on one line without compacting every Active thread, under **Settings → BB Sidebar → Appearance → Thread display**. [#117](https://github.com/yusuf8834/bb-sidebar/pull/117) by [@crispearson](https://github.com/crispearson)
+
+### Improved
+
+- The first hover on a long thread after a restart no longer reads the thread's whole history again to find its pull requests. [#118](https://github.com/yusuf8834/bb-sidebar/pull/118) by [@jacobmichels](https://github.com/jacobmichels)
+
+### Fixed
+
+- Opening the sidebar with hundreds of settled threads is faster. It draws right away from a saved list of up to 2,000 threads. When that list is missing or may be incomplete, the sidebar waits up to five seconds for thread states before drawing Active. [#116](https://github.com/yusuf8834/bb-sidebar/pull/116) by [@Kacep91](https://github.com/Kacep91)
 
 ## [0.3.30] - 2026-12-27
 

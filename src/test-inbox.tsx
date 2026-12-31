@@ -1,4 +1,4 @@
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { loadPluginApp } from "@get-bb/plugin-sdk/testing/app";
 import type { useSdk } from "@get-bb/plugin-sdk/app";
@@ -6,6 +6,7 @@ import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { renderSlot, type TestSlotOptions } from "./test-slot";
 import type { PluginSidebarThread, PluginSidebarThreadsState } from "@get-bb/plugin-sdk";
 import { deferred, sidebarThread } from "./test-fixtures";
+import { STORAGE_KEYS } from "./lib/storage-keys";
 import type { SidebarProvider } from "./ProviderGlyph";
 
 export { toastMocks } from "./test-toasts";
@@ -75,7 +76,10 @@ export let inbox: (typeof app.threadLists)[number];
 export let sidebarSettings: (typeof app.settingsSections)[number];
 let RowContextMenu: typeof RowContextMenuType;
 
-export async function loadInboxApp() {
+export async function loadInboxApp({ cachedLifecycle = true } = {}) {
+  // Most UI tests interact with a ready list on the first paint. Tests for the
+  // initial read start without this saved answer.
+  if (cachedLifecycle) beforeEach(() => localStorage.setItem(STORAGE_KEYS.lifecycle.key, "[]"));
   afterEach(resetInboxMocks);
   if (app) return;
   app = await loadPluginApp(() => import("../app"));

@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { inbox, thread, listProps, deferred, loadInboxApp } from "./test-inbox";
+import { MAX_CACHED_LIFECYCLE_ROWS } from "./lib/safe-storage";
 
-await loadInboxApp();
+await loadInboxApp({ cachedLifecycle: false });
 
 type Rows = { rows: Array<{ threadId: string; settledAt: number | null; snoozedUntil: null; snoozedAt: null }> };
 
@@ -39,6 +40,50 @@ describe("lifecycle rows through bb's query cache", () => {
     expect(activeTitles()).toEqual(["Work b"]);
   });
 
+  it.each(["missing", "at capacity"])("waits for lifecycle rows when the cache is %s", async (cache) => {
+    if (cache === "at capacity") {
+      const recent = Array.from({ length: MAX_CACHED_LIFECYCLE_ROWS }, (_, i) => settledRow(String(i)));
+      localStorage.setItem("bb-sidebar:lifecycle-cache:v1", JSON.stringify(recent));
+    }
+    const slow = deferred<Rows>();
+    renderSlot(inbox, listProps, {
+      sidebarThreads,
+      rpc: { evaluateAutoSettle: () => ({ changedThreadIds: [] }), listLifecycle: () => slow.promise },
+    });
+    expect(screen.queryByRole("region", { name: "Active" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Work a" })).toBeNull();
+    expect(await screen.findByText("Loading threads…")).toBeDefined();
+    await act(async () => slow.resolve({ rows: [settledRow("a")] }));
+    await waitFor(() => expect(activeTitles()).toEqual(["Work b"]));
+    expect(screen.getByRole("region", { name: "Settled" })).toBeDefined();
+  });
+
+  it("draws a saved list of 700 threads at once", () => {
+    const rows = [settledRow("a"), ...Array.from({ length: 699 }, (_, i) => settledRow(`old${i}`))];
+    localStorage.setItem("bb-sidebar:lifecycle-cache:v1", JSON.stringify(rows));
+    renderSlot(inbox, listProps, {
+      sidebarThreads,
+      rpc: { evaluateAutoSettle: () => ({ changedThreadIds: [] }), listLifecycle: () => new Promise<Rows>(() => {}) },
+    });
+    expect(activeTitles()).toEqual(["Work b"]);
+  });
+
+  it("shows the list after five seconds when the server never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      renderSlot(inbox, listProps, {
+        sidebarThreads,
+        rpc: { evaluateAutoSettle: () => ({ changedThreadIds: [] }), listLifecycle: () => new Promise<Rows>(() => {}) },
+      });
+      await act(async () => void (await vi.advanceTimersByTimeAsync(4_900)));
+      expect(screen.queryByRole("link", { name: "Work a" })).toBeNull();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(200)));
+      expect(activeTitles()).toEqual(["Work a", "Work b"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rereads when a change lands while an older lifecycle read is in flight", async () => {
     const policyPass = deferred<{ changedThreadIds: string[] }>();
     const beforeChange = deferred<Rows>();
@@ -70,6 +115,7 @@ describe("lifecycle rows through bb's query cache", () => {
   it("retries a first lifecycle read the server refused until one lands", async () => {
     vi.useFakeTimers();
     try {
+      const retry = deferred<Rows>();
       let reads = 0;
       renderSlot(inbox, listProps, {
         sidebarThreads,
@@ -79,7 +125,7 @@ describe("lifecycle rows through bb's query cache", () => {
             reads += 1;
             // A backend still reloading answers with an error, which bb's cache does not retry.
             if (reads === 1) throw new Error("plugin backend is reloading");
-            return { rows: [settledRow("a")] };
+            return retry.promise;
           },
         },
       });
@@ -91,6 +137,9 @@ describe("lifecycle rows through bb's query cache", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(30_000);
       });
+      expect(reads).toBe(2);
+      expect(activeTitles()).toEqual(["Work a", "Work b"]);
+      await act(async () => retry.resolve({ rows: [settledRow("a")] }));
       // Let the reread's answer reach React; far short of another 30-second beat.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(50);

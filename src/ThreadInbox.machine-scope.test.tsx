@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { renderReadyInbox, defaultProviders, defaultSidebarSettings, loadInboxApp, render, thread } from "./test-inbox";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 
-await loadInboxApp();
+await loadInboxApp({ cachedLifecycle: false });
 
 const mac = { id: "host_mac", name: "macbook", experimental_icon: "machine:laptop:apple" };
 const kitchen = { id: "host_kitchen", name: "kitchen", experimental_icon: "machine:server:linux" };

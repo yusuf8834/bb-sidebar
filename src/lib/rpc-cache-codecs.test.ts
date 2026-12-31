@@ -3,6 +3,7 @@ import { DEFAULT_SIDEBAR_SETTINGS } from "../sidebar-settings-values";
 import { decodeInboxOrder } from "./inbox-order-codec";
 import { decodeLifecycleRows } from "./lifecycle-cache-codec";
 import { decodeSettingsCache } from "./settings-cache-codec";
+import { MAX_CACHED_LIFECYCLE_ROWS } from "./safe-storage";
 
 const oldSettings = {
   snoozePresets: "1h",
@@ -150,13 +151,17 @@ describe("lifecycle cache codec", () => {
     }
     expect(decodeLifecycleRows([{ ...row, settledOverride: "parked" }])).toBeNull();
   });
-  it("uses the last duplicate row and keeps the 500 most recent rows", () => {
+  it("uses the last duplicate row and keeps the most recent rows up to the limit", () => {
     expect(decodeLifecycleRows([row, { ...row, parkedAt: 20 }])?.get("a")?.parkedAt).toBe(20);
-    const rows = Array.from({ length: 501 }, (_, i) => ({ ...row, threadId: String(i), parkedAt: i }));
+    const rows = Array.from({ length: MAX_CACHED_LIFECYCLE_ROWS + 1 }, (_, i) => ({
+      ...row,
+      threadId: String(i),
+      parkedAt: i,
+    }));
     const decoded = decodeLifecycleRows(rows)!;
-    expect(decoded.size).toBe(500);
+    expect(decoded.size).toBe(MAX_CACHED_LIFECYCLE_ROWS);
     expect(decoded.has("0")).toBe(false);
-    expect(decoded.has("500")).toBe(true);
+    expect(decoded.has(String(MAX_CACHED_LIFECYCLE_ROWS))).toBe(true);
   });
 });
 

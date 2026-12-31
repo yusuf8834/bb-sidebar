@@ -146,6 +146,46 @@ it("forgets a deleted thread's scan and the statuses only it used", async () => 
   }
 });
 
+it("picks a scan up where it stopped after a restart, and forgets it with the thread", async () => {
+  const events = { thr_a: [created(1, 10), created(2, 11)] };
+  const { bb, harness, list } = sharedHost(events);
+  const numbers = async (pullRequests: ReturnType<typeof createThreadPullRequests>) =>
+    (await pullRequests.getThreadPullRequests({ threadId: "thr_a" })).pullRequests.map(({ number }) => number);
+  try {
+    expect(await numbers(createThreadPullRequests(bb))).toEqual([11, 10]);
+
+    // A new instance over the same storage is what a reload or upgrade leaves.
+    events.thr_a.push(created(3, 12));
+    const restarted = createThreadPullRequests(bb);
+    expect(await numbers(restarted)).toEqual([12, 11, 10]);
+    expect(list.mock.calls.slice(1).every(([args]) => Number(args.afterSeq) >= 2)).toBe(true);
+
+    restarted.forgetThread("thr_a");
+    list.mockClear();
+    expect(await numbers(createThreadPullRequests(bb))).toEqual([12, 11, 10]);
+    expect(list.mock.calls[0]?.[0]).not.toHaveProperty("afterSeq");
+  } finally {
+    await harness.lifecycle.dispose();
+  }
+});
+
+it.each(["broken", "unreadable"])("reads the log from the start when the stored place is %s", async (state) => {
+  const { bb, harness, list } = sharedHost({ thr_a: [created(1, 10)] });
+  try {
+    if (state === "broken") await bb.storage.kv.set("pull-request-scan:v1:thr_a", { afterSeq: "7", urls: null });
+    else {
+      vi.spyOn(bb.storage.kv, "get").mockRejectedValue(new Error("disk I/O error"));
+      vi.spyOn(bb.storage.kv, "set").mockRejectedValue(new Error("disk full"));
+    }
+    await expect(createThreadPullRequests(bb).getThreadPullRequests({ threadId: "thr_a" })).resolves.toMatchObject({
+      pullRequests: [{ number: 10 }],
+    });
+    expect(list.mock.calls[0]?.[0]).not.toHaveProperty("afterSeq");
+  } finally {
+    await harness.lifecycle.dispose();
+  }
+});
+
 it("does not let a scan in flight bring back a forgotten thread", async () => {
   const { bb, harness, list, lookups } = sharedHost({ thr_a: [created(1, 10)] });
   let release!: () => void;
