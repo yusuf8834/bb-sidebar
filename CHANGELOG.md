@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Improved
+
+- The first hover on a long thread after a restart no longer reads the thread's whole history again to find its pull requests.
+
 ## [0.3.30] - 2026-12-27
 
 ### Changed
