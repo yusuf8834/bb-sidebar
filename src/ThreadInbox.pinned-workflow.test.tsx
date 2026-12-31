@@ -209,6 +209,7 @@ it("tears down a hidden child's read and keeps exactly one read for a child stil
 });
 
 it("waits for lifecycle before reading and skips children shown under Settled", async () => {
+  localStorage.removeItem("bb-sidebar:lifecycle-cache:v1");
   const settledRow = {
     threadId: "settled",
     settledAt: 200,
@@ -216,8 +217,10 @@ it("waits for lifecycle before reading and skips children shown under Settled", 
     snoozedUntil: null,
     snoozedAt: null,
   };
-  const pending = deferred<{ rows: Array<typeof settledRow> }>();
-  const listLifecycle = vi.fn(() => pending.promise);
+  // A failed first read leaves the pins visible but their lifecycle unknown.
+  const listLifecycle = vi
+    .fn(async () => ({ rows: [settledRow] }))
+    .mockRejectedValueOnce(new Error("plugin reloading"));
   const workflowActiveRuns = vi.fn(() => ({ runs: [{ status: "running", currentPhase: "Probe" }] }));
   const view = renderReadyInbox({
     threads: [
@@ -228,8 +231,8 @@ it("waits for lifecycle before reading and skips children shown under Settled", 
     projects: [],
     rpc: { listLifecycle, workflowActiveRuns },
   });
-  await waitFor(() => expect(listLifecycle).toHaveBeenCalledTimes(1));
-  expect(screen.getByRole("link", { name: "Live pin" })).toBeDefined();
+  await screen.findByRole("link", { name: "Live pin" });
+  expect(listLifecycle).toHaveBeenCalledTimes(1);
   const childName = "Open child thread: Finished child";
   const pendingToggle = within(card("Settled pin")).getByRole("button", { name: /^1 child thread/ });
   fireEvent.click(pendingToggle);
@@ -238,7 +241,7 @@ it("waits for lifecycle before reading and skips children shown under Settled", 
   expect(workflowActiveRuns).not.toHaveBeenCalled();
   fireEvent.click(pendingToggle);
 
-  await act(async () => pending.resolve({ rows: [settledRow] }));
+  await view.experimental_invalidateRpc(["lifecycle"]);
   await screen.findByRole("link", { name: "Live pin", description: "Workflow running for Live pin · Probe" });
   const settled = await screen.findByRole("region", { name: "Settled" });
   fireEvent.click(within(settled).getByRole("button", { name: /^Settled/ }));
