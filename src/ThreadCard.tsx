@@ -97,7 +97,8 @@ export function ThreadCard({
     settledThreadIds,
     childrenByParentId: childrenByParent,
   } = useInboxEnvironment();
-  const { onNavigate, parkThread, snoozeThread, acknowledgeWake, toggleChildExpansion } = useInboxActions();
+  const { onNavigate, parkThread, snoozeThread, acknowledgeWake, toggleChildExpansion, unpinThread } =
+    useInboxActions();
   const { now } = useInboxActivity();
   const provider = providerById.get(thread.providerId) ?? null;
   const projectName = projectNameById.get(thread.projectId) ?? null;
@@ -189,7 +190,7 @@ export function ThreadCard({
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          void pin?.action.run();
+          void unpinThread(thread.id, () => pin?.action.run());
         }}
         className={cn(
           "shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground",

@@ -25,6 +25,20 @@ interface PendingNest {
   priorShelf?: string;
   pinSortKey?: string;
   saved?: boolean;
+  /** Chosen in the row's menu, which leaves the thread's shelf and pin to bb. */
+  fromMenu?: boolean;
+  /** bb has shown the pin, so a later unpinned update is a newer choice. */
+  pinSeen?: boolean;
+  /** Tells this move from a newer one of the same thread. */
+  key?: symbol;
+}
+
+/** One move's way to settle its own projection, never a newer one's. */
+export interface PendingMove {
+  /** The server has the move; the row stays put until bb's own update shows it. */
+  saved(pinSortKey?: string): void;
+  /** The move failed or is over; the row goes where bb has it. */
+  cancel(): void;
 }
 
 // The host snapshot can arrive before or after the RPC response. Project
@@ -32,19 +46,20 @@ interface PendingNest {
 export function usePendingNests(threads: readonly PluginSidebarThread[], rows: LifecycleRows["rows"]) {
   const [pending, setPending] = useState<PendingNest[]>([]);
   const clear = useCallback((id: string) => setPending((rows) => rows.filter((row) => row.id !== id)), []);
-  const saved = useCallback((id: string, to: string | null, pinSortKey?: string) => {
-    setPending((rows) =>
-      rows.map((row) => (row.id === id && row.to === to ? { ...row, saved: true, pinSortKey } : row)),
-    );
-  }, []);
   const begin = useCallback(
-    (move: PendingNest) => {
+    (move: PendingNest): PendingMove => {
+      const key = Symbol(move.id);
       const priorShelf = move.to === null ? JSON.stringify(rows.get(move.id)) : undefined;
       setPending((rows) => {
         const prior = rows.find((row) => row.id === move.id);
         const from = prior ? [...prior.from, ...move.from] : move.from;
-        return [...rows.filter((row) => row.id !== move.id), { ...move, from, priorShelf }];
+        return [...rows.filter((row) => row.id !== move.id), { ...move, from, priorShelf, key }];
       });
+      return {
+        saved: (pinSortKey) =>
+          setPending((rows) => rows.map((row) => (row.key === key ? { ...row, saved: true, pinSortKey } : row))),
+        cancel: () => setPending((rows) => rows.filter((row) => row.key !== key)),
+      };
     },
     [rows],
   );
@@ -55,6 +70,16 @@ export function usePendingNests(threads: readonly PluginSidebarThread[], rows: L
         threads.some((t) => {
           if (t.id !== move.id) return false;
           if (t.parentThreadId !== move.to) return move.from.includes(t.parentThreadId);
+          if (move.fromMenu) {
+            if (!move.pinnedThreadIds) return false;
+            // The pin, its sort key and the cleared shelf each arrive on their own.
+            const row = rows.get(t.id);
+            const shelved = row && (row.settledAt !== null || row.parkedAt != null || row.snoozedUntil !== null);
+            const sameShelf = shelved && JSON.stringify(row) === move.priorShelf;
+            // Filed away or unpinned since: the newer choice wins.
+            if ((shelved && !sameShelf) || (move.pinSeen && !t.isPinned)) return false;
+            return !move.saved || !t.isPinned || t.pinSortKey == null || !!sameShelf;
+          }
           // The parent can change before the lifecycle invalidation arrives.
           if (move.to === null && !move.pinnedThreadIds)
             return !move.saved || JSON.stringify(rows.get(t.id)) === move.priorShelf;
@@ -63,7 +88,10 @@ export function usePendingNests(threads: readonly PluginSidebarThread[], rows: L
         }) &&
         (move.to === null || threads.some((t) => t.id === move.to)),
     );
-    if (live.length !== pending.length) setPending(live);
+    const sawPin = (move: PendingNest) =>
+      !!move.fromMenu && !move.pinSeen && !!move.pinnedThreadIds && threads.some((t) => t.id === move.id && t.isPinned);
+    if (live.length !== pending.length || live.some(sawPin))
+      setPending(live.map((move) => (sawPin(move) ? { ...move, pinSeen: true } : move)));
   }, [threads, pending, rows]);
   useEffect(() => {
     // Fall back to host truth if a successful write never gets a live
@@ -81,7 +109,10 @@ export function usePendingNests(threads: readonly PluginSidebarThread[], rows: L
                 row.id === thread.id &&
                 (row.from.includes(thread.parentThreadId) || (row.pinnedThreadIds && thread.parentThreadId === null)),
             );
-            if (move?.pinnedThreadIds) return { ...thread, parentThreadId: null, isPinned: true };
+            // bb's own Pin action reads pinnedAt to tell Unpin from Pin.
+            if (move?.pinnedThreadIds)
+              return { ...thread, parentThreadId: null, isPinned: true, pinnedAt: thread.pinnedAt ?? Date.now() };
+            if (move?.fromMenu && move.to === null) return { ...thread, parentThreadId: null };
             return move
               ? { ...thread, parentThreadId: move.to, isPinned: false, pinnedAt: null, pinSortKey: null }
               : thread;
@@ -91,10 +122,15 @@ export function usePendingNests(threads: readonly PluginSidebarThread[], rows: L
   );
   return {
     projected,
-    returningIds: useMemo(() => new Set(pending.filter((move) => move.to === null).map((move) => move.id)), [pending]),
+    returningIds: useMemo(
+      () =>
+        new Set(
+          pending.filter((move) => move.to === null && (!move.fromMenu || move.pinnedThreadIds)).map((move) => move.id),
+        ),
+      [pending],
+    ),
     begin,
     clear,
-    saved,
     pinOrder: pending
       .slice()
       .reverse()
@@ -120,7 +156,7 @@ export function useThreadDragReparent({
   pinnedIds,
   dragPreviewRef,
   listAnimationController,
-  nests: { begin, clear, saved },
+  nests: { begin, clear },
 }: {
   threads: readonly PluginSidebarThread[];
   isReordering: boolean;
@@ -192,6 +228,7 @@ export function useThreadDragReparent({
       const movingTitle = threadDisplayTitle(moving);
       const target = parentThreadId ? liveThreads.find((candidate) => candidate.id === parentThreadId) : null;
       const targetTitle = target ? threadDisplayTitle(target) : null;
+      let pending: PendingMove | undefined;
 
       try {
         const { ids, saveOrder, enqueue } = inboxOrderRef.current;
@@ -209,7 +246,7 @@ export function useThreadDragReparent({
           );
         const pinnedThreadIds = pinning ? order : undefined;
         const change = { threadId, parentThreadId, expectedParentId: previousParentId };
-        begin({ id: threadId, from: [previousParentId], to: parentThreadId, pinnedThreadIds });
+        pending = begin({ id: threadId, from: [previousParentId], to: parentThreadId, pinnedThreadIds });
         if (parentThreadId) {
           expandParent(parentThreadId);
           setExpandedTarget({ id: parentThreadId });
@@ -223,7 +260,7 @@ export function useThreadDragReparent({
             : await enqueue(async () =>
                 rpc.call("setThreadParent", pinnedThreadIds ? { ...change, pinnedThreadIds } : change),
               );
-        saved(threadId, parentThreadId, result.pinSortKey);
+        pending.saved(result.pinSortKey);
         setAnnouncement(
           parentThreadId === null
             ? `${movingTitle} moved to ${pinning ? "Pinned" : "top level"}`
@@ -268,12 +305,12 @@ export function useThreadDragReparent({
           action: result.undoRevision ? { label: "Undo", onClick: () => void undo() } : undefined,
         });
       } catch (error) {
-        clear(threadId);
+        pending?.cancel();
         if (previousParentId) expandParent(previousParentId);
         toast.error("Could not update parent", { description: errorDetail(error) });
       }
     },
-    [begin, clear, saved, expandParent, rpc, setAnnouncement],
+    [begin, clear, expandParent, rpc, setAnnouncement],
   );
 
   const directPointerDown = useCallback(

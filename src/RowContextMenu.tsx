@@ -4,6 +4,7 @@ import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useBbNavigate, useRpc, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { errorDetail, toast } from "./lib/toast";
 import type { bbSidebarRpcContract } from "./contract";
+import { useMovePreviewActions } from "./InboxContext";
 import { ParentThreadMenu } from "./ParentThreadMenu";
 import { notifiesParent, ParentNotificationsMenu } from "./ParentNotificationsMenu";
 import { DeleteThreadDialog } from "./DeleteThreadDialog";
@@ -87,6 +88,7 @@ function RowMenuContents({
   const project = projects.find((project) => project.id === thread.projectId);
   const portalScope = usePortalScopeProps();
   const rpc = useRpc<typeof bbSidebarRpcContract>();
+  const { previewMove, unpinThread } = useMovePreviewActions();
   const regenerating = useTitleGenerating(thread.id);
   const renameAfterClose = useRef(false);
   const newThreadAfterClose = useRef(false);
@@ -136,13 +138,16 @@ function RowMenuContents({
   );
   const togglePin = async () => {
     if (thread.isPinned) {
-      await run("pin");
+      await (unpinThread ? unpinThread(thread.id, () => run("pin")) : run("pin"));
       return;
     }
     if (thread.parentThreadId != null) return;
+    const preview = previewMove?.(thread, { pin: true });
     try {
       await rpc.call("pin", { threadId: thread.id });
+      preview?.saved();
     } catch (error) {
+      preview?.cancel();
       toast.error("Could not pin thread", { description: errorDetail(error) });
     }
   };
