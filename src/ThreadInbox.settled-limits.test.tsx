@@ -8,7 +8,7 @@ import { deferred } from "./test-fixtures";
 import { RATE_LIMITS_CHANNEL } from "./realtime-channels";
 import { LIFECYCLE_TAG } from "./rpc-tags";
 
-await loadInboxApp();
+await loadInboxApp({ cachedLifecycle: false });
 let clock = Date.parse("2026-10-26T19:49:00Z");
 beforeEach(() => {
   clock = Date.parse("2026-10-26T19:49:00Z");

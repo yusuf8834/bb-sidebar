@@ -441,7 +441,7 @@ function ThreadInboxContent({
         machineFilter={machineFilter}
         reorderAnnouncement={reorderAnnouncement}
         attachScrollFadeRef={attachScrollFadeRef}
-        status={status}
+        status={status === "ready" && lifecycleRows.pending ? "loading" : status}
         expandedChildParentIds={expandedChildParentIds}
         dockShelvesEnabled={dockShelvesEnabled}
         attachShelvesMotionRef={attachShelvesMotionRef}

@@ -7,6 +7,7 @@ import { lifecycleRowsCodec } from "./lifecycle-cache-codec";
 import { STORAGE_KEYS } from "./storage-keys";
 import { usePersistedPreference } from "./use-persisted-preference";
 import type { PreferenceCodec } from "./use-persisted-preference";
+import { MAX_CACHED_LIFECYCLE_ROWS } from "./safe-storage";
 
 const key = STORAGE_KEYS.activeSort.key;
 const codec: PreferenceCodec<number> = {
@@ -212,7 +213,7 @@ describe("cached RPC state", () => {
     const cache = createCachedRpcState(STORAGE_KEYS.lifecycle.key, lifecycleRowsCodec);
     const client = {};
     const rows = new Map(
-      Array.from({ length: 501 }, (_, i) => [
+      Array.from({ length: MAX_CACHED_LIFECYCLE_ROWS + 1 }, (_, i) => [
         String(i),
         {
           threadId: String(i),
@@ -225,8 +226,8 @@ describe("cached RPC state", () => {
     );
     expect(cache.write(client, rows)).toBe(rows);
     expect(cache.read(client)).toBe(rows);
-    expect(cache.read({})?.size).toBe(500);
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.lifecycle.key)!)).toHaveLength(500);
+    expect(cache.read({})?.size).toBe(MAX_CACHED_LIFECYCLE_ROWS);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.lifecycle.key)!)).toHaveLength(MAX_CACHED_LIFECYCLE_ROWS);
   });
 
   it("keeps successful RPC values in memory when storage is blocked", () => {
