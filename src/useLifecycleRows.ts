@@ -26,6 +26,8 @@ const NO_ROWS: ReadonlyMap<string, ThreadLifecycleRow> = new Map();
 // bb's cache retries network failures only, and not an HTTP refusal from a
 // backend that is still reloading.
 const UNLOADED_RETRY_MS = 30_000;
+// A server that never answers must not hide the list, pins included.
+const MAX_LIST_WAIT_MS = 5_000;
 
 /**
  * The plugin's lifecycle rows, read above everything that classifies threads.
@@ -51,6 +53,11 @@ export function useLifecycleRows(): LifecycleRows {
   const [failed, setFailed] = useState(false);
   if (!loaded && error && !failed) setFailed(true);
   const pending = !loaded && !failed;
+  useEffect(() => {
+    if (!pending) return;
+    const timer = window.setTimeout(() => setFailed(true), MAX_LIST_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
 
   // One policy pass per mounted sidebar gives a freshly opened client current
   // state immediately. The backend coalesces concurrent clients and does the

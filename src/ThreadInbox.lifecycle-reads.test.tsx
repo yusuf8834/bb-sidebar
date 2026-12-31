@@ -58,6 +58,32 @@ describe("lifecycle rows through bb's query cache", () => {
     expect(screen.getByRole("region", { name: "Settled" })).toBeDefined();
   });
 
+  it("draws a saved list of 700 threads at once", () => {
+    const rows = [settledRow("a"), ...Array.from({ length: 699 }, (_, i) => settledRow(`old${i}`))];
+    localStorage.setItem("bb-sidebar:lifecycle-cache:v1", JSON.stringify(rows));
+    renderSlot(inbox, listProps, {
+      sidebarThreads,
+      rpc: { evaluateAutoSettle: () => ({ changedThreadIds: [] }), listLifecycle: () => new Promise<Rows>(() => {}) },
+    });
+    expect(activeTitles()).toEqual(["Work b"]);
+  });
+
+  it("shows the list after five seconds when the server never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      renderSlot(inbox, listProps, {
+        sidebarThreads,
+        rpc: { evaluateAutoSettle: () => ({ changedThreadIds: [] }), listLifecycle: () => new Promise<Rows>(() => {}) },
+      });
+      await act(async () => void (await vi.advanceTimersByTimeAsync(4_900)));
+      expect(screen.queryByRole("link", { name: "Work a" })).toBeNull();
+      await act(async () => void (await vi.advanceTimersByTimeAsync(200)));
+      expect(activeTitles()).toEqual(["Work a", "Work b"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("rereads when a change lands while an older lifecycle read is in flight", async () => {
     const policyPass = deferred<{ changedThreadIds: string[] }>();
     const beforeChange = deferred<Rows>();

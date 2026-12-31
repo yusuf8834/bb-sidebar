@@ -1,7 +1,8 @@
 import { PLUGIN_STORAGE_KEYS, STORAGE_KEYS } from "./storage-keys";
 import type { ThreadLifecycleRow } from "../lifecycle";
 
-export const MAX_CACHED_LIFECYCLE_ROWS = 500;
+// About 230 bytes a row, so a full cache stays under 0.5 MB of the origin's 5 MB.
+export const MAX_CACHED_LIFECYCLE_ROWS = 2_000;
 export const MAX_CHILD_EXPANSION = 100;
 
 function isQuotaExceededError(error: unknown): boolean {
