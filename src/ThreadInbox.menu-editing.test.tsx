@@ -410,6 +410,7 @@ describe("row context menu", () => {
         expect(snooze).toHaveBeenCalledWith({
           threadId: "thr_calendar",
           snoozedUntil: new Date(2026, 0, 7, 9).getTime(),
+          replyWhenSaved: true,
         }),
       );
     } finally {

@@ -28,7 +28,7 @@ export function createServerSettleActions(
     settleTree,
     wakeAncestors,
   } = lifecycle;
-  const { reclaimThreadResources, cleanupError } = cleanup;
+  const { reclaimThreadResources, reclaimResults, cleanupError } = cleanup;
   // Undo belongs to one completed action, not to a later Return to Active.
   // Toasts are short-lived; bound snapshots and expire them after five minutes.
   const settleUndos = new Map<
@@ -37,7 +37,9 @@ export function createServerSettleActions(
       threadId: string;
       settledAt: number;
       expiresAt: number;
-      markedRead: ReadonlySet<string>;
+      markedRead: Set<string>;
+      /** Threads an Undo put back, perhaps before the clean-up was done with them. */
+      restored: Set<string>;
       previous: Array<{ threadId: string; parentThreadId: string | null; row: StoredLifecycleRow | null }>;
     }
   >();
@@ -51,8 +53,16 @@ export function createServerSettleActions(
     row.snoozedUntil === null &&
     row.snoozedAt === null;
 
+  const markUnread = async (threadId: string) => {
+    try {
+      await ctx.bb.sdk.threads.markUnread({ threadId });
+    } catch {
+      // Best effort: the shelf restore already succeeded.
+    }
+  };
+
   const handlers = {
-    async settle({ threadId, expectedRevision }) {
+    async settle({ threadId, expectedRevision, replyWhenSaved }) {
       const allThreads = await loadPolicyThreads(true);
       const ids = new Set(threadTreeIds(allThreads, threadId));
       lifecycle.guards.check(threadId, expectedRevision, ids);
@@ -140,25 +150,11 @@ export function createServerSettleActions(
           throw error;
         }
       });
-      // The shelf move is durable before anything is released, so a slow or
-      // unreachable host delays the reminder without holding up the settle.
-      const reclaim = { ...EMPTY_RECLAIM };
-      const markedRead = new Set<string>();
-      await runThreadTasks(
-        currentTree.map((thread) => thread.id),
-        async (id) => {
-          const snapshot = currentTree.find((thread) => thread.id === id);
-          const expectedRow = cleanupRows.get(id) ?? null;
-          const released = await reclaimThreadResources(id, snapshot, expectedRow, cleanupOwner, undefined, {
-            markRead: true,
-            onMarkedRead: () => markedRead.add(id),
-          });
-          reclaim.closedTerminals += released.closedTerminals;
-          reclaim.keptTerminals += released.keptTerminals;
-          reclaim.stoppedRuntime ||= released.stoppedRuntime;
-        },
-      );
+      // Undo is ready before anything is released: with `replyWhenSaved` the
+      // toast offering it shows while the clean-up is still running.
       const undoToken = randomUUID();
+      const markedRead = new Set<string>();
+      const restored = new Set<string>();
       for (const [token, undo] of settleUndos) {
         if (undo.expiresAt <= Date.now()) settleUndos.delete(token);
       }
@@ -168,9 +164,34 @@ export function createServerSettleActions(
         settledAt: now,
         expiresAt: Date.now() + 5 * 60_000,
         markedRead,
+        restored,
         previous,
       });
-      return { ok: true, reclaim, undoToken };
+      // The shelf move is durable before anything is released, so a slow or
+      // unreachable host delays the reminder without holding up the settle.
+      const releaseTree = async () => {
+        const reclaim = { ...EMPTY_RECLAIM };
+        await runThreadTasks(
+          currentTree.map((thread) => thread.id),
+          async (id) => {
+            const snapshot = currentTree.find((thread) => thread.id === id);
+            const expectedRow = cleanupRows.get(id) ?? null;
+            const released = await reclaimThreadResources(id, snapshot, expectedRow, cleanupOwner, undefined, {
+              markRead: true,
+              onMarkedRead: () => {
+                // An Undo that landed while this was on its way missed it.
+                if (restored.has(id)) void markUnread(id);
+                else markedRead.add(id);
+              },
+            });
+            reclaim.closedTerminals += released.closedTerminals;
+            reclaim.keptTerminals += released.keptTerminals;
+            reclaim.stoppedRuntime ||= released.stoppedRuntime;
+          },
+        );
+        return reclaim;
+      };
+      return { ok: true, undoToken, ...(await reclaimResults.reply(releaseTree(), replyWhenSaved)) };
     },
     async unsettle({ threadId, undoToken }) {
       if (undoToken !== undefined) {
@@ -178,6 +199,7 @@ export function createServerSettleActions(
         if (!undo || undo.threadId !== threadId || undo.expiresAt <= Date.now()) {
           throw new Error("This Settle can no longer be undone. Use Return to Active instead.");
         }
+        const readBefore = new Set(undo.markedRead);
         const tree = new Map((await loadSettleTree(threadId)).map((thread) => [thread.id, thread]));
         const restored = ctx.db.transaction(() => {
           const ids: string[] = [];
@@ -203,23 +225,16 @@ export function createServerSettleActions(
         })();
         settleUndos.delete(undoToken);
         if (restored.length === 0) throw new Error("The thread has changed. Nothing was undone.");
+        for (const id of restored) undo.restored.add(id);
         publishLifecycleChanges(restored);
         const unreadIds = restored.filter((id) => {
           if (!undo.markedRead.has(id)) return false;
+          // Marked read while the tree loaded, so the loaded copy may predate it.
+          if (!readBefore.has(id)) return true;
           const thread = tree.get(id);
           return thread !== undefined && !isThreadUnread(thread);
         });
-        await runThreadTasks(
-          unreadIds,
-          async (id) => {
-            try {
-              await ctx.bb.sdk.threads.markUnread({ threadId: id });
-            } catch {
-              // Best effort: the shelf restore already succeeded.
-            }
-          },
-          4,
-        );
+        await runThreadTasks(unreadIds, markUnread, 4);
         return { ok: true };
       }
       const threads = await loadPolicyThreads(true);

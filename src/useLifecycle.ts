@@ -10,7 +10,8 @@ import { errorDetail, toast } from "./lib/toast";
 import { readStoredValue, writeStoredValue } from "./lib/storage-codec";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import type { bbSidebarRpcContract } from "./contract";
-import { describeReclaim } from "./reclaim";
+import { EMPTY_RECLAIM, type ReclaimSummary } from "./reclaim";
+import { confirmShelved } from "./shelved-toast";
 import { promptToCloseSettledPorts } from "./settled-port-prompt";
 import { announcePortsClosed } from "./OpenPorts";
 import {
@@ -76,17 +77,6 @@ const SUCCESS_MESSAGE: Record<Exclude<LifecycleMutation, "snooze" | "acknowledge
   unsettle: "Thread returned to the inbox",
   unsnooze: "Thread woke up",
 };
-
-/**
- * How long a parking toast that carries a reclaim reminder stays up.
- *
- * Sonner's four-second default is sized for a confirmation nobody needs to
- * read. "2 terminals left running" is the opposite: it is the one line worth
- * acting on, and it can sit behind a wake time and a session clause. Toasts
- * without a reminder keep the default, so a bare confirmation still gets out
- * of the way.
- */
-const PARK_REMINDER_TOAST_MS = 10_000;
 
 const ERROR_MESSAGE: Record<LifecycleMutation, string> = {
   park: "Could not park thread",
@@ -216,25 +206,35 @@ export function useLifecycle(
       const portPromptVersion = (portPromptVersions.current.get(threadId) ?? 0) + 1;
       portPromptVersions.current.set(threadId, portPromptVersion);
       toast.dismiss(`settled-ports:${threadId}`);
-      let parkReminder: string | undefined;
+      let reclaim: ReclaimSummary | Promise<ReclaimSummary> = EMPTY_RECLAIM;
       let settleUndoToken: string | undefined;
       let revision: string | undefined;
       const row = rows.get(threadId);
       const unsnoozeWakeAt = method === "unsnooze" ? (row?.snoozedUntil ?? null) : null;
       const expectedRevision = request.expectedRevision ?? (method === "unsnooze" ? row?.revision : undefined);
       const input = { threadId, ...(expectedRevision && { expectedRevision }) };
+      // Moving on must not wait for the thread's machine to stop its agent.
+      const fileAway = { ...input, replyWhenSaved: true as const };
+      const released = (result: { reclaim?: ReclaimSummary; reclaimToken?: string }) =>
+        result.reclaimToken === undefined
+          ? (result.reclaim ?? EMPTY_RECLAIM)
+          : rpc.call("getReclaimResult", { reclaimToken: result.reclaimToken }).then(
+              (answer) => answer.reclaim,
+              // The thread is filed either way. Only the reminder is lost.
+              () => EMPTY_RECLAIM,
+            );
       try {
         if (method === "snooze" || method === "park") {
           const result =
             method === "snooze"
-              ? await rpc.call("snooze", { ...input, snoozedUntil: request.snoozedUntil })
-              : await rpc.call("park", input);
+              ? await rpc.call("snooze", { ...fileAway, snoozedUntil: request.snoozedUntil })
+              : await rpc.call("park", fileAway);
           revision = result.revision;
-          parkReminder = describeReclaim(result.reclaim);
+          reclaim = released(result);
         } else if (method === "settle") {
-          const { reclaim, undoToken } = await rpc.call("settle", input);
-          settleUndoToken = undoToken;
-          parkReminder = describeReclaim(reclaim);
+          const result = await rpc.call("settle", fileAway);
+          settleUndoToken = result.undoToken;
+          reclaim = released(result);
         } else if (method === "unsettle") {
           revision = (
             await rpc.call("unsettle", { threadId, ...(request.undoToken ? { undoToken: request.undoToken } : {}) })
@@ -268,25 +268,35 @@ export function useLifecycle(
             }
           : undefined;
 
-      if (method === "park" || method === "resume") {
-        toast.success(SUCCESS_MESSAGE[method], {
-          description: parkReminder,
-          duration: parkReminder === undefined ? undefined : PARK_REMINDER_TOAST_MS,
-          action: undo({ method: method === "park" ? "resume" : "park", threadId }),
-        });
+      if (method === "resume") {
+        toast.success(SUCCESS_MESSAGE.resume, { action: undo({ method: "park", threadId }) });
+      } else if (method === "park") {
+        void confirmShelved(
+          SUCCESS_MESSAGE.park,
+          { describe: (reminder) => reminder, action: undo({ method: "resume", threadId }) },
+          reclaim,
+        );
       } else if (method === "snooze") {
         // The wake time is the headline; the reminder follows it, because a
         // snooze releases the same resources a settle does.
         const wakes = `Wakes ${formatSnoozeWakeTime(request.snoozedUntil)}`;
-        toast.success("Thread snoozed", {
-          description: parkReminder === undefined ? wakes : `${wakes} · ${parkReminder}`,
-          duration: parkReminder === undefined ? undefined : PARK_REMINDER_TOAST_MS,
-          action: undo({ method: "unsnooze", threadId }),
-        });
+        void confirmShelved(
+          "Thread snoozed",
+          {
+            describe: (reminder) => (reminder === undefined ? wakes : `${wakes} · ${reminder}`),
+            action: undo({ method: "unsnooze", threadId }),
+          },
+          reclaim,
+        );
       } else if (method === "settle") {
         void promptToCloseSettledPorts(
           threadId,
-          () => rpc.call("getThreadPorts", { threadId }),
+          // Stopping the agent ends what it left running. Asking sooner would
+          // offer to close ports that are about to close on their own.
+          async () => {
+            await reclaim;
+            return rpc.call("getThreadPorts", { threadId });
+          },
           // Whatever the answer, the row's plug may now be stale.
           (ports) =>
             rpc.call("closeThreadPorts", { threadId, ports }).finally(() => {
@@ -303,23 +313,25 @@ export function useLifecycle(
           randomNoticeShown.current = true;
           writeStoredValue(key, noticeSeen, true);
         }
-        const description = showNotice ? [parkReminder, randomNotice].filter(Boolean).join(". ") : parkReminder;
         // Undo restores lifecycle rows captured by this action, including the
         // children's previous shelves. Released resources and pins stay released.
-        toast.success(SUCCESS_MESSAGE.settle, {
-          description,
-          duration: description === undefined ? undefined : PARK_REMINDER_TOAST_MS,
-          ...(showNotice && { closeButton: true }),
-          action: settleUndoToken
-            ? {
-                label: "Undo",
-                onClick: () => {
-                  request.animation?.cancel();
-                  void mutate({ method: "unsettle", threadId, undoToken: settleUndoToken });
-                },
-              }
-            : undefined,
-        });
+        void confirmShelved(
+          SUCCESS_MESSAGE.settle,
+          {
+            describe: (reminder) => (showNotice ? [reminder, randomNotice].filter(Boolean).join(". ") : reminder),
+            notice: showNotice,
+            action: settleUndoToken
+              ? {
+                  label: "Undo",
+                  onClick: () => {
+                    request.animation?.cancel();
+                    void mutate({ method: "unsettle", threadId, undoToken: settleUndoToken });
+                  },
+                }
+              : undefined,
+          },
+          reclaim,
+        );
       } else if (method === "unsettle") {
         // A snapshot Undo is final: a generic redo would overwrite children
         // deliberately preserved by the selective restore.

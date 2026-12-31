@@ -164,6 +164,56 @@ describe("marking settled threads read", () => {
     expect(markedUnread).toEqual([]);
   });
 
+  it.each(["on its way", "done while Undo looks the threads up"])(
+    "Undo restores unread when marking the thread read is still %s",
+    async (moment) => {
+      const threads = [projectThread({ id: "parent", lastReadAt: null, latestAttentionAt: 100 })];
+      const { harness, markedRead, markedUnread } = await loadReadHost(threads);
+      const { sdk } = harness.inspection;
+      const reading = deferred<void>();
+      const read = deferred<void>();
+      sdk.stub("threads.markRead", async ({ threadId }) => {
+        reading.resolve();
+        await read.promise;
+        markedRead.push(threadId);
+        threads[0]!.lastReadAt = Date.now();
+        return makeThreadResponse(threads[0]!);
+      });
+      const { undoToken, reclaimToken } = (await harness.behavior.callRpc("settle", {
+        threadId: "parent",
+        replyWhenSaved: true,
+      })) as { undoToken: string; reclaimToken: string };
+      const cleaned = harness.behavior.callRpc("getReclaimResult", { reclaimToken });
+      await reading.promise;
+      if (moment === "on its way") {
+        await harness.behavior.callRpc("unsettle", { threadId: "parent", undoToken });
+        expect(markedUnread).toEqual([]);
+        read.resolve();
+        await cleaned;
+      } else {
+        // Undo gets the list from before the thread was marked read.
+        const before = [{ ...threads[0]! }];
+        const loading = deferred<void>();
+        const loaded = deferred<void>();
+        const stale = async () => {
+          loading.resolve();
+          await loaded.promise;
+          return before;
+        };
+        sdk.stub("threads.list", stale);
+        sdk.stub("projects.list", async () => projectsWith(await stale()));
+        const undoing = harness.behavior.callRpc("unsettle", { threadId: "parent", undoToken });
+        await loading.promise;
+        read.resolve();
+        await cleaned;
+        loaded.resolve();
+        await undoing;
+      }
+      expect(markedRead).toEqual(["parent"]);
+      await vi.waitFor(() => expect(markedUnread).toEqual(["parent"]));
+    },
+  );
+
   it("does not mark threads read on Park or Snooze", async () => {
     const threads = [
       projectThread({ id: "parked", lastReadAt: null, latestAttentionAt: 100 }),

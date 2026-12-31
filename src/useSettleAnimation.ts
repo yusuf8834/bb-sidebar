@@ -17,8 +17,8 @@ export function useSettleAnimation(thread: PluginSidebarThread, row: RefObject<H
   const pending = useRef(false);
   const exit = useRef<ReturnType<typeof prepareAnimation>>(undefined);
   const [height, setHeight] = useState<number>();
-  // The RPC answers only after it has released the thread's resources, which a
-  // slow host can hold up. The saved shelf move confirms the settle sooner.
+  // Every client hears about the saved shelf move, and that can arrive before
+  // the reply does. Whichever comes first confirms the settle.
   const isSettled = lifecycle.shelfFor(thread) === "settled";
   useEffect(() => {
     if (isSettled) exit.current?.confirm();

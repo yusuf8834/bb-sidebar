@@ -39,7 +39,7 @@ export function createServerHandlers(
 ) {
   const { readSidebarSettings, writeSidebarSettings } = settings;
   const { evaluatePolicies } = policy;
-  const { reclaimShelvedThread } = cleanup;
+  const { reclaimShelvedThread, reclaimResults } = cleanup;
   const { guards } = lifecycle;
   const { readOne, readAll, write, clear, readInboxOrder, replaceInboxOrder } = lifecycle;
 
@@ -177,7 +177,7 @@ export function createServerHandlers(
     // Park and Snooze keep a native pin and its sort position: the shelf row
     // outranks the pin while it lasts, and the thread returns to Pinned in its
     // old slot on wake, resume or Undo. Settle still unpins.
-    async park({ threadId, expectedRevision }) {
+    async park({ threadId, expectedRevision, replyWhenSaved }) {
       guards.check(threadId, expectedRevision);
       const previousActive = activeSnapshot(threadId);
       write({
@@ -189,7 +189,7 @@ export function createServerHandlers(
         snoozedAt: null,
       });
       const revision = guards.remember(threadId, { previousActive });
-      return { ok: true, revision, reclaim: await reclaimShelvedThread(threadId) };
+      return { ok: true, revision, ...(await reclaimResults.reply(reclaimShelvedThread(threadId), replyWhenSaved)) };
     },
     async resume({ threadId, expectedRevision, undo }) {
       const previousActive = guards.check(threadId, expectedRevision);
@@ -209,7 +209,7 @@ export function createServerHandlers(
       }
       return { ok: true, revision: guards.remember(threadId) };
     },
-    async snooze({ threadId, snoozedUntil, expectedRevision }) {
+    async snooze({ threadId, snoozedUntil, expectedRevision, replyWhenSaved }) {
       guards.check(threadId, expectedRevision);
       const previousActive = activeSnapshot(threadId);
       const now = Date.now();
@@ -222,7 +222,10 @@ export function createServerHandlers(
       });
       // Capture the revision before cleanup yields to another shelf change.
       const revision = guards.snoozeRevision(threadId, previousActive);
-      return { ok: true, revision, reclaim: await reclaimShelvedThread(threadId) };
+      return { ok: true, revision, ...(await reclaimResults.reply(reclaimShelvedThread(threadId), replyWhenSaved)) };
+    },
+    async getReclaimResult({ reclaimToken }) {
+      return { reclaim: await reclaimResults.take(reclaimToken) };
     },
     async unsnooze({ threadId, expectedRevision, undo }) {
       const previousActive = guards.check(threadId, expectedRevision);
@@ -280,6 +283,7 @@ export function createServerHandlers(
     | "park"
     | "resume"
     | "snooze"
+    | "getReclaimResult"
     | "unsnooze"
     | "acknowledgeReturn"
     | "acknowledgeWake"

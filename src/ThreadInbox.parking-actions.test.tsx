@@ -38,6 +38,7 @@ describe("parking threads", () => {
       expect(snooze).toHaveBeenCalledWith({
         threadId: "thr_pick",
         snoozedUntil: new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), 16, 45).getTime(),
+        replyWhenSaved: true,
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -231,7 +232,7 @@ describe("parking threads", () => {
         const button = await screen.findByLabelText("Settle thread");
         fireEvent.click(button);
         fireEvent.click(button);
-        await waitFor(() => expect(settle).toHaveBeenCalledWith({ threadId: "thr_park" }));
+        await waitFor(() => expect(settle).toHaveBeenCalledWith({ threadId: "thr_park", replyWhenSaved: true }));
         expect(settle).toHaveBeenCalledTimes(1);
         const animation = document.querySelector("[data-settle-overlay]");
         const row = button.closest("li")!;

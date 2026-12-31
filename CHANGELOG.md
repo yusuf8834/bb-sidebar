@@ -11,6 +11,7 @@
 - The first hover on a long thread after a restart no longer reads the thread's whole history again to find its pull requests. [#118](https://github.com/yusuf8834/bb-sidebar/pull/118) by [@jacobmichels](https://github.com/jacobmichels)
 - **Pin and Parent respond right away** — Choosing **Pin** or a **Parent** from a thread's menu moves the row when you click. If the change fails, the row goes back with the usual message. [#119](https://github.com/yusuf8834/bb-sidebar/pull/119) by [@jacobmichels](https://github.com/jacobmichels)
 - **Settle responds right away** — The Settle animation now starts when you click, instead of after the server answers. If the settle fails, the thread comes back to its place with the usual message.
+- **No more waiting for a slow machine** — Settle, Park and Snooze now leave the open thread and offer Undo as soon as the move is saved. The thread's agent is stopped and its unused terminals are closed in the background, and a reminder about anything left running joins the message when that is done.
 
 ### Fixed
 

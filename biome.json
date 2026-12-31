@@ -73,6 +73,7 @@
         "src/drag-reorder-geometry.ts",
         "src/drag-auto-scroll.ts",
         "src/settled-port-prompt.ts",
+        "src/shelved-toast.ts",
         "src/bb-sdk.ts"
       ],
       "linter": {
@@ -121,6 +122,7 @@
         "!src/drag-reorder-geometry.ts",
         "!src/drag-auto-scroll.ts",
         "!src/settled-port-prompt.ts",
+        "!src/shelved-toast.ts",
         "!src/server-*.ts",
         "!src/bb-sdk.ts"
       ],
