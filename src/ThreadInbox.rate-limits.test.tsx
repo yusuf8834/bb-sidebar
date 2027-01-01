@@ -14,7 +14,6 @@ import {
 } from "./test-inbox";
 import { deferred } from "./test-fixtures";
 import { RATE_LIMITS_CHANNEL } from "./realtime-channels";
-import { STORAGE_KEYS } from "./lib/storage-keys";
 
 await loadInboxApp({ cachedLifecycle: false });
 beforeEach(() => vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-26T19:49:00Z")));
@@ -37,6 +36,8 @@ const retrying: ThreadLimitState = {
   retry: { id: "retry_1", sendAt: resetsAt + 15 * 60_000, failed: false },
 };
 
+const dismissed: ThreadLimitState = { ...warning, dismissed: true };
+
 function mount({
   display = "full",
   child = false,
@@ -46,6 +47,8 @@ function mount({
   snoozed = false,
   overrides = {},
   limits,
+  draftThreadIds,
+  inactive = false,
 }: {
   display?: string;
   child?: boolean;
@@ -55,6 +58,8 @@ function mount({
   snoozed?: boolean;
   overrides?: Partial<PluginSidebarThread>;
   limits?: () => Promise<ThreadLimitState>;
+  draftThreadIds?: string[];
+  inactive?: boolean;
 } = {}) {
   let state = initial;
   const scheduleCall = vi.fn(async () => {
@@ -64,7 +69,8 @@ function mount({
   const cancelCall = vi.fn(async (input: unknown) => {
     const { queuedMessageId } = input as { queuedMessageId: string };
     await cancel?.();
-    state = state.retry?.id === queuedMessageId ? { ...state, retry: null } : { ...state, scheduled: null };
+    const left = state.retry?.id === queuedMessageId ? { retry: null } : { scheduled: null };
+    state = { ...state, ...left, dismissed: true };
     return { ok: true };
   });
   const settleCall = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING }));
@@ -80,9 +86,15 @@ function mount({
     ...overrides,
   });
   const slot = renderReadyInbox({
+    sidebarDraftThreadIds: draftThreadIds,
     threads: child ? [thread({ id: "parent", title: "Parent work" }), limited] : [limited],
     rpc: {
-      getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false, threadDisplay: display }),
+      getSidebarSettings: () => ({
+        ...defaultSidebarSettings,
+        inactiveThreadsEnabled: inactive,
+        keepUnreadThreadsActive: false,
+        threadDisplay: display,
+      }),
       listLifecycle: () => ({
         rows: snoozed
           ? [{ threadId: "limited", snoozedUntil: scheduled.scheduled!.sendAt, snoozedAt: Date.now(), settledAt: null }]
@@ -383,7 +395,6 @@ describe("sidebar rate-limit recovery", () => {
       isUnread: true,
       indicator: "unread-error" as const,
       indicatorLabel: "Failed",
-      experimental_statusChangedAt: 120,
       updatedAt: Date.now() - 180_000,
     };
     const options = { display: row === "child" ? "full" : row, child: row === "child", overrides };
@@ -398,7 +409,7 @@ describe("sidebar rate-limit recovery", () => {
     if (options.child) expect(screen.getByRole("link", { name: "Open child thread: Limited work" })).toBeDefined();
     first.slot.lifecycle.unmount();
 
-    const reloaded = mount({ ...options, overrides: { ...overrides, updatedAt: Date.now() } });
+    const reloaded = mount({ ...options, initial: dismissed, overrides: { ...overrides, updatedAt: Date.now() } });
     const again = await screen.findByRole("button", resume);
     expect(screen.queryByText("Limit reached")).toBeNull();
     expect(screen.queryByText("Failed")).toBeNull();
@@ -406,7 +417,7 @@ describe("sidebar rate-limit recovery", () => {
     await screen.findByText("Scheduled · 5pm");
     reloaded.slot.lifecycle.unmount();
 
-    mount({ ...options, overrides: { ...overrides, experimental_statusChangedAt: 200 } });
+    mount({ ...options, overrides });
     expect(await screen.findByText("Limit reached")).toBeDefined();
   });
 
@@ -416,7 +427,7 @@ describe("sidebar rate-limit recovery", () => {
   ] as const)("keeps other %s work visible when the queue removes the retry", async (queuedWork, label) => {
     const { slot, setState } = mount({ initial: retrying, overrides: { queuedWork, indicator: "unread-error" } });
     await screen.findByText("Retrying at 5:15pm");
-    setState(warning);
+    setState(dismissed);
     await slot.behavior.emitRealtime(RATE_LIMITS_CHANNEL, {});
     expect(await screen.findByText(label)).toBeDefined();
     expect(screen.queryByText("Limit reached")).toBeNull();
@@ -438,27 +449,39 @@ describe("sidebar rate-limit recovery", () => {
       ),
     );
     expect(screen.getByText("Retrying at 5:15pm")).toBeDefined();
-    expect(localStorage.getItem(STORAGE_KEYS.dismissedLimits.key)).toBeNull();
   });
 
-  it("keeps a cancellation in memory and reports a blocked storage write", async () => {
-    const { slot } = mount({ initial: retrying, overrides: { indicator: "unread-error", indicatorLabel: "Failed" } });
-    const cancel = await screen.findByRole("button", { name: "Cancel bb's retry for Limited work" });
-    const save = Storage.prototype.setItem;
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
-      if (key === STORAGE_KEYS.dismissedLimits.key) throw new DOMException("Blocked", "SecurityError");
-      save.call(this, key, value);
+  it("keeps an old thread in Active after its retry is cancelled", async () => {
+    const old = Date.now() - 7 * 86_400_000;
+    mount({
+      inactive: true,
+      initial: retrying,
+      overrides: {
+        isUnread: true,
+        indicator: "unread-error",
+        indicatorLabel: "Failed",
+        createdAt: old,
+        updatedAt: old,
+        latestAttentionAt: old,
+      },
     });
-    fireEvent.click(cancel);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel bb's retry for Limited work" }));
     await screen.findByRole("button", { name: "Continue at 5pm for Limited work" });
-    expect(toastMocks.error).toHaveBeenCalledWith(
-      "Could not save dismissed provider limits on this device",
-      expect.anything(),
-    );
-    await slot.behavior.emitRealtime(RATE_LIMITS_CHANNEL, {});
+    expect(screen.queryByRole("region", { name: "Inactive" })).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Active" })).getByText("Limited work")).toBeDefined();
+  });
+
+  it("agrees on the hover card, and shows an unsent draft again", async () => {
+    mount({
+      initial: retrying,
+      overrides: { isUnread: true, indicator: "unread-error", indicatorLabel: "Failed" },
+      draftThreadIds: ["limited"],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel bb's retry for Limited work" }));
+    expect(await screen.findByText("Draft")).toBeDefined();
     fireEvent.pointerMove(screen.getByRole("link", { name: "Limited work" }), { pointerType: "mouse" });
     const details = await screen.findByRole("dialog", { name: "Thread details" });
-    expect(within(details).getByText("Status: Idle")).toBeDefined();
+    expect(within(details).getByText("Status: Thread has unsubmitted draft")).toBeDefined();
     expect(within(details).queryByText(/You've hit your session limit/)).toBeNull();
     expect(screen.queryByText("Limit reached")).toBeNull();
   });
@@ -471,7 +494,6 @@ describe("sidebar rate-limit recovery", () => {
     expect(screen.getByRole("button", { name: "Cancel scheduled Continue for Limited work" })).toBeDefined();
     expect(cancelCall).toHaveBeenCalledTimes(1);
     expect(cancelCall).toHaveBeenCalledWith({ threadId: "limited", queuedMessageId: "retry_1" });
-    expect(localStorage.getItem(STORAGE_KEYS.dismissedLimits.key)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel scheduled Continue for Limited work" }));
     await screen.findByRole("button", { name: "Continue at 5pm for Limited work" });
     expect(screen.queryByText("Limit reached")).toBeNull();
@@ -529,9 +551,7 @@ describe("sidebar rate-limit recovery", () => {
     await slot.behavior.emitRealtime(RATE_LIMITS_CHANNEL, {});
     expect(lookups()).toBe(initial + 2);
     await act(async () => answers.at(-1)!.resolve(warning));
-    expect(await screen.findByRole("button", { name: "Continue at 5pm for Limited work" })).toBeDefined();
-    expect(screen.queryByText("Scheduled · 5pm")).toBeNull();
-    expect(screen.queryByText("Limit reached")).toBeNull();
+    expect(await screen.findByText("Limit reached")).toBeDefined();
   });
 
   it("allows choosing a time when the provider has no reset timestamp", async () => {

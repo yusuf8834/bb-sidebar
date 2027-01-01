@@ -29,10 +29,7 @@ export function safeSetItem(key: string, value: string, storage: "local" | "sess
     if (!isQuotaExceededError(error)) return false;
 
     // A notice acknowledgement must never evict another preference.
-    const notice =
-      key === STORAGE_KEYS.whatsNew.key ||
-      key === STORAGE_KEYS.randomSettleNotice.key ||
-      key === STORAGE_KEYS.dismissedLimits.key;
+    const notice = key === STORAGE_KEYS.whatsNew.key || key === STORAGE_KEYS.randomSettleNotice.key;
     const candidates = notice ? [] : PLUGIN_STORAGE_KEYS;
 
     // Retry after each eviction so higher-priority preferences survive as

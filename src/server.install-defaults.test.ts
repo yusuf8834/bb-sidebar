@@ -119,7 +119,7 @@ it("marks quiet-thread settling and the Inactive shelf for an install made after
   // auto-archive tables can be recreated in place.
   db.exec("ALTER TABLE thread_lifecycle DROP COLUMN return_token");
   db.exec("ALTER TABLE thread_lifecycle DROP COLUMN continue_message_id");
-  db.prepare("DELETE FROM _bb_migrations WHERE id >= (SELECT MAX(id) - 5 FROM _bb_migrations)").run();
+  db.prepare("DELETE FROM _bb_migrations WHERE id >= (SELECT MAX(id) - 6 FROM _bb_migrations)").run();
   db.prepare("INSERT INTO inbox_order (thread_id, sort_index) VALUES (?, ?)").run("thr", 0);
   const upgraded = await host.harness.lifecycle.reload(plugin);
   disposers.push(() => upgraded.harness.lifecycle.dispose());
@@ -143,7 +143,7 @@ it.each([
 ])("marks only the Inactive shelf for a later install with %s", async (_, insertData) => {
   const host = await start(createFakePluginHost({ pluginId: "bb-sidebar" }));
   const db = host.bb.storage.database();
-  db.prepare("DELETE FROM _bb_migrations WHERE id = (SELECT MAX(id) FROM _bb_migrations)").run();
+  db.prepare("DELETE FROM _bb_migrations WHERE id >= (SELECT MAX(id) - 1 FROM _bb_migrations)").run();
   db.exec(insertData);
   const upgraded = await host.harness.lifecycle.reload(plugin);
   disposers.push(() => upgraded.harness.lifecycle.dispose());

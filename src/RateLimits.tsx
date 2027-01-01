@@ -1,28 +1,14 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRealtime, useRealtimeConnectionState, useRpc, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { bbSidebarRpcContract, ThreadRecoveryState } from "./contract";
 import { RATE_LIMITS_CHANNEL } from "./realtime-channels";
 import { errorDetail, toast } from "./lib/toast";
 import { useOnDemandLookups } from "./useOnDemandLookups";
-import { limitOf, limitStatus } from "./rate-limit-labels";
-import { lastStatusChange } from "./inbox-layout";
-import { STORAGE_KEYS } from "./lib/storage-keys";
-import { readStoredValue, threadTimestampsCodec, writeStoredValue } from "./lib/storage-codec";
+import { limitOf } from "./rate-limit-labels";
 
 type LimitRows = Record<string, ThreadRecoveryState | null>;
 const RateLimitsContext = createContext<{
   rows: LimitRows;
-  dismissed: ReadonlyMap<string, number>;
   pending: ReadonlySet<string>;
   schedule: (threadId: string, sendAt?: number) => Promise<boolean>;
   /** `retry` names bb's queued retry, which the server cancels the same way. */
@@ -177,7 +163,10 @@ export function RateLimitsProvider({
           setRows((previous) => {
             const limit = limitOf(previous[threadId]);
             const next =
-              limit?.retry?.id === queuedMessageId ? { ...limit, retry: null } : limit && { ...limit, scheduled: null };
+              limit &&
+              (limit.retry?.id === queuedMessageId
+                ? { ...limit, retry: null, dismissed: true }
+                : { ...limit, scheduled: null, dismissed: true });
             return { ...previous, [threadId]: next ?? null };
           });
           await refresh();
@@ -190,72 +179,19 @@ export function RateLimitsProvider({
     () => (onDemand.values.size === 0 ? rows : { ...Object.fromEntries(onDemand.values), ...rows }),
     [onDemand.values, rows],
   );
-  const dismissed = useDismissedLimits(threads, merged);
   const { lookUp } = onDemand;
   const value = useMemo(
-    () => ({ rows: merged, dismissed, pending, schedule, cancel, lookUp }),
-    [merged, dismissed, pending, schedule, cancel, lookUp],
+    () => ({ rows: merged, pending, schedule, cancel, lookUp }),
+    [merged, pending, schedule, cancel, lookUp],
   );
   return <RateLimitsContext.Provider value={value}>{children}</RateLimitsContext.Provider>;
-}
-
-const dismissalKey = STORAGE_KEYS.dismissedLimits.key;
-
-function useDismissedLimits(threads: readonly PluginSidebarThread[], rows: LimitRows) {
-  const [dismissed, setDismissed] = useState(
-    () => readStoredValue(dismissalKey, threadTimestampsCodec) ?? new Map<string, number>(),
-  );
-  type QueuedLimit = { messageId: string; stamp: number };
-  const queued = useRef(new Map<string, QueuedLimit>());
-  // A queued message can outlive its failed turn, so keep the status time from when it first appeared.
-  useLayoutEffect(() => {
-    const waiting = new Map<string, QueuedLimit>();
-    let next: Map<string, number> | undefined;
-    for (const thread of threads) {
-      const { id } = thread;
-      const saved = dismissed.get(id);
-      if (saved === undefined && !rows[id]) continue;
-      const stamp = lastStatusChange(thread);
-      if (saved !== undefined && (thread.status !== "error" || saved !== stamp)) {
-        next ??= new Map(dismissed);
-        next.delete(id);
-      }
-      const limit = limitOf(rows[id]);
-      if (!limit || thread.status !== "error") continue;
-      const previous = queued.current.get(id);
-      const messageId = limit.retry?.id ?? limit.scheduled?.id;
-      if (messageId) {
-        waiting.set(id, previous?.messageId === messageId ? previous : { messageId, stamp });
-      } else if (previous?.stamp === stamp && saved !== stamp) {
-        next ??= new Map(dismissed);
-        next.set(id, stamp);
-      }
-    }
-    queued.current = waiting;
-    if (!next) return;
-    setDismissed(next);
-    if (!writeStoredValue(dismissalKey, threadTimestampsCodec, next)) {
-      toast.error("Could not save dismissed provider limits on this device");
-    }
-  }, [threads, rows, dismissed]);
-  return dismissed;
 }
 
 export function useThreadLimit(thread: PluginSidebarThread) {
   const context = useContext(RateLimitsContext);
   const limit = limitOf(context?.rows[thread.id]);
-  if (!mayHaveLimit(thread) || !limit) return null;
-  if (limit.retry || limit.scheduled || context?.dismissed.get(thread.id) !== lastStatusChange(thread)) {
-    return { ...limit, dismissed: false, label: limitStatus(limit) } as const;
-  }
-  switch (thread.queuedWork) {
-    case "failed":
-      return { ...limit, dismissed: true, label: "Send failed", indicator: "queued-failed" } as const;
-    case "waiting":
-      return { ...limit, dismissed: true, label: "Queued", indicator: "queued-waiting" } as const;
-    case "none":
-      return { ...limit, dismissed: true, label: null, indicator: "none" } as const;
-  }
+  if (!mayHaveLimit(thread)) return null;
+  return limit;
 }
 
 /**

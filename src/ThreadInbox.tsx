@@ -38,7 +38,7 @@ import { orderPinnedThreads } from "./pinned-order";
 import { parseConfiguredSnoozePresets } from "./lifecycle";
 import { parseInactiveAfterHours } from "./inactive";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
-import { useWorkingForDisplay } from "./StatusSlot";
+import { useThreadsWithoutDismissedLimits, useWorkingForDisplay } from "./StatusSlot";
 import { useScrollFade } from "./useScrollFade";
 import { useSettleSlot } from "./useSettleSlot";
 import { useShelveActions } from "./useShelveActions";
@@ -274,7 +274,7 @@ function ThreadInboxContent({
   );
   const projectGroups = useInboxProjectGroups({
     skipNextMotion: listAnimationController.skipNextMotion,
-    orderedInbox,
+    orderedInbox: useThreadsWithoutDismissedLimits(orderedInbox),
     dragOrder,
     expanded: expandedShelves.active,
     activeThreadId: activeListThreadId,

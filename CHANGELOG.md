@@ -9,13 +9,12 @@
 
 ### Improved
 
-- **Cancel a retry without leaving a warning** — After the last retry or scheduled Continue is cancelled, the sidebar remembers that turn on this device. Hover to schedule Continue again. A new limit still shows. [#115](https://github.com/yusuf8834/bb-sidebar/issues/115)
-
 - **Bots show their own avatar** — A Bot's row, subthread icon and hover card show the character you chose for it instead of the generic robot. Moving avatars stay still until you point at them. Needs a bb version with Bot avatars.
 - The first hover on a long thread after a restart no longer reads the thread's whole history again to find its pull requests. [#118](https://github.com/yusuf8834/bb-sidebar/pull/118) by [@jacobmichels](https://github.com/jacobmichels)
 - **Pin and Parent respond right away** — Choosing **Pin** or a **Parent** from a thread's menu moves the row when you click. If the change fails, the row goes back with the usual message. [#119](https://github.com/yusuf8834/bb-sidebar/pull/119) by [@jacobmichels](https://github.com/jacobmichels)
 - **Settle responds right away** — The Settle animation now starts when you click, instead of after the server answers. If the settle fails, the thread comes back to its place with the usual message. [#120](https://github.com/yusuf8834/bb-sidebar/pull/120) by [@jacobmichels](https://github.com/jacobmichels)
 - **No more waiting for a slow machine** — Settle, Park and Snooze now leave the open thread and offer Undo as soon as the move is saved. The thread's agent is stopped and its unused terminals are closed in the background, and a reminder about anything left running joins the message when that is done. [#120](https://github.com/yusuf8834/bb-sidebar/pull/120) by [@jacobmichels](https://github.com/jacobmichels)
+- **Cancelling a retry clears its warning** — When you cancel the last retry or scheduled Continue of a thread that hit a provider limit, its row stops saying **Limit reached**, on every device. Continue stays available on hover, and the next limit shows again. [#124](https://github.com/yusuf8834/bb-sidebar/pull/124) by [@ArkTarusov](https://github.com/ArkTarusov)
 
 ### Fixed
 
