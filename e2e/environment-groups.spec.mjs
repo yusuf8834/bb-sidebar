@@ -66,3 +66,73 @@ for (const [name, theme, width] of [
     await expect(shelf(page, "Active").getByRole("link")).toHaveCount(4);
   });
 }
+
+test("a child drops out of its tree anywhere in grouped Active", async ({ page, request, worktrees }) => {
+  await reset(request);
+  // The fixture deletes in order, and bb refuses to delete a parent before its child.
+  const [child, parent, other, last] = worktrees;
+  const parentOf = async () => (await cli(["thread", "get", child.id])).thread.parentThreadId;
+  await rpc(request, "setThreadParent", { threadId: child.id, parentThreadId: parent.id });
+  await rpc(request, "reorderInbox", { inboxThreadIds: [parent.id, other.id, last.id] });
+  await page.setViewportSize({ width: 1280, height: 1200 });
+  await open(page);
+  await page.getByRole("button", { name: "Sort active threads: Manual order" }).click();
+  for (const name of ["Group by project", "Group by worktree"])
+    await page.getByRole("checkbox", { name, exact: true }).click();
+  await page.keyboard.press("Escape");
+  const active = shelf(page, "Active");
+  const chip = active.getByRole("button", { name: /^1 child thread/ });
+  await expect(chip).toBeVisible();
+  if ((await chip.getAttribute("aria-expanded")) === "false") await chip.click();
+  const source = active.locator(`[data-child-thread-id="${child.id}"]`);
+  const top = active.locator('[data-unparent-shelf="active"]');
+  const row = (id) =>
+    active.locator("[data-parent-card]").filter({ has: page.locator(`[data-sidebar-thread-id="${id}"]`) });
+  const worktree = page.getByRole("button", { name: "fix/menus (2)", exact: true });
+  const over = async (target, part = 0.5) => {
+    const box = await target.boundingBox();
+    // Two steps give the drag a direction inside the target row.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * part - 1);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height * part);
+  };
+  const armed = (yes) => (yes ? expect(top) : expect(top).not).toHaveAttribute("data-nest-drop-target", "true");
+
+  // Its own parent is not a way out.
+  await source.hover();
+  await page.mouse.down();
+  await over(worktree);
+  await armed(true);
+  await over(row(parent.id));
+  await armed(false);
+  await page.mouse.up();
+  await expect(source).toBeVisible();
+  expect(await parentOf()).toBe(parent.id);
+
+  await source.hover();
+  await page.mouse.down();
+  await over(active.locator('[data-reorder-key^="project:"]').first());
+  await armed(true);
+  await over(worktree);
+  await armed(true);
+  await over(row(other.id), 0.25);
+  await armed(false);
+  await expect(row(other.id)).toHaveAttribute("data-nest-drop-target", "true");
+  await over(row(other.id), 0.8);
+  await armed(true);
+  mkdirSync("e2e-artifacts", { recursive: true });
+  await page.locator("[data-bb-sidebar-root]").screenshot({ path: "e2e-artifacts/grouped-unparent.png" });
+  await page.mouse.up();
+  await expect.poll(parentOf).toBeNull();
+  const search = page.getByRole("region", { name: "feature/search worktree", exact: true });
+  // With no saved position it joins the top of its own worktree.
+  await expect
+    .poll(() =>
+      search
+        .locator("[data-sidebar-thread-id]")
+        .evaluateAll((links) => links.map((link) => link.dataset.sidebarThreadId)),
+    )
+    .toEqual([child.id, parent.id]);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(parentOf).toBe(parent.id);
+  await expect(source).toBeVisible();
+});

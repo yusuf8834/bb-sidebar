@@ -1,7 +1,7 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { PointerEventHandler } from "react";
 import { createDragAutoScroll, findScrollContainer, listenForDrag } from "./drag-auto-scroll";
-import { createRowEntryTracker, inEntryHalf } from "./drag-thread-intent";
+import { createRowEntryTracker, inEntryHalf, inUnparentArea, ownTree } from "./drag-thread-intent";
 import { resolveSlot } from "./drag-reorder-geometry";
 import { createDragPreview } from "./drag-preview";
 import type { ListAnimationController } from "./useListMotion";
@@ -30,7 +30,7 @@ export interface ThreadDragReparentState {
   targetParentTitle: string | null;
   /** Real slot in the destination list, retained while hovering over a possible parent. */
   placement: UnparentPlacement | null;
-  /** Highlighted shelf header when dragging a child onto it. */
+  /** Shelf whose header lights up because dropping here moves the child to its top level. */
   unparentShelf: PlacementShelf | null;
 }
 
@@ -237,6 +237,7 @@ export function createDirectReparentDragHandler({
     const movingTitle = threadDisplayTitle(thread);
     const hasParent = thread.parentThreadId !== null;
     const rowAnchor = event.currentTarget;
+    const tree = ownTree(rowAnchor);
 
     let engaged = false;
     let finished = false;
@@ -273,7 +274,7 @@ export function createDirectReparentDragHandler({
       if (contentY !== lastContentY) direction = Math.sign(contentY - lastContentY);
       lastContentY = contentY;
       const entry = rowEntry(hit?.kind === "thread" ? hit.threadId : null, direction);
-      const unparentShelf = hit?.kind === "shelf-header" && isChildMoving ? hit.shelf : null;
+      const headerShelf = hit?.kind === "shelf-header" && isChildMoving ? hit.shelf : null;
       let placement: UnparentPlacement | null = null;
       let parentId: string | null | undefined;
       const section = isChildMoving ? placementSection(sidebarRoot, element, clientY) : null;
@@ -314,17 +315,19 @@ export function createDirectReparentDragHandler({
           clientX <= rect.right &&
           clientY >= rect.bottom &&
           clientY <= rect.bottom + LIST_END_GAP_PX;
-        if (unparentShelf || below) {
+        if (headerShelf || below) {
           const roots = list.querySelectorAll<HTMLElement>(
             ":scope > li:not([data-live-placement]) [data-sidebar-thread-id]",
           );
-          const edge = roots[unparentShelf ? 0 : roots.length - 1]?.dataset.sidebarThreadId;
-          if (edge) placement = { shelf, targetThreadId: edge, position: unparentShelf ? "before" : "after" };
+          const edge = roots[headerShelf ? 0 : roots.length - 1]?.dataset.sidebarThreadId;
+          if (edge) placement = { shelf, targetThreadId: edge, position: headerShelf ? "before" : "after" };
         }
       }
       const parent = parentId && parentFor(liveThreads, parentId, dropping);
       // Keep the first target still until the midpoint has been crossed.
       if (parent && !previous) placement = null;
+      const inArea = isChildMoving && !parent && !placement && inUnparentArea(element, tree);
+      const unparentShelf = headerShelf ?? (inArea ? "active" : null);
       const targetParentId = parent ? parent.id : null;
       const targetParentTitle = parent ? threadDisplayTitle(parent) : null;
       const next: ThreadDragReparentState = {

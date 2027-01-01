@@ -164,7 +164,12 @@ export function CollapsibleShelf({
   const dragReparent = useDragReparent();
   const isUnparentHeader = unparentShelf !== undefined && dragReparent?.reparentDrag?.unparentShelf === unparentShelf;
   return (
-    <section aria-label={label} hidden={hidden} data-manual-unparent-shelf={manualUnparent ? unparentShelf : undefined}>
+    <section
+      aria-label={label}
+      hidden={hidden}
+      data-manual-unparent-shelf={manualUnparent ? unparentShelf : undefined}
+      data-unparent-area={unparentShelf && !manualUnparent ? "" : undefined}
+    >
       <div className="relative">
         <button
           type="button"

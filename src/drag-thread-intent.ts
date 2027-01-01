@@ -8,6 +8,17 @@ export function inEntryHalf(bounds: DOMRect, clientY: number, direction: number)
   );
 }
 
+/** The top-level card whose tree holds this child, so dropping there changes nothing. */
+export function ownTree(row: Element) {
+  return row.closest("[data-drag-visual]")?.parentElement ?? null;
+}
+
+/** Sorted and grouped Active has no slots to insert into, so its whole
+ * section stands in for its header, except over the child's own tree. */
+export function inUnparentArea(element: Element | null, tree: Element | null) {
+  return !!element?.closest("[data-unparent-area]") && !tree?.contains(element);
+}
+
 /** Outside the source list there is no ordering slot to tell us which side
  * we entered. Keep that direction until we leave the row, even on release. */
 export function createRowEntryTracker() {
