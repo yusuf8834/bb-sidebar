@@ -1,6 +1,6 @@
 import { PluginCliError, cliCommand, defineCli } from "@get-bb/plugin-sdk";
 import type { PluginCliContext } from "@get-bb/plugin-sdk";
-import type { ServerHandlers } from "./server-context";
+import type { ServerContext, ServerHandlers } from "./server-context";
 import type { ThreadRecoveryState } from "./contract";
 import { limitOf } from "./rate-limit-labels";
 import type { CleanupThread, createServerLifecycle } from "./server-lifecycle";
@@ -77,6 +77,7 @@ function parseWake(value: string, now = new Date()): number {
 type ThreadLimits = (input: { keys: string[] }) => Promise<Record<string, ThreadRecoveryState | null>>;
 
 export function createServerCli(
+  ctx: ServerContext,
   lifecycle: ReturnType<typeof createServerLifecycle>,
   handlers: CliHandlers,
   threadLimits: ThreadLimits,
@@ -116,6 +117,18 @@ export function createServerCli(
     return { rowThread, shelf: shelfOf(rowThread) };
   };
 
+  // Threads answer for their own project; only an empty result needs the
+  // project list, to tell a mistyped ID from a project without threads.
+  const requireProject = async (projectId: string, threads: CleanupThread[]) => {
+    if (threads.some((thread) => thread.projectId === projectId)) return;
+    const projects = await ctx.bb.sdk.projects.list({ includePersonal: true });
+    if (projects.some((project) => project.id === projectId)) return;
+    throw new PluginCliError(`No project with ID '${projectId}'`, {
+      code: "project_not_found",
+      hint: "Use a project ID from bb project list.",
+    });
+  };
+
   return defineCli({
     name: "sidebar",
     summary: "Snooze, settle, park, pin, and re-parent threads in the BB Sidebar",
@@ -125,6 +138,11 @@ export function createServerCli(
         options: {
           state: { type: "enum", values: SHELVES, description: "Only threads on this shelf" },
           all: { type: "boolean", description: "Every project, not just the calling thread's" },
+          project: {
+            type: "string",
+            placeholder: "id",
+            description: "Only this project, instead of the calling thread's",
+          },
           limit: {
             type: "integer",
             min: 1,
@@ -141,10 +159,15 @@ export function createServerCli(
           },
           json: { type: "boolean", description: "Emit JSON: { threads, total, offset, nextOffset }" },
         },
-        async run({ options }, ctx) {
+        async run({ options }, caller) {
+          if (options.all && options.project !== undefined) {
+            throw new PluginCliError("Use --project or --all, not both", { code: "invalid_value" });
+          }
           const all = await loadPolicyThreads();
+          if (options.project !== undefined) await requireProject(options.project, all);
+          const projectId = options.project ?? caller.projectId;
           const matching = placeOnRowShelves(all, await loadShelfResolver(all))
-            .filter(({ thread }) => options.all || !ctx.projectId || thread.projectId === ctx.projectId)
+            .filter(({ thread }) => options.all || !projectId || thread.projectId === projectId)
             .filter(({ shelf }) => !options.state || shelf === options.state)
             // Ties break by id so pages stay stable between calls.
             .sort(

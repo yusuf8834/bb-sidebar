@@ -117,6 +117,100 @@ describe("bb sidebar CLI", () => {
     expect(past.stdout).toBe("No threads at offset 9; 4 match\n");
   });
 
+  describe("list --project", () => {
+    const load = async () => {
+      const threads = [
+        projectThread({ id: "thr_a", latestAttentionAt: 100 }),
+        projectThread({ id: "thr_b", latestAttentionAt: 90, projectId: "proj_2" }),
+        projectThread({ id: "thr_c", latestAttentionAt: 80, projectId: "proj_2", parentThreadId: "thr_a" }),
+        projectThread({ id: "thr_d", latestAttentionAt: 70, projectId: "proj_2" }),
+      ];
+      const projects = ["proj_1", "proj_2", "proj_empty"].map((id) => ({
+        ...projectsWith(threads.filter((thread) => thread.projectId === id))[0]!,
+        id,
+      }));
+      const { bb, harness } = createFakePluginHost({
+        pluginId: "bb-sidebar",
+        sdk: {
+          projects: { list: async () => projects },
+          threads: { get: async ({ threadId }) => makeThreadResponse({ id: threadId }) },
+        },
+      });
+      await plugin(bb);
+      disposers.push(() => harness.lifecycle.dispose());
+      const run = (args: string[], caller = {}) => harness.behavior.runCli(["list", ...args], caller);
+      const page = async (args: string[], caller = {}) => {
+        const { threads: rows, ...rest } = JSON.parse((await run([...args, "--json"], caller)).stdout) as {
+          threads: { threadId: string; shelf: string }[];
+          total: number;
+          nextOffset: number | null;
+        };
+        return { ids: rows.map((row) => row.threadId), rows, ...rest };
+      };
+      return { harness, run, page };
+    };
+
+    it("lists only that project from a terminal or another project's thread", async () => {
+      const { page } = await load();
+      const only = { ids: ["thr_b", "thr_c", "thr_d"], total: 3 };
+      expect(await page(["--project", "proj_2"])).toMatchObject(only);
+      expect(await page(["--project", "proj_2"], { threadId: "thr_a", projectId: "proj_1" })).toMatchObject(only);
+      // Without it, the calling thread's project and the terminal's full list stay.
+      expect(await page([], { threadId: "thr_a", projectId: "proj_1" })).toMatchObject({ ids: ["thr_a"], total: 1 });
+      expect(await page([])).toMatchObject({ total: 4 });
+    });
+
+    it("counts pages and shelves within that project and keeps the JSON shape", async () => {
+      const { harness, run, page } = await load();
+      const limited = ["--project", "proj_2", "--limit", "2"];
+      expect(await page(limited)).toMatchObject({ ids: ["thr_b", "thr_c"], total: 3, nextOffset: 2 });
+      expect(await page([...limited, "--offset", "2"])).toMatchObject({ ids: ["thr_d"], total: 3, nextOffset: null });
+      expect((await run(limited)).stdout).toContain("Showing 1-2 of 3; next page: --offset 2\n");
+
+      // thr_c sits in the row of a parent in the other project.
+      await harness.behavior.runCli(["snooze", "1h", "--thread", "thr_a"]);
+      await harness.behavior.runCli(["snooze", "1h", "--thread", "thr_d"]);
+      const snoozed = ["--project", "proj_2", "--state", "snoozed"];
+      expect(await page([...snoozed, "--limit", "1"])).toMatchObject({ ids: ["thr_c"], total: 2, nextOffset: 1 });
+      const { stdout } = await run([...snoozed, "--offset", "1", "--json"]);
+      expect(JSON.parse(stdout)).toEqual({
+        threads: [
+          {
+            threadId: "thr_d",
+            title: null,
+            shelf: "snoozed",
+            pinned: false,
+            parentThreadId: null,
+            snoozedUntil: expect.any(Number),
+          },
+        ],
+        total: 2,
+        offset: 1,
+        nextOffset: null,
+      });
+    });
+
+    it("rejects --all with it", async () => {
+      const { run } = await load();
+      expect(await run(["--project", "proj_2", "--all"])).toMatchObject({
+        exitCode: 1,
+        stderr: expect.stringContaining("Use --project or --all, not both"),
+      });
+    });
+
+    it("tells an unknown project from one without threads", async () => {
+      const { run } = await load();
+      // An empty value, such as an unset shell variable, must not list the caller's project.
+      for (const id of ["proj_typo", ""]) {
+        expect(await run(["--project", id], { projectId: "proj_1" })).toMatchObject({
+          exitCode: 1,
+          stderr: expect.stringContaining(`No project with ID '${id}'`),
+        });
+      }
+      expect(await run(["--project", "proj_empty"])).toMatchObject({ exitCode: 0, stdout: "No threads\n" });
+    });
+  });
+
   it("needs exactly one of a parent or --clear", async () => {
     const harness = await loadPlugin();
     expect(await harness.behavior.runCli(["parent"], { threadId: "thr_1" })).toMatchObject({ exitCode: 1 });

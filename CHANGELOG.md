@@ -6,6 +6,7 @@
 
 - **Compact pinned threads** — Show pinned threads on one line without compacting every Active thread, under **Settings → BB Sidebar → Appearance → Thread display**. [#117](https://github.com/yusuf8834/bb-sidebar/pull/117) by [@crispearson](https://github.com/crispearson)
 - **Turn off Settle animations** — Choose **None** under **Settings → BB Sidebar → Appearance → Settle animation** and threads move to Settled without an effect. [#123](https://github.com/yusuf8834/bb-sidebar/pull/123)
+- **List one project's threads from the command line** — `bb sidebar list --project <id>` lists only that project, from any thread or a plain terminal. An ID that matches no project is an error. [#129](https://github.com/yusuf8834/bb-sidebar/pull/129)
 
 ### Improved
 
