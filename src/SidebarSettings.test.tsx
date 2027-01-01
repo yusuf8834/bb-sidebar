@@ -286,12 +286,27 @@ it("defaults to Random and saves a fixed animation or Random as the preference",
     "Event horizon",
     "Heavenly paperwork",
     "Random",
+    "None",
   ]);
   fireEvent.click(screen.getByRole("option", { name: "Green sweep" }));
   await waitFor(() => expect(writes).toEqual([{ settleAnimation: "sweep" }]));
   fireEvent.keyDown(picker, { key: "Enter" });
   fireEvent.click(screen.getByRole("option", { name: "Random" }));
   await waitFor(() => expect(writes).toEqual([{ settleAnimation: "sweep" }, { settleAnimation: "random" }]));
+});
+
+it("saves None and hides the Reduce Motion switch while it is chosen", async () => {
+  const { writes } = renderSettings();
+  const picker = await screen.findByRole("combobox", { name: "Settle animation" });
+  const override = { name: "Play Settle animations with Reduce Motion" };
+  expect(screen.getByRole("switch", override)).toBeTruthy();
+  fireEvent.keyDown(picker, { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "None" }));
+  expect(screen.queryByRole("switch", override)).toBeNull();
+  await waitFor(() => expect(writes).toEqual([{ settleAnimation: "none" }]));
+  fireEvent.keyDown(picker, { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "Random" }));
+  expect(screen.getByRole("switch", override)).toBeTruthy();
 });
 
 it("keeps invalid shortcuts editable while saving unrelated changes, including on exit", async () => {
