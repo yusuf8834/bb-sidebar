@@ -6,6 +6,7 @@
 
 - **Compact pinned threads** — Show pinned threads on one line without compacting every Active thread, under **Settings → BB Sidebar → Appearance → Thread display**. [#117](https://github.com/yusuf8834/bb-sidebar/pull/117) by [@crispearson](https://github.com/crispearson)
 - **Turn off Settle animations** — Choose **None** under **Settings → BB Sidebar → Appearance → Settle animation** and threads move to Settled without an effect. [#123](https://github.com/yusuf8834/bb-sidebar/pull/123)
+- **List one project's threads from the command line** — `bb sidebar list --project <id>` lists only that project, from any thread or a plain terminal. An ID that matches no project is an error. [#129](https://github.com/yusuf8834/bb-sidebar/pull/129)
 
 ### Improved
 
@@ -20,6 +21,7 @@
 
 ### Fixed
 
+- **Hover cards stay visible beside a browser tab** — In the desktop app, a browser tab right next to the sidebar covered thread hover cards. The card now opens below the row, inside the sidebar, when a browser tab would hide it. [#128](https://github.com/yusuf8834/bb-sidebar/pull/128)
 - **Drag a child out in any Active view** — When Active is sorted or grouped by project, you can now pull a child thread out of its parent by dropping it between threads, on a project or worktree heading, or on the blank space below the list. Before, only the **Active** heading accepted it. To nest it under another thread instead, drop it on the middle of that thread. [#125](https://github.com/yusuf8834/bb-sidebar/pull/125) · [#127](https://github.com/yusuf8834/bb-sidebar/pull/127)
 - **Archive settled threads** no longer archives Bots, which paused their scheduled tasks. A thread with a Bot among its children stays too.
 - Opening the sidebar with hundreds of settled threads is faster. It draws right away from a saved list of up to 2,000 threads. When that list is missing or may be incomplete, the sidebar waits up to five seconds for thread states before drawing Active. [#116](https://github.com/yusuf8834/bb-sidebar/pull/116) by [@Kacep91](https://github.com/Kacep91)

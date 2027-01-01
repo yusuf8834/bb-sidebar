@@ -21,9 +21,10 @@ env -i PATH="$PATH" HOME="$HOME" npm run e2e -- --grep 'toggle sequence'
 ```
 
 `@playwright/test` supplies role locators, retrying assertions, PNG comparisons,
-and failure screenshots/traces. `e2e:cli` seeds three idle threads and runs each
-`bb sidebar` subcommand through the scratch CLI, checking the result with
-`bb sidebar list --json` and the plugin RPC; its command transcript is saved to
+and failure screenshots/traces. `e2e:cli` seeds three idle threads, adds a second
+project for `list --project`, and runs each `bb sidebar` subcommand through the
+scratch CLI, checking the result with `bb sidebar list --json` and the plugin
+RPC; its command transcript is saved to
 `e2e-artifacts/cli-transcript.log`. All three commands use `scripts/e2e/server.mjs` and
 the pinned bb-app (`devDependencies.bb-app`). Neither runs as part of
 `npm run check`. Run e2e separately from Vitest; the scratch server and

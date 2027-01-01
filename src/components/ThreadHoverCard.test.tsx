@@ -14,6 +14,7 @@ function Card() {
 }
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -139,4 +140,29 @@ it("never opens from a touch: a tap moves, presses, focuses and clicks without a
     await vi.advanceTimersByTimeAsync(400);
   });
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it.each([
+  { layout: "fills the space beside the row", left: 300, side: "bottom" },
+  { layout: "starts past the card", left: 700, side: "right" },
+  { layout: "is hidden", left: 300, height: 0, side: "right" },
+])("opens on the $side when a desktop browser tab $layout", async ({ left, height = 800, side }) => {
+  vi.useFakeTimers();
+  // jsdom has no layout, and a zero-size viewport makes Radix flip every side.
+  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1200);
+  vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(800);
+  render(
+    <>
+      <Card />
+      <div data-app-browser="" data-testid="browser" />
+    </>,
+  );
+  const row = screen.getByRole("link", { name: "Thread" });
+  vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 290, 60));
+  vi.spyOn(screen.getByTestId("browser"), "getBoundingClientRect").mockReturnValue(new DOMRect(left, 0, 900, height));
+  fireEvent.pointerMove(row);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(260);
+  });
+  expect(screen.getByRole("dialog").getAttribute("data-side")).toBe(side);
 });

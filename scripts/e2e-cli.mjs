@@ -1,7 +1,8 @@
 // Drives `bb sidebar` against the scratch server from scripts/e2e/server.mjs.
 // The transcript of every command is kept in e2e-artifacts/cli-transcript.log.
 import { writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { finishFixtureTurn } from "./e2e/fixture-turn.mjs";
 import { startScratchServer } from "./e2e/server.mjs";
 
 const results = [];
@@ -9,10 +10,11 @@ const transcript = [];
 const server = await startScratchServer();
 
 async function sidebar(argv, threadId) {
-  const env = threadId ? { ...server.env, BB_THREAD_ID: threadId } : server.env;
+  // bb gives a thread both; every calling thread here is in the first project.
+  const env = threadId ? { ...server.env, BB_THREAD_ID: threadId, BB_PROJECT_ID: server.projectId } : server.env;
   const result = await server.cli(["sidebar", ...argv], { allowFailure: true, env });
   transcript.push(
-    `$ ${threadId ? `BB_THREAD_ID=${threadId} ` : ""}bb sidebar ${argv.join(" ")}  [exit ${result.code}]`,
+    `$ ${threadId ? `BB_PROJECT_ID=${server.projectId} BB_THREAD_ID=${threadId} ` : ""}bb sidebar ${argv.join(" ")}  [exit ${result.code}]`,
   );
   transcript.push((result.stdout + result.stderr).trimEnd());
   return result;
@@ -151,6 +153,54 @@ try {
     expect(first.total === 3 && first.nextOffset === 2 && second.nextOffset === null, JSON.stringify([first, second]));
     const seen = [...first.threads, ...second.threads].map((row) => row.threadId);
     expect(new Set(seen).size === 3, seen.join(","));
+  });
+  // Runs last: the steps above count the threads of every project.
+  await step("list --project lists one other project", async () => {
+    const json = async (argv) => JSON.parse((await server.cli([...argv, "--json"])).stdout);
+    const root = join(server.scratch, "second-repo");
+    const identity = ["-c", "user.name=Smoke", "-c", "user.email=smoke@example.invalid"];
+    await server.run("git", ["init", "--initial-branch=main", root]);
+    await server.run("git", ["-C", root, ...identity, "commit", "--allow-empty", "-m", "Second project fixture"]);
+    const created = await json(["project", "create", "--name", "Second project", "--root", root]);
+    const project = created.id ?? created.project.id;
+    const only = ["list", "--project", project];
+    const empty = await sidebar(only);
+    expect(empty.code === 0 && empty.stdout === "No threads\n", empty.stdout + empty.stderr);
+
+    const ids = [];
+    for (const title of ["Delta", "Echo"]) {
+      const spawn = ["thread", "spawn", "--project", project, "--title", title, "--prompt", ""];
+      const thread = await json([...spawn, "--provider", "codex", "--model", "gpt-5", "--environment", root]);
+      ids.push(thread.id ?? thread.thread.id);
+      await finishFixtureTurn(json, ids.at(-1));
+    }
+    // From a plain terminal, then from a thread in the first project.
+    for (const caller of [undefined, a.id]) {
+      const list = await sidebar(only, caller);
+      expect(ids.every((id) => list.stdout.includes(id)) && !list.stdout.includes(a.id), list.stdout);
+    }
+    const own = await sidebar(["list"], a.id);
+    expect(own.stdout.includes(a.id) && !ids.some((id) => own.stdout.includes(id)), own.stdout);
+    const pages = [];
+    for (const offset of ["0", "1"]) {
+      pages.push(JSON.parse((await sidebar([...only, "--limit", "1", "--offset", offset, "--json"])).stdout));
+    }
+    expect(pages[0].total === 2 && pages[0].nextOffset === 1 && pages[1].nextOffset === null, JSON.stringify(pages));
+    await sidebar(only.concat("--limit", "1"));
+    await sidebar(["snooze", "1h", "--thread", ids[0]]);
+    const snoozed = JSON.parse((await sidebar([...only, "--state", "snoozed", "--json"])).stdout);
+    expect(snoozed.total === 1 && snoozed.threads[0].threadId === ids[0], JSON.stringify(snoozed));
+
+    const both = await sidebar([...only, "--all"]);
+    expect(both.code !== 0 && both.stderr.includes("--project or --all"), both.stderr);
+    const typo = await sidebar(["list", "--project", "proj_typo"]);
+    expect(typo.code !== 0 && typo.stderr.includes("proj_typo"), typo.stdout + typo.stderr);
+    const envelope = JSON.parse((await sidebar(["list", "--project", "proj_typo", "--json"])).stdout);
+    expect(envelope.error?.code === "project_not_found", JSON.stringify(envelope));
+    const projects = await (await fetch(`${server.url}/api/v1/projects?includePersonal=true`)).json();
+    const personal = projects.find((entry) => entry.kind === "personal");
+    expect((await sidebar(["list", "--project", personal.id])).code === 0, "personal project rejected");
+    await sidebar(["list", "--help"]);
   });
   await step("isolation guard stayed clean", () => server.checkIsolation("complete"));
 } finally {
