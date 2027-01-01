@@ -198,7 +198,7 @@ export default async function plugin(bb: BbPluginApi) {
   const sideChats = createServerSideChats(ctx, lifecycle);
   const archiveRelease = createServerArchiveRelease(ctx);
   ctx.bb.rpc.register(bbSidebarRpcContract, { ...handlers, ...rateLimits, ...sideChats, ...archiveRelease.handlers });
-  ctx.bb.cli.register(createServerCli(lifecycle, handlers, rateLimits.getThreadLimits));
+  ctx.bb.cli.register(createServerCli(ctx, lifecycle, handlers, rateLimits.getThreadLimits));
   // New or resumed child work reopens the ancestor path, keeping its existing
   // sidebar nesting reachable. Siblings retain their own settled state.
   ctx.bb.events.on("thread.created", async ({ thread }) => {
