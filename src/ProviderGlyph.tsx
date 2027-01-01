@@ -18,11 +18,13 @@ export function ProviderGlyph({
   provider,
   threadId,
   className,
+  iconClassName = "size-3",
 }: {
   providerId: string;
   provider: SidebarProvider | null;
   threadId?: string;
   className?: string;
+  iconClassName?: string;
 }) {
   const label = provider?.displayName ?? providerId;
   return (
@@ -40,7 +42,7 @@ export function ProviderGlyph({
           provider={provider}
           threadId={threadId}
           aria-hidden
-          className="size-3 text-muted-foreground/70"
+          className={cn("text-muted-foreground/70", iconClassName)}
         />
       ) : (
         <span className="size-2 rounded-full bg-muted-foreground/50" />
