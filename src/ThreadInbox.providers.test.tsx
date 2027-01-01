@@ -78,8 +78,8 @@ describe("ThreadInbox", () => {
       // The thread id lets a provider draw this thread's own mark, such as a
       // Bot's avatar. The test icon passes unknown props to the DOM, lowercased.
       expect(mark.getAttribute("threadid")).toBe("thr_pi");
-      // The Bots plugin's CSS stills a moving avatar inside this attribute.
-      expect(glyph.dataset.sidebarThreadProvider).toBe("pi");
+      // still-glyphs.css holds a moving avatar still until this row is hovered.
+      expect(glyph.classList.contains("bb-sidebar-provider-glyph")).toBe(true);
       expect(mark.dataset.providerId).toBe("pi");
       expect(mark.dataset.providerLogo).toBe("/api/v1/system/providers/pi/logo");
       expect(JSON.parse(mark.dataset.providerTint!)).toEqual({ light: "#6D5DFB", dark: "#A99EFF" });

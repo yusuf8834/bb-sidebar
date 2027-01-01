@@ -54,6 +54,9 @@ it("shows direct subthreads in the hover card and opens them by keyboard or clic
     icon.getAttribute("threadid"),
   );
   expect(iconThreadIds.sort()).toEqual(["a", "b", "parent"]);
+  // Only the card's own avatar moves while the card is open (still-glyphs.css).
+  const moving = [...details.querySelectorAll(".bb-sidebar-moving-mark [data-provider-id]")];
+  expect(moving.map((icon) => icon.getAttribute("threadid"))).toEqual(["parent"]);
   expect(list.textContent).toContain("Codex · Working");
   expect(list.textContent).toContain("Claude Code · Needs you");
   expect(within(details).queryByText("Archived work")).toBeNull();
