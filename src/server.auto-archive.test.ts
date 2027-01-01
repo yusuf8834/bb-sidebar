@@ -318,6 +318,12 @@ describe("auto-archive exclusions", () => {
       [quiet("p"), quiet("c", { parentThreadId: "p", activity: { ...quiet("x").activity, activeWorkflowCount: 1 } })],
       [settledFor("p", 40), settledFor("c", 40)],
     ],
+    ["a Bot", [quiet("t", { providerId: "bb--bots" })], [settledFor("t", 40)]],
+    [
+      "a parent with a settled Bot child",
+      [quiet("p"), quiet("c", { parentThreadId: "p", providerId: "bb--bots" })],
+      [settledFor("p", 40), settledFor("c", 40)],
+    ],
     [
       "a parent with a pinned child",
       [quiet("p"), quiet("c", { parentThreadId: "p", pinnedAt: 3 })],

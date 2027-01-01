@@ -16,6 +16,9 @@ export function isValidAutoArchiveAfterDays(days: number): boolean {
   return Number.isInteger(days) && days >= MIN_AUTO_ARCHIVE_AFTER_DAYS && days <= MAX_AUTO_ARCHIVE_AFTER_DAYS;
 }
 
+/** bb's Bots plugin and the provider its threads run on. */
+const BOTS_PROVIDER_ID = "bb--bots";
+
 /** The fields of a bb thread-list row that the archive rule reads. */
 interface ArchiveThread {
   id: string;
@@ -26,6 +29,7 @@ interface ArchiveThread {
   pinnedAt: number | null;
   latestAttentionAt: number;
   environmentId: string | null;
+  providerId: string;
 }
 
 /**
@@ -74,7 +78,9 @@ function isEmptyRow(row: ThreadLifecycleRow | undefined): boolean {
  * thread the archive would take must be unpinned, idle (`canPark`) and
  * settled: by its own row, or, with no row of its own, quiet since the root
  * settled (the child the sidebar files inside its settled parent). A thread
- * the user woke, snoozed, parked or moved to Active keeps the whole tree.
+ * the user woke, snoozed, parked or moved to Active keeps the whole tree. So
+ * does a Bot: archiving one pauses its scheduled tasks, and a Bot with nothing
+ * to report is quiet, not finished.
  */
 export function settledArchiveTree<T extends ArchiveThread>(
   threads: readonly T[],
@@ -98,7 +104,7 @@ export function settledArchiveTree<T extends ArchiveThread>(
   for (const id of threadIds) {
     const thread = byId.get(id)!;
     const signals = signalsOf(thread);
-    if (thread.pinnedAt !== null || !canPark(signals)) return null;
+    if (thread.providerId === BOTS_PROVIDER_ID || thread.pinnedAt !== null || !canPark(signals)) return null;
     if (id === rootId) continue;
     const row = rows.get(id);
     if (row?.settledAt != null && resolveShelf(row, signals, now) === "settled") {

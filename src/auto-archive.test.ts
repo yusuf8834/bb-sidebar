@@ -23,6 +23,7 @@ const thread = (id: string, extra: Record<string, unknown> = {}) => ({
   pinnedAt: null,
   latestAttentionAt: 1,
   environmentId: null,
+  providerId: "codex",
   ...extra,
 });
 const settled = (threadId: string, settledAt = 10) => ({
