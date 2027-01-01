@@ -10,7 +10,7 @@
 
 ### Improved
 
-- **Bots show their own avatar** — A Bot's row, subthread icon and hover card show the character you chose for it instead of the generic robot. Moving avatars stay still until you point at them. Needs a bb version with Bot avatars.
+- **Bots show their own avatar** — A Bot's row, subthread icon and hover card show the character you chose for it instead of the generic robot. Avatars hold still, blinking eyes included, until you point at their row, so an idle Bot doesn't keep bb redrawing. Needs a bb version with Bot avatars.
 - **Bots get their own card** — A Bot's card leads with its avatar at full size, with the name and project beside it. The empty line where other threads show a branch or machine is gone.
 - The first hover on a long thread after a restart no longer reads the thread's whole history again to find its pull requests. [#118](https://github.com/yusuf8834/bb-sidebar/pull/118) by [@jacobmichels](https://github.com/jacobmichels)
 - **Pin and Parent respond right away** — Choosing **Pin** or a **Parent** from a thread's menu moves the row when you click. If the change fails, the row goes back with the usual message. [#119](https://github.com/yusuf8834/bb-sidebar/pull/119) by [@jacobmichels](https://github.com/jacobmichels)
