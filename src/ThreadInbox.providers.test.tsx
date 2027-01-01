@@ -99,6 +99,22 @@ describe("ThreadInbox", () => {
     expect(screen.getAllByRole("img", { name: "Codex" })).toHaveLength(1);
   });
 
+  it("leads a Bot's card with its avatar and puts the project under its name", () => {
+    render([thread({ id: "thr_bot", providerId: "bb--bots", title: "Moss" }), thread({ id: "thr_2", title: "Plain" })]);
+
+    const card = (name: string) =>
+      within(screen.getByRole("link", { name }).closest<HTMLElement>("[data-parent-card]")!);
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+    const bot = card("Moss");
+    // getByRole also proves there is one avatar: no small mark ends the card.
+    const avatar = bot.getByRole("img", { name: "bb--bots" });
+    expect(avatar.compareDocumentPosition(bot.getByText("Moss"))).toBe(follows);
+    expect(bot.getByText("Moss").compareDocumentPosition(bot.getByText("bb"))).toBe(follows);
+
+    const plain = card("Plain");
+    expect(plain.getByText("bb").compareDocumentPosition(plain.getByText("Plain"))).toBe(follows);
+  });
+
   it("falls back to the provider id when the directory has no match", () => {
     render([thread({ providerId: "custom-agent" })]);
 

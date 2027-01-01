@@ -5,6 +5,7 @@ import {
   type ThreadActivitySignals,
   type ThreadLifecycleRow,
 } from "./lifecycle";
+import { BOTS_PROVIDER_ID } from "./bots";
 import { shelfRowIds } from "./inbox";
 
 export const MIN_AUTO_ARCHIVE_AFTER_DAYS = 1;
@@ -15,9 +16,6 @@ export const DAY_MS = 24 * 60 * 60 * 1_000;
 export function isValidAutoArchiveAfterDays(days: number): boolean {
   return Number.isInteger(days) && days >= MIN_AUTO_ARCHIVE_AFTER_DAYS && days <= MAX_AUTO_ARCHIVE_AFTER_DAYS;
 }
-
-/** bb's Bots plugin and the provider its threads run on. */
-const BOTS_PROVIDER_ID = "bb--bots";
 
 /** The fields of a bb thread-list row that the archive rule reads. */
 interface ArchiveThread {

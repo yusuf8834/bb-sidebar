@@ -26,6 +26,7 @@ import { ProviderOrSettle, SettleButton } from "./SettleButton";
 import { useThreadWorkflow, WorkflowBadge } from "./WorkflowBadge";
 import { limitSlotClass, STATUS_SLOT_CLASS, StatusOrTime, useStatusLimit, useWorkingForDisplay } from "./StatusSlot";
 import { CompactStatusOrTime } from "./StatusGlyph";
+import { BOTS_PROVIDER_ID } from "./bots";
 import { threadDisplayTitle } from "./inbox";
 import { InlineThreadTitle } from "./InlineThreadTitle";
 import { isWorkingTree } from "./working-tree";
@@ -49,7 +50,8 @@ export interface ThreadReorderControls {
 /**
  * Three-line card, or one line in compact mode. Project groups omit the project
  * line. Status follows manual reorders. Controls sit above a full-bleed anchor
- * for valid markup and keyboard access.
+ * for valid markup and keyboard access. A Bot has no branch or machine, so its
+ * avatar leads and its project takes the location's line.
  */
 export function ThreadCard({
   thread,
@@ -178,6 +180,9 @@ export function ThreadCard({
   };
   // Collapsed cards leave their child rows behind the expansion badge.
   const showChildrenWhenCollapsed = showRunningChildrenWhenCollapsed && !compact;
+  const isBot = thread.providerId === BOTS_PROVIDER_ID;
+  const titleFirst = isBot || !showProject;
+  const showLastLine = showEnvironment && (!isBot || showProject);
   const emphasis = isWoke ? "woke" : thread.isUnread ? "unread" : thread.indicator === "none" ? "read-idle" : "active";
   const canShelve = !useRowStatusRuns(thread.id) && canPark;
   const showParkActions = !isWoke && canShelve && (snoozePresets.length > 0 || !!onPark);
@@ -210,7 +215,7 @@ export function ThreadCard({
       data-settle-fade=""
       className={cn(
         "pointer-events-none relative truncate text-sm",
-        showProject ? "mt-0.5" : "min-w-0 flex-1",
+        titleFirst ? "min-w-0 flex-1" : "mt-0.5",
         isRenaming && "pointer-events-auto",
         emphasis === "read-idle" ? "text-muted-foreground" : "text-foreground",
         (emphasis === "unread" || emphasis === "woke") && "font-medium",
@@ -218,6 +223,20 @@ export function ThreadCard({
     >
       <InlineThreadTitle thread={thread} editing={isRenaming} onEditingChange={changeRenaming} />
     </div>
+  );
+
+  const projectLabel = (
+    <span
+      data-settle-fade=""
+      className="flex min-w-0 flex-1 items-center gap-1.5 text-2xs font-medium text-muted-foreground"
+    >
+      {projectName ? (
+        <ProjectFavicon projectId={thread.projectId} src={projectIconUrl} name={projectName} className="size-3" />
+      ) : null}
+      <span style={projectColor} className={cn("min-w-0 truncate", projectColor && "bb-sidebar-project-name")}>
+        {projectName ?? " "}
+      </span>
+    </span>
   );
 
   return (
@@ -318,7 +337,8 @@ export function ThreadCard({
               className={cn(
                 "group/card relative rounded-md px-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none",
                 compact ? "flex h-8 items-center gap-2 text-xs" : "py-2",
-                !compact && !showEnvironment && "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1.5 py-1.5",
+                !compact && !showLastLine && "grid grid-cols-[minmax(0,1fr)_auto] items-center py-1.5",
+                isBot && "min-h-11 content-center pl-12",
                 isActive ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60",
                 // A thread open in another pane gets a weaker tint than the active
                 // row, so the two states stay distinguishable.
@@ -366,30 +386,19 @@ export function ThreadCard({
                   )}
                 />
               </ThreadDetailsTooltip>
+              {isBot ? (
+                <span data-settle-fade="" className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center">
+                  <ProviderGlyph
+                    providerId={thread.providerId}
+                    provider={provider}
+                    threadId={thread.id}
+                    className="size-7.5"
+                    iconClassName="size-7.5"
+                  />
+                </span>
+              ) : null}
               <div className="pointer-events-none relative flex h-5 min-w-0 items-center gap-1.5">
-                {showProject ? (
-                  <span
-                    data-settle-fade=""
-                    className="flex min-w-0 flex-1 items-center gap-1.5 text-2xs font-medium text-muted-foreground"
-                  >
-                    {projectName ? (
-                      <ProjectFavicon
-                        projectId={thread.projectId}
-                        src={projectIconUrl}
-                        name={projectName}
-                        className="size-3"
-                      />
-                    ) : null}
-                    <span
-                      style={projectColor}
-                      className={cn("min-w-0 truncate", projectColor && "bb-sidebar-project-name")}
-                    >
-                      {projectName ?? " "}
-                    </span>
-                  </span>
-                ) : (
-                  titleLine
-                )}
+                {titleFirst ? titleLine : projectLabel}
                 {/* Show bb's thread shortcut in place of the status while the modifier is held. */}
                 {shortcut ? (
                   <span className={cn(STATUS_SLOT_CLASS, "w-auto")}>
@@ -409,11 +418,14 @@ export function ThreadCard({
                       showParkActions && "[@media(hover:none)]:w-auto [@media(hover:none)]:gap-1.5",
                       (limit || !showParkActions) && "w-auto min-w-20",
                       limit && limitSlotClass("slot", showParkActions, isSnoozeOpen),
-                      !showProject && "w-auto min-w-0",
-                      !showProject &&
+                      titleFirst && "w-auto min-w-0",
+                      // Room for the hover controls, so they never cover the title. Pinned adds Unpin.
+                      titleFirst &&
                         showParkActions &&
-                        "[@media(hover:hover)]:group-hover/card:min-w-11 has-[:focus-visible]:min-w-11",
-                      !showProject && isSnoozeOpen && "min-w-11",
+                        (thread.isPinned
+                          ? "[@media(hover:hover)]:group-hover/card:min-w-16 has-[:focus-visible]:min-w-16"
+                          : "[@media(hover:hover)]:group-hover/card:min-w-11 has-[:focus-visible]:min-w-11"),
+                      titleFirst && isSnoozeOpen && (thread.isPinned ? "min-w-16" : "min-w-11"),
                     )}
                   >
                     <span
@@ -422,7 +434,7 @@ export function ThreadCard({
                         showParkActions &&
                           !limit &&
                           "[@media(hover:hover)]:group-hover/card:opacity-0 [@media(hover:hover)]:group-has-[:focus-visible]/status-slot:opacity-0 [@media(hover:none)]:static [@media(hover:none)]:opacity-100",
-                        showParkActions && !limit && showProject && "absolute inset-y-0 right-0",
+                        showParkActions && !limit && !titleFirst && "absolute inset-y-0 right-0",
                         isSnoozeOpen && !limit && "opacity-0 [@media(hover:none)]:opacity-100",
                       )}
                     >
@@ -452,18 +464,18 @@ export function ThreadCard({
                   </span>
                 )}
               </div>
-              {showProject ? titleLine : null}
+              {titleFirst ? null : titleLine}
               <div
                 data-settle-fade=""
                 className={cn(
                   "pointer-events-none relative flex items-center gap-1.5 text-2xs text-muted-foreground",
-                  showEnvironment ? "mt-0.5 h-4" : "h-5",
+                  showLastLine ? "mt-0.5 h-4" : "ml-1.5 h-5 empty:ml-0",
                 )}
               >
                 {/* A thread without a worktree still runs somewhere, so the
                   machine takes the branch's place rather than leaving the line
                   blank. */}
-                {showEnvironment ? <ThreadLocation thread={thread} /> : null}
+                {isBot ? showLastLine && projectLabel : showEnvironment ? <ThreadLocation thread={thread} /> : null}
                 {thread.isPinned ? <WorkflowBadge {...workflow.badge} /> : null}
                 <OpenPortsIndicator thread={thread} />
                 {childThreads.length > 0 ? (
@@ -485,7 +497,9 @@ export function ThreadCard({
                   <ActivityCount label="background agents" count={thread.activity.backgroundAgents} />
                 ) : null}
                 {isVisible ? <ThreadPullRequest environmentId={thread.environment?.id ?? null} /> : null}
-                <ProviderGlyph providerId={thread.providerId} provider={provider} threadId={thread.id} />
+                {isBot ? null : (
+                  <ProviderGlyph providerId={thread.providerId} provider={provider} threadId={thread.id} />
+                )}
               </div>
             </div>
           )}
