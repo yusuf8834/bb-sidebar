@@ -18,7 +18,9 @@ export function inMiddleHalf(bounds: DOMRect, clientY: number) {
  * doesn't count, nor does space past a lower shelf the child came from. */
 export function createUnparentArea(row: Element) {
   const tree = row.closest("[data-drag-visual]")?.parentElement;
-  const home = row.closest("li");
+  // Keep the shelf, not the row: a live slot in Pinned unmounts the row, and a new one replaces it.
+  let home = row.closest("section");
+  for (let outer = home; outer; outer = outer.parentElement?.closest("section") ?? null) home = outer;
   return (element: Element | null, clientY: number) => {
     if (element?.closest("[data-unparent-area]")) return !tree?.contains(element);
     if (!element || element.closest("section")) return false;

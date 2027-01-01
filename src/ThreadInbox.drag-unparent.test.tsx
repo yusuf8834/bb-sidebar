@@ -36,6 +36,7 @@ async function startDrag(sort: string, moving = "Child", settled = false) {
       thread({ id: "d", title: "Sibling", parentThreadId: "p", environment: environment("one") }),
       thread({ id: "o", title: "Other", environment: environment("two") }),
       thread({ id: "q", title: "Another", environment: environment("two") }),
+      thread({ id: "z", title: "Pinned one", isPinned: true, pinnedAt: 1 }),
     ],
     rpc: {
       listInboxOrder: () => ({ inboxThreadIds: ["p", "o", "q"] }),
@@ -125,11 +126,27 @@ describe("dragging a child out of a sorted or grouped Active list", () => {
   it("keeps a settled child in place on the blank space below its own shelf", async () => {
     const drag = await startDrag("project", "Child", true);
     mockRect(drag.active, 0, 300);
-    mockRect(drag.source.closest("li")!, 500, 30);
+    mockRect(screen.getByRole("region", { name: "Settled" }), 450, 100);
     const scroller = drag.active.closest("[data-list-motion-scroller]")!;
     drag.move(scroller, 420);
     expect(drag.armed()).toBe(true);
     drag.move(scroller, 560);
+    expect(drag.armed()).toBe(false);
+    drag.drop(560);
+    expect(drag.setThreadParent).not.toHaveBeenCalled();
+  });
+
+  it("still keeps a settled child in place after a detour through Pinned", async () => {
+    const drag = await startDrag("project", "Child", true);
+    mockRect(drag.active, 100, 200);
+    mockRect(screen.getByRole("region", { name: "Settled" }), 450, 100);
+    const pinned = screen.getByRole("region", { name: "Pinned" });
+    drag.move(pinned.querySelector('[data-unparent-shelf="pinned"]')!, 10);
+    // The live slot takes the child's row out of Settled, and leaving Pinned mounts a new one.
+    expect(pinned.querySelector("[data-live-placement]")).not.toBeNull();
+    expect(drag.source.isConnected).toBe(false);
+    drag.move(drag.active.closest("[data-list-motion-scroller]")!, 560);
+    expect(pinned.querySelector("[data-live-placement]")).toBeNull();
     expect(drag.armed()).toBe(false);
     drag.drop(560);
     expect(drag.setThreadParent).not.toHaveBeenCalled();
