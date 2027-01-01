@@ -19,6 +19,7 @@
 
 ### Fixed
 
+- **Hover cards stay visible beside a browser tab** — In the desktop app, a browser tab right next to the sidebar covered thread hover cards. The card now opens below the row, inside the sidebar, when a browser tab would hide it. [#128](https://github.com/yusuf8834/bb-sidebar/pull/128)
 - **Drag a child out in any Active view** — When Active is sorted or grouped by project, you can now drop a child thread anywhere in Active outside its parent's tree to move it to the top level. Before, only the **Active** heading accepted it. The heading lights up when letting go will move the thread. [#125](https://github.com/yusuf8834/bb-sidebar/pull/125)
 - **Archive settled threads** no longer archives Bots, which paused their scheduled tasks. A thread with a Bot among its children stays too.
 - Opening the sidebar with hundreds of settled threads is faster. It draws right away from a saved list of up to 2,000 threads. When that list is missing or may be incomplete, the sidebar waits up to five seconds for thread states before drawing Active. [#116](https://github.com/yusuf8834/bb-sidebar/pull/116) by [@Kacep91](https://github.com/Kacep91)

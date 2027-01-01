@@ -1,9 +1,36 @@
 import { BROWSER_EVENTS } from "../lib/browser-events";
-import { useCallback, useEffect, useId, useRef, type ReactElement, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { usePortalScopeProps } from "../lib/portal-scope";
+import { cn } from "../lib/utils";
 
 const HOVER_CARD_OPENED = BROWSER_EVENTS.threadHoverCardOpened;
+const CARD_OFFSET = 6;
+/** `w-64` below. */
+const CARD_WIDTH = 256;
+
+/**
+ * bb desktop draws browser tabs in a native view above the whole page, so no
+ * z-index lifts a card over one. bb can hide that view for dialogs, but that
+ * swaps the page for the new tab screen and pauses its media, too much for a hover.
+ */
+function browserTabCoversRightOf(anchor: HTMLElement | null) {
+  if (!anchor) return false;
+  const start = anchor.getBoundingClientRect().right;
+  return [...document.querySelectorAll("[data-app-browser]")].some((browser) => {
+    const rect = browser.getBoundingClientRect();
+    return rect.height > 0 && rect.right > start && rect.left < start + CARD_OFFSET + CARD_WIDTH;
+  });
+}
 
 /** Hover preview with a keyboard path into its links. Blank areas pass clicks through. */
 export function ThreadHoverCard({
@@ -29,6 +56,10 @@ export function ThreadHoverCard({
   const releasePointer = useCallback(() => {
     pointerDown.current = false;
   }, []);
+  const [insideSidebar, setInsideSidebar] = useState(false);
+  useLayoutEffect(() => {
+    if (open) setInsideSidebar(browserTabCoversRightOf(anchor.current));
+  }, [open]);
   const panelId = useId();
   const panelDescriptionId = `${panelId}-description`;
   const describedBy = [descriptionId, open ? panelDescriptionId : undefined].filter(Boolean).join(" ");
@@ -139,8 +170,9 @@ export function ThreadHoverCard({
           {...usePortalScopeProps()}
           ref={panel}
           id={panelId}
-          side="right"
-          sideOffset={6}
+          side={insideSidebar ? "bottom" : "right"}
+          align={insideSidebar ? "end" : "center"}
+          sideOffset={CARD_OFFSET}
           aria-label="Thread details"
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => {
@@ -166,7 +198,13 @@ export function ThreadHoverCard({
             if (anchor.current?.contains(event.detail.originalEvent.target as Node)) event.preventDefault();
             else restoreFocus.current = false;
           }}
-          className="pointer-events-none z-50 max-h-[calc(100dvh-24px)] w-64 max-w-[calc(100vw-24px)] overflow-y-auto rounded-lg border border-border bg-popover p-2.5 text-xs text-popover-foreground shadow-xl outline-none"
+          className={cn(
+            "pointer-events-none z-50 w-64 overflow-y-auto rounded-lg border border-border bg-popover p-2.5 text-xs text-popover-foreground shadow-xl outline-none",
+            insideSidebar
+              ? // Under half the window, so it always fits either below or above the row.
+                "max-h-[calc(50dvh-3rem)] max-w-[var(--radix-popover-trigger-width)]"
+              : "max-h-[calc(100dvh-24px)] max-w-[calc(100vw-24px)]",
+          )}
         >
           <div id={panelDescriptionId}>{content}</div>
           {footer}
