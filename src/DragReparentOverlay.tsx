@@ -1,6 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { DRAG_LIFT_CLASS } from "./drag-preview";
-import type { ThreadDragReparentState } from "./drag-reparent";
+import { showsDragCard, type ThreadDragReparentState } from "./drag-reparent";
 import { cn } from "./lib/utils";
 
 // The preview lives inside the sidebar, outside the scrolling list. Moving
@@ -18,7 +18,7 @@ export function DragReparentOverlay({
   dragCardRef: RefObject<HTMLDivElement | null>;
   cursorYRef: RefObject<number>;
 }) {
-  const visible = !!reparentDrag?.targetParentId;
+  const visible = !!reparentDrag && showsDragCard(reparentDrag);
   useLayoutEffect(() => {
     const card = dragCardRef.current;
     if (!visible || !card?.parentElement) return;
@@ -29,23 +29,30 @@ export function DragReparentOverlay({
   }, [cursorYRef, dragCardRef, visible]);
 
   if (!visible || !reparentDrag) return null;
-  const { movingTitle, targetParentTitle } = reparentDrag;
+  const { movingTitle, targetParentId, targetParentTitle } = reparentDrag;
+  const nesting = targetParentId !== null;
 
   return (
     <div
       ref={dragCardRef}
-      data-drag-card="child"
+      data-drag-card={nesting ? "child" : "top"}
       className={cn(
-        "pointer-events-none absolute right-2 top-0 z-[60] flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground",
-        "left-9",
+        "pointer-events-none absolute right-2 top-0 z-[60] flex h-10 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground",
+        nesting ? "left-9" : "left-2",
         DRAG_LIFT_CLASS,
       )}
     >
-      <span aria-hidden className="shrink-0 text-sm text-muted-foreground">
-        ↳
+      {nesting ? (
+        <span aria-hidden className="shrink-0 text-sm text-muted-foreground">
+          ↳
+        </span>
+      ) : null}
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate">{movingTitle}</span>
+        <span className="truncate text-2xs font-normal text-muted-foreground">
+          {nesting ? `Nest under ${targetParentTitle}` : "Move to top level"}
+        </span>
       </span>
-      <span className="truncate">{movingTitle}</span>
-      <span className="sr-only">Release to nest under {targetParentTitle}</span>
     </div>
   );
 }

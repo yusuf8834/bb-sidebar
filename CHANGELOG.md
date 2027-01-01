@@ -10,6 +10,7 @@
 
 ### Improved
 
+- **See what a drop will do** — While you drag a thread, it says **Nest under** and the thread's name, or **Move to top level**, before you let go. [#127](https://github.com/yusuf8834/bb-sidebar/pull/127)
 - **Bots show their own avatar** — A Bot's row, subthread icon and hover card show the character you chose for it instead of the generic robot. Avatars hold still, blinking eyes included, until you point at their row, so an idle Bot doesn't keep bb redrawing. Needs a bb version with Bot avatars.
 - **Bots get their own card** — A Bot's card leads with its avatar at full size, with the name and project beside it. The empty line where other threads show a branch or machine is gone.
 - The first hover on a long thread after a restart no longer reads the thread's whole history again to find its pull requests. [#118](https://github.com/yusuf8834/bb-sidebar/pull/118) by [@jacobmichels](https://github.com/jacobmichels)
@@ -21,7 +22,7 @@
 ### Fixed
 
 - **Hover cards stay visible beside a browser tab** — In the desktop app, a browser tab right next to the sidebar covered thread hover cards. The card now opens below the row, inside the sidebar, when a browser tab would hide it. [#128](https://github.com/yusuf8834/bb-sidebar/pull/128)
-- **Drag a child out in any Active view** — When Active is sorted or grouped by project, you can now drop a child thread anywhere in Active outside its parent's tree to move it to the top level. Before, only the **Active** heading accepted it. The heading lights up when letting go will move the thread. [#125](https://github.com/yusuf8834/bb-sidebar/pull/125)
+- **Drag a child out in any Active view** — When Active is sorted or grouped by project, you can now pull a child thread out of its parent by dropping it between threads, on a project or worktree heading, or on the blank space below the list. Before, only the **Active** heading accepted it. To nest it under another thread instead, drop it on the middle of that thread. [#125](https://github.com/yusuf8834/bb-sidebar/pull/125) · [#127](https://github.com/yusuf8834/bb-sidebar/pull/127)
 - **Archive settled threads** no longer archives Bots, which paused their scheduled tasks. A thread with a Bot among its children stays too.
 - Opening the sidebar with hundreds of settled threads is faster. It draws right away from a saved list of up to 2,000 threads. When that list is missing or may be incomplete, the sidebar waits up to five seconds for thread states before drawing Active. [#116](https://github.com/yusuf8834/bb-sidebar/pull/116) by [@Kacep91](https://github.com/Kacep91)
 

@@ -8,15 +8,28 @@ export function inEntryHalf(bounds: DOMRect, clientY: number, direction: number)
   );
 }
 
-/** The top-level card whose tree holds this child, so dropping there changes nothing. */
-export function ownTree(row: Element) {
-  return row.closest("[data-drag-visual]")?.parentElement ?? null;
+/** A child on its way out of its tree nests only here, so a row's edges stay free to unparent. */
+export function inMiddleHalf(bounds: DOMRect, clientY: number) {
+  return Math.abs(clientY - (bounds.top + bounds.height / 2)) < bounds.height / 4;
 }
 
-/** Sorted and grouped Active has no slots to insert into, so its whole
- * section stands in for its header, except over the child's own tree. */
-export function inUnparentArea(element: Element | null, tree: Element | null) {
-  return !!element?.closest("[data-unparent-area]") && !tree?.contains(element);
+/** Sorted and grouped Active has no slots to insert into, so its whole section
+ * and the blank space below it stand in for its header. The child's own tree
+ * doesn't count, nor does space past a lower shelf the child came from. */
+export function createUnparentArea(row: Element) {
+  const tree = row.closest("[data-drag-visual]")?.parentElement;
+  // Keep the shelf, not the row: a live slot in Pinned unmounts the row, and a new one replaces it.
+  let home = row.closest("section");
+  for (let outer = home; outer; outer = outer.parentElement?.closest("section") ?? null) home = outer;
+  return (element: Element | null, clientY: number) => {
+    if (element?.closest("[data-unparent-area]")) return !tree?.contains(element);
+    if (!element || element.closest("section")) return false;
+    const area = element.closest("[data-list-motion-scroller]")?.querySelector("[data-unparent-area]");
+    if (!area) return false;
+    const end = area.getBoundingClientRect().bottom;
+    const from = home?.getBoundingClientRect();
+    return clientY >= end && !(from && from.top >= end && clientY >= from.bottom);
+  };
 }
 
 /** Outside the source list there is no ordering slot to tell us which side
