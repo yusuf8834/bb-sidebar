@@ -54,6 +54,8 @@ for (const theme of ["dark", "light"]) {
     await (await menu(page, thread.title)).getByRole("menuitem", { name: "Settle", exact: true }).click();
     const toast = page.locator("[data-sonner-toast].bb-sidebar-toast").filter({ hasText: "Thread settled" });
     await expect(toast).toBeVisible();
+    // Settling the fixture stops its agent session. The toast says so once that is done.
+    await expect(toast.locator('[data-testid="app-toast-description"], [data-description]')).toBeVisible();
     const settled = await capture(page, toast, testInfo, theme, "sidebar");
     const undo = toast.getByRole("button", { name: "Undo", exact: true });
     await undo.hover();
@@ -77,7 +79,6 @@ for (const theme of ["dark", "light"]) {
     expect(settled.toast).toEqual(archived.toast);
     expect(settled.action).toEqual(archived.action);
     expect(settledHover).toEqual(archivedHover);
-    // Settling the fixture stops its agent session, so the toast describes it.
     expect(settled.description).toBe(settled.muted);
     expect(settled.description).toBe(archived.description);
   });

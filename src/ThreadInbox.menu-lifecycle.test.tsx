@@ -222,7 +222,7 @@ describe("row context menu", () => {
     await waitFor(() =>
       expect(rendered.rpcCalls).toContainEqual({
         method: "snooze",
-        input: { threadId: "wake", snoozedUntil: wakeAt, expectedRevision: "awake" },
+        input: { threadId: "wake", snoozedUntil: wakeAt, expectedRevision: "awake", replyWhenSaved: true },
       }),
     );
   });

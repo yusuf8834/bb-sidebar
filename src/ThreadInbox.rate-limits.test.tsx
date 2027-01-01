@@ -315,7 +315,7 @@ describe("sidebar rate-limit recovery", () => {
     const row = continueButton.closest("li")!;
     expect(within(row).getByRole("combobox", { name: "Snooze thread" })).toBeDefined();
     fireEvent.click(within(row).getByRole("button", { name: "Settle thread" }));
-    await waitFor(() => expect(settleCall).toHaveBeenCalledWith({ threadId: "limited" }));
+    await waitFor(() => expect(settleCall).toHaveBeenCalledWith({ threadId: "limited", replyWhenSaved: true }));
     expect(scheduleCall).not.toHaveBeenCalled();
     expect(cancelCall).not.toHaveBeenCalled();
     expect(slot.inspection.navigateCalls).toHaveLength(0);

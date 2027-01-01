@@ -9,6 +9,7 @@ import { canPark, resolveShelf } from "./lifecycle";
 import { threadStoredTitle } from "./inbox";
 import { EMPTY_RECLAIM, planTerminalReclaim, type ReclaimSummary } from "./reclaim";
 import { runThreadTasks } from "./thread-tasks";
+import { createReclaimResults } from "./server-reclaim-results";
 
 export function createServerSettleCleanup(
   ctx: ServerContext,
@@ -480,6 +481,7 @@ export function createServerSettleCleanup(
   return {
     reclaimThreadResources: reclaimResources.bind(null, false),
     reclaimShelvedThread: (threadId: string) => reclaimResources(true, threadId),
+    reclaimResults: createReclaimResults(),
     cleanupError,
     handlers,
   };

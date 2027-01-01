@@ -128,7 +128,7 @@ describe("parking threads", () => {
     expect(within(menu).getAllByRole("option").at(-1)).toBe(parkOption);
     fireEvent.click(parkOption);
     await waitFor(() => expect(park).toHaveBeenCalledTimes(1));
-    expect(rendered.rpcCalls).toContainEqual({ method: "park", input: { threadId: "thr_park" } });
+    expect(rendered.rpcCalls).toContainEqual({ method: "park", input: { threadId: "thr_park", replyWhenSaved: true } });
     expect(rendered.rpcCalls.some((call) => call.method === "snooze" || call.method === "settle")).toBe(false);
 
     await waitFor(() => expect(toastMocks.success).toHaveBeenCalled());
@@ -181,7 +181,7 @@ describe("parking threads", () => {
 
     const unreadRow = screen.getByText("Unread work").closest("li")!;
     fireEvent.click(within(unreadRow).getByRole("button", { name: "Settle thread" }));
-    await waitFor(() => expect(settle).toHaveBeenCalledWith({ threadId: "thr_unread" }));
+    await waitFor(() => expect(settle).toHaveBeenCalledWith({ threadId: "thr_unread", replyWhenSaved: true }));
 
     const idleRow = screen.getByText("Idle work").closest("li")!;
     fireEvent.keyDown(within(idleRow).getByRole("combobox", { name: "Snooze thread" }), { key: "Enter" });
@@ -190,6 +190,7 @@ describe("parking threads", () => {
       expect(snooze).toHaveBeenCalledWith({
         threadId: "thr_idle",
         snoozedUntil: expect.any(Number),
+        replyWhenSaved: true,
       }),
     );
   });

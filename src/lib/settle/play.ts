@@ -91,22 +91,43 @@ export function prepareAnimation(effect: Animation, card: HTMLElement, title: st
   // cancels only this attempt, even if another thread has since settled.
   const controller = new AbortController();
   const { signal } = controller;
+  // The animation starts on click, before the server answers. The row's space
+  // closes only once the card has left and the settle is confirmed, so a slow
+  // answer never puts the card back for a moment.
   const slot = new AbortController();
-  const release = () => slot.abort();
+  let hasLeft = false;
+  let isConfirmed = false;
+  const closeSlot = () => {
+    if (hasLeft && isConfirmed) slot.abort();
+  };
+  const release = () => {
+    hasLeft = true;
+    closeSlot();
+  };
+  const confirm = () => {
+    isConfirmed = true;
+    closeSlot();
+  };
   signal.addEventListener("abort", release, { once: true });
-  const cancel = controller.abort.bind(controller, undefined);
+  // Ends the animation alone. An unanswered settle keeps the row's space.
+  const stop = () => controller.abort();
+  // Ends the attempt: the settle failed or was undone, so the row returns.
+  const cancel = () => {
+    confirm();
+    stop();
+  };
   const options = { signal, passive: true, capture: true };
-  // If the user moves on while the RPC is pending, skip the stale animation.
+  // If the user moves on, skip the rest of the animation.
   root.addEventListener(
     "pointerdown",
     (event) => {
-      if (!overlay.contains(event.target as Node)) cancel();
+      if (!overlay.contains(event.target as Node)) stop();
     },
     options,
   );
-  root.addEventListener("wheel", cancel, options);
-  root.addEventListener("keydown", cancel, options);
-  window.addEventListener("resize", cancel, options);
+  root.addEventListener("wheel", stop, options);
+  root.addEventListener("keydown", stop, options);
+  window.addEventListener("resize", stop, options);
 
   function play() {
     if (signal.aborted || !root?.isConnected) return cancel();
@@ -115,12 +136,12 @@ export function prepareAnimation(effect: Animation, card: HTMLElement, title: st
     const dismiss = (event: Event) => {
       event.preventDefault();
       event.stopPropagation();
-      cancel();
+      stop();
     };
     for (const type of ["click", "auxclick", "contextmenu"]) overlay.addEventListener(type, dismiss, { signal });
     root.querySelector("[data-settle-overlay]")?.remove();
     root.append(overlay);
-    const timeout = window.setTimeout(cancel, duration[effect]);
+    const timeout = window.setTimeout(stop, duration[effect]);
     signal.addEventListener(
       "abort",
       () => {
@@ -130,10 +151,10 @@ export function prepareAnimation(effect: Animation, card: HTMLElement, title: st
       { once: true },
     );
     if (effect !== "sweep" && effect !== "ink") {
-      playScene(effect, { root, overlay, box, row }, { title, project, branch }, cancel, release);
+      playScene(effect, { root, overlay, box, row }, { title, project, branch }, stop, release);
     }
   }
-  return { play, cancel, slot: slot.signal };
+  return { play, confirm, cancel, slot: slot.signal };
 }
 
 function playScene(

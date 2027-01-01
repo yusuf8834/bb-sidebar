@@ -392,6 +392,7 @@ describe("palette thread commands", () => {
     expect(rpc.snooze).toHaveBeenCalledWith({
       threadId: "later",
       snoozedUntil: new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), 16, 45).getTime(),
+      replyWhenSaved: true,
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });

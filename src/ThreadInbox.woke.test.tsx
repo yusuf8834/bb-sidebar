@@ -253,7 +253,13 @@ it("keeps parked threads parked when opened and offers Resume with Undo", async 
   const toast = toastMocks.success.mock.calls.find(([message]) => message === "Thread returned to the inbox");
   expect(toast).toBeDefined();
   act(() => toast![1].action.onClick());
-  await waitFor(() => expect(park).toHaveBeenCalledWith({ threadId: "waiting", expectedRevision: "resume-revision" }));
+  await waitFor(() =>
+    expect(park).toHaveBeenCalledWith({
+      threadId: "waiting",
+      expectedRevision: "resume-revision",
+      replyWhenSaved: true,
+    }),
+  );
 });
 
 it("holds manual returns out of Inactive without a Woke badge or moving pinned rows", async () => {

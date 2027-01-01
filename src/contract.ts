@@ -13,6 +13,7 @@ import { configuredSnoozePresetError } from "./lifecycle";
 import { MAX_INACTIVE_AFTER_HOURS, MIN_INACTIVE_AFTER_HOURS } from "./inactive";
 import { MAX_AUTO_SETTLE_AFTER_DAYS, MIN_AUTO_SETTLE_AFTER_DAYS } from "./auto-settle";
 import { MAX_AUTO_ARCHIVE_AFTER_DAYS, MIN_AUTO_ARCHIVE_AFTER_DAYS } from "./auto-archive";
+import { revisionSchema, shelfContract, threadIdSchema } from "./shelf-contract";
 export { SIDEBAR_SETTINGS_CHANNEL, PROJECT_ICONS_CHANNEL, RATE_LIMITS_CHANNEL } from "./realtime-channels";
 
 export const openPortSchema = z.object({
@@ -65,13 +66,6 @@ export type PortCloseScope = z.infer<typeof portCloseScopeSchema>;
 
 export type ClosePortsResult = z.infer<typeof closePortsResultSchema>;
 
-const threadIdSchema = z.object({ threadId: z.string().trim().min(1) });
-const revisionSchema = z.string().uuid();
-const shelfInput = threadIdSchema.extend({ expectedRevision: revisionSchema.optional() }).strict();
-const returnInput = shelfInput
-  .extend({ undo: z.literal(true).optional() })
-  .refine(({ undo, expectedRevision }) => !undo || expectedRevision !== undefined, "Undo requires a shelf revision");
-const shelfResult = z.object({ ok: z.boolean(), revision: revisionSchema });
 /** bb's own queued retry of the failed turn (`payload.kind === "retry"`), such as provider-retry's. */
 const queuedRetrySchema = z.object({ id: z.string(), sendAt: z.number().nullable(), failed: z.boolean() });
 export type QueuedRetry = z.infer<typeof queuedRetrySchema>;
@@ -94,12 +88,6 @@ export type ThreadLimitState = z.infer<typeof threadLimitStateSchema>;
 const threadRecoveryStateSchema = z.union([threadLimitStateSchema, z.object({ retry: queuedRetrySchema }).strict()]);
 export type ThreadRecoveryState = z.infer<typeof threadRecoveryStateSchema>;
 
-/** Counts for the parking toast, returned only to the caller. */
-const reclaimSchema = z.object({
-  closedTerminals: z.number().int().nonnegative(),
-  keptTerminals: z.number().int().nonnegative(),
-  stoppedRuntime: z.boolean(),
-});
 const orderedThreadIdsSchema = z
   .array(z.string().trim().min(1))
   .max(10_000)
@@ -358,38 +346,14 @@ export const bbSidebarRpcContract = defineRpcContract({
     }),
   },
   pin: { input: threadIdSchema, output: z.object({ ok: z.boolean() }) },
-  settle: {
-    input: shelfInput,
-    output: z.object({ ok: z.boolean(), reclaim: reclaimSchema, undoToken: z.string().uuid() }),
-  },
-  park: {
-    input: shelfInput,
-    output: shelfResult.extend({ reclaim: reclaimSchema }),
-  },
-  resume: { input: returnInput, output: shelfResult },
-  unsettle: {
-    input: threadIdSchema.extend({ undoToken: z.string().uuid().optional() }).strict(),
-    output: shelfResult.partial({ revision: true }),
-  },
-  snooze: {
-    input: shelfInput.extend({
-      // Absolute wake time, so a snooze means the same thing on every device.
-      snoozedUntil: z.number().int().positive(),
-    }),
-    output: shelfResult.extend({ reclaim: reclaimSchema }),
-  },
+  ...shelfContract,
   // Arms a release: the server stops each thread only once bb reports it archived and idle.
   releaseRuntimes: {
     input: z.object({ threadIds: threadIdsSchema }).strict(),
     output: z.object({ ok: z.boolean() }),
   },
-  unsnooze: { input: returnInput, output: shelfResult },
   acknowledgeReturn: {
     input: threadIdSchema.extend({ returnToken: revisionSchema }).strict(),
-    output: z.object({ ok: z.boolean() }),
-  },
-  acknowledgeWake: {
-    input: shelfInput.required(),
     output: z.object({ ok: z.boolean() }),
   },
   listSideChats: {

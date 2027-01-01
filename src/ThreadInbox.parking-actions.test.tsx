@@ -38,6 +38,7 @@ describe("parking threads", () => {
       expect(snooze).toHaveBeenCalledWith({
         threadId: "thr_pick",
         snoozedUntil: new Date(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate(), 16, 45).getTime(),
+        replyWhenSaved: true,
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -209,7 +210,7 @@ describe("parking threads", () => {
   });
 
   it.each(["sweep", "ink"] as const)(
-    "plays the %s only after confirmation, unless motion is reduced",
+    "plays the %s on click, before the server answers, unless motion is reduced",
     async (settleAnimation) => {
       for (const reduced of [false, true]) {
         vi.stubGlobal("matchMedia", (query: string) => ({
@@ -231,24 +232,30 @@ describe("parking threads", () => {
         const button = await screen.findByLabelText("Settle thread");
         fireEvent.click(button);
         fireEvent.click(button);
-        await waitFor(() => expect(settle).toHaveBeenCalledWith({ threadId: "thr_park" }));
+        await waitFor(() => expect(settle).toHaveBeenCalledWith({ threadId: "thr_park", replyWhenSaved: true }));
         expect(settle).toHaveBeenCalledTimes(1);
-        expect(document.querySelector("[data-settle-overlay]")).toBeNull();
+        const animation = document.querySelector("[data-settle-overlay]");
+        const row = button.closest("li")!;
+        expect(row.hasAttribute("inert")).toBe(!reduced);
+        expect(toastMocks.success).not.toHaveBeenCalled();
 
         result.resolve({ ok: true, reclaim: SETTLED_NOTHING });
         await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith("Thread settled", expect.anything()));
         expect(
           toastMocks.success.mock.calls.find(([message]) => message === "Thread settled")![1].description,
         ).toBeUndefined();
-        const animation = document.querySelector("[data-settle-overlay]");
         if (reduced) {
           expect(animation).toBeNull();
         } else {
           expect(animation?.getAttribute("data-settle-overlay")).toBe(settleAnimation);
           expect(!!animation?.querySelector(".bb-sidebar-settle-sweep")).toBe(settleAnimation === "sweep");
           expect(animation?.querySelector("[data-sidebar-thread-id],a[href]")).toBeNull();
+          // The answer alone does not cut the animation short.
+          expect(animation?.isConnected).toBe(true);
+          expect(row.hasAttribute("inert")).toBe(true);
           fireEvent.click(animation!);
           expect(animation?.isConnected).toBe(false);
+          await waitFor(() => expect(row.hasAttribute("inert")).toBe(false));
         }
         toastMocks.success.mockClear();
         rendered.unmount();
@@ -279,9 +286,77 @@ describe("parking threads", () => {
         await waitFor(() => expect(toastMocks.error).toHaveBeenCalledTimes(count));
         expect(settle).toHaveBeenCalledTimes(count);
         expect(document.querySelector("[data-settle-overlay]")).toBeNull();
+        // The row is back in place and can be used again.
+        await waitFor(() => expect(button.closest("[inert]")).toBeNull());
+        expect(button.closest("li")!.style.visibility).toBe("");
       }
     },
   );
+
+  it("keeps the row's space after a dismissed animation until the settle is confirmed", async () => {
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      media,
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    cacheSidebarSettings({}, { ...defaultSidebarSettings, inactiveThreadsEnabled: false, settleAnimation: "sweep" });
+    const result = deferred<{ ok: true; reclaim: typeof SETTLED_NOTHING }>();
+    renderReadyInbox({
+      threads: [thread({ id: "thr_slow", title: "Slow" })],
+      rpc: { settle: () => result.promise },
+    });
+    const button = await screen.findByLabelText("Settle thread");
+    const row = button.closest("li")!;
+    fireEvent.click(button);
+    fireEvent.wheel(row);
+    expect(document.querySelector("[data-settle-overlay]")).toBeNull();
+    await Promise.resolve();
+    expect(row.style.visibility).toBe("hidden");
+
+    result.resolve({ ok: true, reclaim: SETTLED_NOTHING });
+    await waitFor(() => expect(row.style.visibility).toBe(""));
+  });
+
+  it("closes the row's space once the settle is saved, without waiting for slow cleanup", async () => {
+    vi.stubGlobal("matchMedia", (media: string) => ({
+      media,
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    cacheSidebarSettings({}, { ...defaultSidebarSettings, inactiveThreadsEnabled: false, settleAnimation: "sweep" });
+    let settledAt: number | null = null;
+    const rendered = renderReadyInbox({
+      threads: [thread({ id: "thr_host", title: "Slow host" })],
+      rpc: {
+        settle: () => {
+          settledAt = Date.now();
+          return new Promise(() => {});
+        },
+        listLifecycle: () => ({
+          rows:
+            settledAt === null
+              ? []
+              : [{ threadId: "thr_host", settledAt, settledOverride: "settled", snoozedUntil: null, snoozedAt: null }],
+        }),
+      },
+    });
+    const button = await screen.findByLabelText("Settle thread");
+    const row = button.closest("li")!;
+    fireEvent.click(button);
+    fireEvent.click(document.querySelector("[data-settle-overlay]")!);
+    expect(row.isConnected).toBe(true);
+    await rendered.experimental_invalidateRpc(["lifecycle"]);
+    await waitFor(() => expect(row.isConnected).toBe(false));
+    expect(toastMocks.success).not.toHaveBeenCalled();
+  });
 
   // A raised hand outranks a reported runtime in the slot, and it also
   // outranks any stored shelf: the row stays on Active with no park controls.

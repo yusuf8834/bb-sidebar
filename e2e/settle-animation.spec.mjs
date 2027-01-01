@@ -151,7 +151,7 @@ test("settle animation stops when the toast restores the thread", async ({ page,
   await expect(row).toBeVisible();
 });
 
-test("settle animation waits for success and a failed settle can be retried immediately", async ({ page, request }) => {
+test("a failed settle clears its animation and can be retried immediately", async ({ page, request }) => {
   const { settle, scene, row } = await openPaperwork(page, request);
   await page.route("**/rpc/settle", (route) => route.abort("failed"), { times: 1 });
   await settle.click();
