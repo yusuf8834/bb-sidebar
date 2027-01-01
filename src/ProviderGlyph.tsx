@@ -2,6 +2,7 @@ import { ProviderIcon, type useProviders } from "./bb-sdk";
 
 import { cn } from "./lib/utils";
 import { TRAILING_GLYPH_BOX_CLASS } from "./StatusSlot";
+import "./still-glyphs.css";
 
 export type SidebarProvider = ReturnType<typeof useProviders>["providers"][number];
 
@@ -31,10 +32,8 @@ export function ProviderGlyph({
     <span
       role="img"
       aria-label={label}
-      // bb's own list marks its icons this way, and the Bots plugin's CSS keeps
-      // a moving avatar still inside it until hover.
-      data-sidebar-thread-provider={providerId}
-      className={cn(TRAILING_GLYPH_BOX_CLASS, className)}
+      // still-glyphs.css holds a moving mark still in here until its row is hovered.
+      className={cn("bb-sidebar-provider-glyph", TRAILING_GLYPH_BOX_CLASS, className)}
     >
       {provider ? (
         <ProviderIcon

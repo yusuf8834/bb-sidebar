@@ -23,3 +23,14 @@
   -webkit-mask-image: none !important;
   mask-image: none !important;
 }
+
+/*
+ * A provider's mark can move on its own: a Bot blinks, looks around, floats or
+ * hops forever, each on its own clock. Measured at 60 Hz, one resting Bot drew
+ * 12 frames a second and three drew 31, against 6.5 for the working pulse. So
+ * a mark holds still until you point at its row. The row counts, not just the
+ * mark, because the mark sits under the row's link and is never hovered itself.
+ */
+.bb-sidebar-provider-glyph:not(:hover, [data-parent-card]:hover *, [data-child-thread-row]:hover *, a:hover *) * {
+  animation: none !important;
+}

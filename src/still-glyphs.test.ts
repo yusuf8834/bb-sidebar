@@ -10,3 +10,14 @@ it("removes bb's shine mask but leaves the mask that draws a plugin's own icon",
     .flatMap(([, selectors]) => selectors.split(",").map((selector) => selector.trim()));
   expect(maskResets).toEqual([".bb-sidebar-still", ".bb-sidebar-still *:not([data-plugin-icon-asset])"]);
 });
+
+// A Bot blinks and looks around forever. Its mark sits under the row's link, so
+// only the row is ever hovered, and each kind of row needs its own exception.
+it("holds a provider's moving mark still until its row is hovered", () => {
+  const css = readFileSync("src/still-glyphs.css", "utf8");
+  const [, selector, body] = css.match(/^(\.bb-sidebar-provider-glyph[^{]+)\{([^}]*)\}/m)!;
+  expect(body).toContain("animation: none !important");
+  for (const row of ["[data-parent-card]:hover *", "[data-child-thread-row]:hover *", "a:hover *"]) {
+    expect(selector).toContain(row);
+  }
+});
