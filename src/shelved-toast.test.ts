@@ -45,8 +45,26 @@ it("confirms before the clean-up is done, then adds the reminder to the same toa
   });
 });
 
-it("leaves the toast alone when the clean-up had nothing to report", async () => {
-  await confirmShelved("Thread settled", { describe: describeWith }, Promise.resolve(EMPTY_RECLAIM));
+it("lets a bare confirmation go after the usual time once the clean-up had nothing to report", async () => {
+  const done = confirmShelved("Thread settled", { describe: describeWith }, Promise.resolve(EMPTY_RECLAIM));
+  expect(options(0).duration).toBe(10_000);
+  await done;
+  expect(options(1)).toMatchObject({ id: 7, description: undefined, duration: undefined });
+});
+
+it("does not bring back an expired toast when the clean-up had nothing to report", async () => {
+  const done = confirmShelved("Thread settled", { describe: describeWith }, Promise.resolve(EMPTY_RECLAIM));
+  options(0).onAutoClose();
+  await done;
+  expect(toastMocks.success).toHaveBeenCalledTimes(1);
+});
+
+it("does not report on a move that a newer one replaced", async () => {
+  const reclaim = deferred<ReclaimSummary>();
+  const done = confirmShelved("Thread settled", { describe: describeWith, isCurrent: () => false }, reclaim.promise);
+  options(0).onAutoClose();
+  reclaim.resolve(KEPT);
+  await done;
   expect(toastMocks.success).toHaveBeenCalledTimes(1);
 });
 

@@ -156,7 +156,7 @@ export function useLifecycle(
   const rowStatuses = useSidebarThreadRowStatuses();
   const latestRowStatuses = useRef(rowStatuses);
   latestRowStatuses.current = rowStatuses;
-  const portPromptVersions = useRef(new Map<string, number>());
+  const moveVersions = useRef(new Map<string, number>());
 
   // Arm one timer for the soonest wake instead of polling: the shelf empties
   // the moment a snooze expires, and nothing ticks while nothing is snoozed.
@@ -203,8 +203,9 @@ export function useLifecycle(
       }
       if (inFlightThreadIds.current.has(threadId)) return false;
       inFlightThreadIds.current.add(threadId);
-      const portPromptVersion = (portPromptVersions.current.get(threadId) ?? 0) + 1;
-      portPromptVersions.current.set(threadId, portPromptVersion);
+      const moveVersion = (moveVersions.current.get(threadId) ?? 0) + 1;
+      moveVersions.current.set(threadId, moveVersion);
+      const isCurrent = () => moveVersions.current.get(threadId) === moveVersion;
       toast.dismiss(`settled-ports:${threadId}`);
       let reclaim: ReclaimSummary | Promise<ReclaimSummary> = EMPTY_RECLAIM;
       let settleUndoToken: string | undefined;
@@ -273,7 +274,7 @@ export function useLifecycle(
       } else if (method === "park") {
         void confirmShelved(
           SUCCESS_MESSAGE.park,
-          { describe: (reminder) => reminder, action: undo({ method: "resume", threadId }) },
+          { describe: (reminder) => reminder, action: undo({ method: "resume", threadId }), isCurrent },
           reclaim,
         );
       } else if (method === "snooze") {
@@ -285,6 +286,7 @@ export function useLifecycle(
           {
             describe: (reminder) => (reminder === undefined ? wakes : `${wakes} · ${reminder}`),
             action: undo({ method: "unsnooze", threadId }),
+            isCurrent,
           },
           reclaim,
         );
@@ -303,7 +305,7 @@ export function useLifecycle(
               const environmentId = latestThreads.current.find((thread) => thread.id === threadId)?.environment?.id;
               if (environmentId) announcePortsClosed([environmentId]);
             }),
-          () => portPromptVersions.current.get(threadId) === portPromptVersion,
+          isCurrent,
         );
         // Share the existing confirmation. Check storage at settle time so a
         // second window sees the acknowledgement. The ref covers blocked storage.
@@ -320,6 +322,7 @@ export function useLifecycle(
           {
             describe: (reminder) => (showNotice ? [reminder, randomNotice].filter(Boolean).join(". ") : reminder),
             notice: showNotice,
+            isCurrent,
             action: settleUndoToken
               ? {
                   label: "Undo",

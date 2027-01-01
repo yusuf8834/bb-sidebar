@@ -18,6 +18,8 @@ interface ShelvedToast {
   /** More than a bare confirmation even without a reminder. */
   notice?: boolean;
   action?: { label: string; onClick: () => void };
+  /** False once a newer move of the same thread made the reminder out of date. */
+  isCurrent?: () => boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ interface ShelvedToast {
  */
 export async function confirmShelved(
   message: string,
-  { describe, notice = false, action }: ShelvedToast,
+  { describe, notice = false, action, isCurrent = () => true }: ShelvedToast,
   reclaim: ReclaimSummary | Promise<ReclaimSummary>,
 ): Promise<void> {
   const options = (reminder: string | undefined) => ({
@@ -58,7 +60,10 @@ export async function confirmShelved(
       },
     },
   });
-  const reminder = describeReclaim(await reclaim);
-  if (reminder === undefined || seen.closed) return;
+  const summary = await reclaim;
+  if (seen.closed) return;
+  const reminder = isCurrent() ? describeReclaim(summary) : undefined;
+  if (reminder === undefined && seen.expired) return;
+  // Without a reminder this only gives the toast its usual, shorter time.
   toast.success(message, { ...options(reminder), ...(!seen.expired && { id }) });
 }

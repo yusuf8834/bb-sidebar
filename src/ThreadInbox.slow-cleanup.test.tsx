@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   deferred,
@@ -23,6 +23,7 @@ function renderOpenThread() {
   const cleanUp = deferred<{ reclaim: typeof SETTLED_NOTHING }>();
   const getReclaimResult = vi.fn((_input: unknown) => cleanUp.promise);
   const getThreadPorts = vi.fn(() => ({ ports: [{ port: 3000, pid: 1234 }] }));
+  const rows: object[] = [];
   const saved = { ok: true, revision: TOKEN, undoToken: TOKEN, reclaimToken: TOKEN };
   toastMocks.success.mockReturnValue(41);
   const rendered = renderSlot(
@@ -35,7 +36,7 @@ function renderOpenThread() {
         projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
       },
       rpc: {
-        listLifecycle: () => ({ rows: [] }),
+        listLifecycle: () => ({ rows: [...rows] }),
         settle: () => saved,
         park: () => saved,
         snooze: () => saved,
@@ -47,7 +48,7 @@ function renderOpenThread() {
   );
   const left = () => rendered.navigateCalls.some((call) => call.method === "toCompose");
   const shown = (message: string) => toastMocks.success.mock.calls.filter(([text]) => text === message);
-  return { rendered, cleanUp, getReclaimResult, getThreadPorts, left, shown };
+  return { rendered, cleanUp, rows, getReclaimResult, getThreadPorts, left, shown };
 }
 
 const card = async () => (await screen.findByText("On screen")).closest("li")!;
@@ -97,11 +98,34 @@ describe("filing away the open thread on a slow machine", () => {
     expect(toastMocks.message).not.toHaveBeenCalled();
   });
 
+  it("keeps quiet about a settle that Un-settle replaced", async () => {
+    const { rendered, cleanUp, rows, shown } = renderOpenThread();
+    await parkFromCard(await card(), "settle");
+    await waitFor(() => expect(shown("Thread settled")).toHaveLength(1));
+    shown("Thread settled")[0]![1].onAutoClose();
+    rows.push({
+      threadId: "open",
+      settledAt: Date.now(),
+      settledOverride: "settled",
+      snoozedUntil: null,
+      snoozedAt: null,
+    });
+    await act(async () => void (await rendered.experimental_invalidateRpc(["lifecycle"])));
+    const shelf = await screen.findByRole("region", { name: "Settled" });
+    fireEvent.click(within(shelf).getByRole("button", { expanded: false }));
+    fireEvent.click(within(shelf).getByRole("button", { name: "Un-settle thread" }));
+    await waitFor(() => expect(rendered.rpcCalls).toContainEqual({ method: "unsettle", input: { threadId: "open" } }));
+    await act(async () => cleanUp.resolve({ reclaim: { ...SETTLED_NOTHING, keptTerminals: 2 } }));
+    expect(shown("Thread settled")).toHaveLength(1);
+  });
+
   it("still files the thread away when the clean-up's result is lost", async () => {
     const { cleanUp, left, shown } = renderOpenThread();
     await parkFromCard(await card(), "park");
     await act(async () => cleanUp.reject(new Error("backend reloading")));
-    await waitFor(() => expect(shown("Thread parked")).toHaveLength(1));
+    // Once more for the same toast, which now closes after the usual time.
+    await waitFor(() => expect(shown("Thread parked")).toHaveLength(2));
+    expect(shown("Thread parked")[1]![1]).toMatchObject({ id: 41, description: undefined, duration: undefined });
     expect(left()).toBe(true);
     expect(toastMocks.error).not.toHaveBeenCalled();
   });
