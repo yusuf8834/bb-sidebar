@@ -8,6 +8,7 @@
 
 ### Improved
 
+- **Bots show their own avatar** — A Bot's row, subthread icon and hover card show the character you chose for it instead of the generic robot. Moving avatars stay still until you point at them. Needs a bb version with Bot avatars.
 - The first hover on a long thread after a restart no longer reads the thread's whole history again to find its pull requests. [#118](https://github.com/yusuf8834/bb-sidebar/pull/118) by [@jacobmichels](https://github.com/jacobmichels)
 - **Pin and Parent respond right away** — Choosing **Pin** or a **Parent** from a thread's menu moves the row when you click. If the change fails, the row goes back with the usual message. [#119](https://github.com/yusuf8834/bb-sidebar/pull/119) by [@jacobmichels](https://github.com/jacobmichels)
 - **Settle responds right away** — The Settle animation now starts when you click, instead of after the server answers. If the settle fails, the thread comes back to its place with the usual message. [#120](https://github.com/yusuf8834/bb-sidebar/pull/120) by [@jacobmichels](https://github.com/jacobmichels)
@@ -15,6 +16,7 @@
 
 ### Fixed
 
+- **Archive settled threads** no longer archives Bots, which paused their scheduled tasks. A thread with a Bot among its children stays too.
 - Opening the sidebar with hundreds of settled threads is faster. It draws right away from a saved list of up to 2,000 threads. When that list is missing or may be incomplete, the sidebar waits up to five seconds for thread states before drawing Active. [#116](https://github.com/yusuf8834/bb-sidebar/pull/116) by [@Kacep91](https://github.com/Kacep91)
 
 ## [0.3.30] - 2026-12-27

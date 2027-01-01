@@ -42,7 +42,7 @@ export function AutomationSettings({
       />
       <SwitchRow
         title="Archive settled threads"
-        description={`Archive a thread and its children after all have been settled for ${autoArchiveDaysValid ? archiveDays : "the waiting period"}. bb may remove workspaces. Uncommitted changes, pins and ongoing work prevent archiving.`}
+        description={`Archive a thread and its children after all have been settled for ${autoArchiveDaysValid ? archiveDays : "the waiting period"}. bb may remove workspaces. Uncommitted changes, pins, ongoing work and Bots prevent archiving.`}
         checked={draft.autoArchiveSettled}
         onChange={(checked) => update("autoArchiveSettled", checked)}
       >

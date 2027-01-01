@@ -58,7 +58,13 @@ export function compareChildThreads(
 export function ChildThreadIcon({ thread, discClassName }: { thread: PluginSidebarThread; discClassName?: string }) {
   const { iconStyle, providerById } = useChildThreadDisplay();
   if (iconStyle === "provider") {
-    return <ProviderGlyph providerId={thread.providerId} provider={providerById.get(thread.providerId) ?? null} />;
+    return (
+      <ProviderGlyph
+        providerId={thread.providerId}
+        provider={providerById.get(thread.providerId) ?? null}
+        threadId={thread.id}
+      />
+    );
   }
   return <Disc thread={thread} className={discClassName} />;
 }

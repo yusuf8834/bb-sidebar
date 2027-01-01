@@ -1,10 +1,11 @@
 import {
+  experimental_ProviderIcon,
   experimental_useRpcKeyedQuery,
   experimental_useRpcQuery,
   experimental_useThreadActions,
   type useSdk,
 } from "@get-bb/plugin-sdk/app";
-import { useCallback, useEffect, useRef } from "react";
+import { type ComponentProps, createElement, useCallback, useEffect, useRef } from "react";
 import type {
   PluginRpcContract,
   PluginRpcResult,
@@ -34,8 +35,6 @@ export {
   experimental_useSidebarThreadSplit as useSidebarThreadSplit,
   experimental_ThreadStatusGlyph as ThreadStatusGlyph,
   experimental_ShortcutHint as ShortcutHint,
-  // bb 0.49.0, the minimum host (engines.bb), ships it, so it has no fallback.
-  experimental_ProviderIcon as ProviderIcon,
   // bb 0.52.0 ships machine icons on `host.experimental_icon`; callers guard
   // against undefined on older hosts. Fallback: delete when engines.bb reaches >=0.52.0.
   experimental_Icon as BbIcon,
@@ -43,6 +42,16 @@ export {
   // ships it, so it has no fallback.
   experimental_resolveThreadStatus as resolveThreadStatus,
 } from "@get-bb/plugin-sdk/app";
+
+/**
+ * bb's provider artwork. bb 0.49.0, the minimum host (engines.bb), ships it, so
+ * it has no fallback. `threadId` lets a provider draw its own mark for a thread,
+ * such as a Bot's avatar; older bb ignores it. SDK 0.6.361 types the prop, and
+ * the pinned 0.6.343 does not: re-export the component as is once the pin does.
+ */
+export function ProviderIcon(props: ComponentProps<typeof experimental_ProviderIcon> & { threadId?: string }) {
+  return createElement(experimental_ProviderIcon, props);
+}
 
 export function useThreadActions(thread: PluginSidebarThread, options?: PluginThreadActionsOptions) {
   const environment = thread.environment?.id ? { id: thread.environment.id, path: thread.environment.path } : null;

@@ -293,8 +293,10 @@ describe("ThreadInbox", () => {
 
     await waitFor(() => {
       const childList = screen.getByRole("list", { name: "Child threads" });
-      expect(within(childList).getByRole("img", { name: "Codex" })).toBeDefined();
-      expect(within(childList).getByRole("img", { name: "Claude Code" })).toBeDefined();
+      const markOf = (name: string) =>
+        within(childList).getByRole("img", { name }).querySelector("[data-provider-id]")!;
+      expect(markOf("Codex").getAttribute("threadid")).toBe("codex-child");
+      expect(markOf("Claude Code").getAttribute("threadid")).toBe("claude-child");
     });
   });
 
