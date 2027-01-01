@@ -114,10 +114,10 @@ test("a child drops out of its tree anywhere in grouped Active", async ({ page, 
   await armed(true);
   await over(worktree);
   await armed(true);
-  await over(row(other.id), 0.25);
+  await over(row(other.id), 0.5);
   await armed(false);
   await expect(row(other.id)).toHaveAttribute("data-nest-drop-target", "true");
-  await over(row(other.id), 0.8);
+  await over(row(other.id), 0.9);
   await armed(true);
   mkdirSync("e2e-artifacts", { recursive: true });
   await page.locator("[data-bb-sidebar-root]").screenshot({ path: "e2e-artifacts/grouped-unparent.png" });
@@ -135,4 +135,75 @@ test("a child drops out of its tree anywhere in grouped Active", async ({ page, 
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(parentOf).toBe(parent.id);
   await expect(source).toBeVisible();
+});
+
+test("a slow pull out of a tree always reaches a place to let go", async ({ page, request, worktrees }) => {
+  await reset(request);
+  const [child, settled, parent, otherChild] = worktrees;
+  const [first, last, ...rest] = fixture.threads;
+  for (const { id } of [settled, ...rest]) await rpc(request, "settle", { threadId: id });
+  await rpc(request, "setThreadParent", { threadId: child.id, parentThreadId: parent.id });
+  await rpc(request, "setThreadParent", { threadId: otherChild.id, parentThreadId: last.id });
+  await rpc(request, "reorderInbox", { inboxThreadIds: [first.id, parent.id, last.id] });
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await open(page, { width: 320 });
+  await page.getByRole("button", { name: "Sort active threads: Manual order" }).click();
+  for (const name of ["Group by project", "Group by worktree"])
+    await page.getByRole("checkbox", { name, exact: true }).click();
+  await page.keyboard.press("Escape");
+  const active = shelf(page, "Active");
+  const chips = active.getByRole("button", { name: /^1 child thread/ });
+  await expect(chips).toHaveCount(2);
+  for (const chip of await chips.all()) if ((await chip.getAttribute("aria-expanded")) === "false") await chip.click();
+  const source = active.locator(`[data-child-thread-id="${child.id}"]`);
+  await expect(active.locator("[data-child-thread-id]")).toHaveCount(2);
+
+  // What letting go would do, every two pixels from the row to past the list.
+  const sweep = async (direction) => {
+    await source.hover();
+    const box = await source.boundingBox();
+    const list = await active.boundingBox();
+    const start = box.y + box.height / 2;
+    await page.mouse.move(box.x + 80, start);
+    await page.mouse.down();
+    const runs = [];
+    for (let y = start; y > list.y && y < list.y + list.height + 60; y += direction * 2) {
+      await page.mouse.move(box.x + 80, y);
+      const label = await page.evaluate(
+        () => document.querySelector("[data-drag-card]")?.lastElementChild.lastElementChild.textContent ?? "nothing",
+      );
+      if (runs.at(-1)?.label !== label) runs.push({ label, from: Math.round(y - start) });
+      runs.at(-1).to = Math.round(y - start);
+    }
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(page.locator("[data-drag-card]")).toHaveCount(0);
+    return runs;
+  };
+  const describe = (runs) => runs.map(({ label, from, to }) => `${from}..${to} ${label}`).join("\n");
+  const down = await sweep(1);
+  const up = await sweep(-1);
+  await test.info().attach("slow drag", { body: `DOWN\n${describe(down)}\nUP\n${describe(up)}` });
+  for (const runs of [down, up]) {
+    expect(runs[0].label).toBe("nothing");
+    expect(runs[1].label, describe(runs)).toBe("Move to top level");
+    expect(runs.at(-1).label, describe(runs)).toBe("Move to top level");
+    expect(
+      runs.some(({ label }) => label.startsWith("Nest under")),
+      describe(runs),
+    ).toBe(true);
+    expect(
+      runs.slice(1).every(({ label }) => label !== "nothing"),
+      describe(runs),
+    ).toBe(true);
+  }
+  // The blank space under the list is one large target, and it saves.
+  expect(down.at(-1).to - down.at(-1).from, describe(down)).toBeGreaterThan(50);
+  await source.hover();
+  const list = await active.boundingBox();
+  await page.mouse.down();
+  await page.mouse.move(160, list.y + list.height + 30);
+  await expect(page.locator('[data-drag-card="top"]')).toBeVisible();
+  await page.mouse.up();
+  await expect.poll(async () => (await cli(["thread", "get", child.id])).thread.parentThreadId).toBeNull();
 });

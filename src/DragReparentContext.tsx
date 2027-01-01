@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import type { ThreadDragReparentState } from "./drag-reparent";
+import { showsDragCard, type ThreadDragReparentState } from "./drag-reparent";
 
 export interface DragReparentContextValue {
   reparentDrag: ThreadDragReparentState | null;
@@ -35,15 +35,16 @@ export function useRowDragReparent(threadId: string) {
   const drag = ctx?.reparentDrag ?? null;
   const source = drag?.movingId === threadId;
   const isDraggingSource = source && !ctx?.isReordering;
-  const lifted = isDraggingSource && !drag.targetParentId;
+  const carded = source && showsDragCard(drag);
+  const lifted = isDraggingSource && !carded;
   return {
     nestProps: {
       "data-nest-drop-target": drag?.targetParentId === threadId ? "true" : undefined,
-      "data-drag-hidden": source && drag.targetParentId ? "" : undefined,
+      "data-drag-hidden": carded ? "" : undefined,
       "data-direct-lift": lifted ? "" : undefined,
       ref: lifted && !drag.placement ? ctx?.liftRef : undefined,
     },
-    showChildPreview: source && !!drag.targetParentId,
+    showChildPreview: carded,
     isDraggingSource,
     livePlacement: source && !!drag.placement,
     directPointerDown: ctx?.directPointerDown,

@@ -63,7 +63,7 @@ describe("ThreadInbox drag-to-nest reparenting", () => {
     expect(cardB.getAttribute("data-nest-drop-target")).toBe("true");
     const preview = document.querySelector('[data-drag-card="child"]')!;
     expect(preview.textContent).toContain("↳Thread A");
-    expect(preview.textContent).toContain("Release to nest under Thread B");
+    expect(preview.textContent).toContain("Nest under Thread B");
     expect(preview.closest("[popover]")).toBeNull();
     expect(linkA.closest("[data-drag-visual]")!.classList.contains("invisible")).toBe(true);
     expect(document.querySelector("[data-drop-position]")).toBeNull();
@@ -151,9 +151,7 @@ describe("ThreadInbox drag-to-nest reparenting", () => {
     expect(c.hasAttribute("data-nest-drop-target")).toBe(true);
     expect(a.closest("li")!.previousElementSibling).toBe(b.closest("li"));
     expect(a.closest("li")!.nextElementSibling).toBe(c.closest("li"));
-    expect(document.querySelector('[data-drag-card="child"]')?.textContent).toContain(
-      "↳Thread aRelease to nest under Thread c",
-    );
+    expect(document.querySelector('[data-drag-card="child"]')?.textContent).toContain("↳Thread aNest under Thread c");
     move(150);
     expect(document.querySelector("[data-drag-card]")).toBeNull();
     expect(document.querySelector("[data-nest-drop-target]")).toBeNull();

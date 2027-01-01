@@ -1,7 +1,7 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { PointerEventHandler } from "react";
 import { createDragAutoScroll, findScrollContainer, listenForDrag } from "./drag-auto-scroll";
-import { createRowEntryTracker, inEntryHalf, inUnparentArea, ownTree } from "./drag-thread-intent";
+import { createRowEntryTracker, createUnparentArea, inEntryHalf, inMiddleHalf } from "./drag-thread-intent";
 import { resolveSlot } from "./drag-reorder-geometry";
 import { createDragPreview } from "./drag-preview";
 import type { ListAnimationController } from "./useListMotion";
@@ -32,6 +32,11 @@ export interface ThreadDragReparentState {
   placement: UnparentPlacement | null;
   /** Shelf whose header lights up because dropping here moves the child to its top level. */
   unparentShelf: PlacementShelf | null;
+}
+
+/** Whether a labelled card stands in for the dragged row. A live slot shows the outcome by itself. */
+export function showsDragCard(drag: ThreadDragReparentState) {
+  return !!drag.targetParentId || (!!drag.unparentShelf && !drag.placement);
 }
 
 type PointerHitTarget =
@@ -68,8 +73,7 @@ export function createParentLookup(movingId: string) {
 }
 
 /** Bridge the one-pixel gap between cards without flashing an empty preview. */
-function hitDuringDrag(x: number, y: number, movingChild: boolean) {
-  const hit = document.elementFromPoint(x, y);
+function hitDuringDrag(hit: Element | null, x: number, y: number, movingChild: boolean) {
   if (hit?.tagName !== "UL") return hit;
   const previous = document.elementFromPoint(x, y - 1);
   if (!previous || !hit.contains(previous)) return hit;
@@ -237,7 +241,7 @@ export function createDirectReparentDragHandler({
     const movingTitle = threadDisplayTitle(thread);
     const hasParent = thread.parentThreadId !== null;
     const rowAnchor = event.currentTarget;
-    const tree = ownTree(rowAnchor);
+    const inUnparentArea = createUnparentArea(rowAnchor);
 
     let engaged = false;
     let finished = false;
@@ -269,7 +273,9 @@ export function createDirectReparentDragHandler({
       }
       const isChildMoving = liveMoving.parentThreadId !== null;
       const contentY = clientY + (scrollContainer?.scrollTop ?? 0);
-      const element = hitDuringDrag(clientX, clientY, isChildMoving);
+      const pointed = document.elementFromPoint(clientX, clientY);
+      const element = hitDuringDrag(pointed, clientX, clientY, isChildMoving);
+      const inArea = isChildMoving && inUnparentArea(pointed, clientY);
       const hit = resolveReparentHit(element, clientY);
       if (contentY !== lastContentY) direction = Math.sign(contentY - lastContentY);
       lastContentY = contentY;
@@ -301,7 +307,7 @@ export function createDirectReparentDragHandler({
         }
       } else if (hit?.kind === "thread") {
         const rect = hit.cardElement.getBoundingClientRect();
-        if (inEntryHalf(rect, clientY, entry)) parentId = hit.threadId;
+        if (inArea ? inMiddleHalf(rect, clientY) : inEntryHalf(rect, clientY, entry)) parentId = hit.threadId;
         if (list && hit.inManualTopLevelShelf && hit.threadId !== movingId) {
           const middle = rect.top + rect.height / 2;
           const before = rect.height ? clientY < middle || (clientY === middle && entry < 0) : entry < 0;
@@ -326,8 +332,7 @@ export function createDirectReparentDragHandler({
       const parent = parentId && parentFor(liveThreads, parentId, dropping);
       // Keep the first target still until the midpoint has been crossed.
       if (parent && !previous) placement = null;
-      const inArea = isChildMoving && !parent && !placement && inUnparentArea(element, tree);
-      const unparentShelf = headerShelf ?? (inArea ? "active" : null);
+      const unparentShelf = headerShelf ?? (inArea && !parent && !placement ? "active" : null);
       const targetParentId = parent ? parent.id : null;
       const targetParentTitle = parent ? threadDisplayTitle(parent) : null;
       const next: ThreadDragReparentState = {
