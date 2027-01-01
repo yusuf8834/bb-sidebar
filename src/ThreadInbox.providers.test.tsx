@@ -9,7 +9,15 @@ describe("ThreadInbox", () => {
     "renders provider names, and logos and theme tints through bb's provider icon (%s)",
     async (display) => {
       const view = renderReadyInbox({
-        threads: [thread({ providerId: "pi", title: "Pi thread", indicator: "runtime", indicatorLabel: "Working" })],
+        threads: [
+          thread({
+            id: "thr_pi",
+            providerId: "pi",
+            title: "Pi thread",
+            indicator: "runtime",
+            indicatorLabel: "Working",
+          }),
+        ],
         providers: {
           status: "ready",
           providers: [
@@ -67,6 +75,11 @@ describe("ThreadInbox", () => {
       // the sidebar hands it the directory record unchanged.
       const mark = glyph.querySelector<HTMLElement>("[data-provider-id]")!;
       expect(mark.dataset.providerKind).toBe("agent");
+      // The thread id lets a provider draw this thread's own mark, such as a
+      // Bot's avatar. The test icon passes unknown props to the DOM, lowercased.
+      expect(mark.getAttribute("threadid")).toBe("thr_pi");
+      // The Bots plugin's CSS stills a moving avatar inside this attribute.
+      expect(glyph.dataset.sidebarThreadProvider).toBe("pi");
       expect(mark.dataset.providerId).toBe("pi");
       expect(mark.dataset.providerLogo).toBe("/api/v1/system/providers/pi/logo");
       expect(JSON.parse(mark.dataset.providerTint!)).toEqual({ light: "#6D5DFB", dark: "#A99EFF" });

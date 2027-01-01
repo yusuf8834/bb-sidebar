@@ -162,6 +162,7 @@ export function ThreadDetailsTooltip({
             <ProviderGlyph
               providerId={thread.providerId}
               provider={provider ?? null}
+              threadId={thread.id}
               className="size-3.5 [&_span]:size-3.5"
             />
             {status.indicator !== "none" ? (
@@ -303,6 +304,7 @@ function SubthreadRow({ thread, onOpen }: { thread: PluginSidebarThread; onOpen:
       <ProviderGlyph
         providerId={thread.providerId}
         provider={provider ?? null}
+        threadId={thread.id}
         className="mt-px size-3.5 shrink-0 [&_span]:size-3.5"
       />
       <span className="min-w-0 flex-1">

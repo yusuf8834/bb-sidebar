@@ -305,7 +305,7 @@ export function ThreadCard({
                     </>
                   )}
                   <ProviderOrSettle onSettle={showParkActions ? startSettle : undefined}>
-                    <ProviderGlyph providerId={thread.providerId} provider={provider} />
+                    <ProviderGlyph providerId={thread.providerId} provider={provider} threadId={thread.id} />
                   </ProviderOrSettle>
                 </span>
               }
@@ -485,7 +485,7 @@ export function ThreadCard({
                   <ActivityCount label="background agents" count={thread.activity.backgroundAgents} />
                 ) : null}
                 {isVisible ? <ThreadPullRequest environmentId={thread.environment?.id ?? null} /> : null}
-                <ProviderGlyph providerId={thread.providerId} provider={provider} />
+                <ProviderGlyph providerId={thread.providerId} provider={provider} threadId={thread.id} />
               </div>
             </div>
           )}

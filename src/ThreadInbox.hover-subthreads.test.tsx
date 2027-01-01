@@ -49,6 +49,11 @@ it("shows direct subthreads in the hover card and opens them by keyboard or clic
     "Open subthread: Review",
     "Open subthread: Implementation",
   ]);
+  // Each agent icon names its own thread, so a Bot's avatar shows here too.
+  const iconThreadIds = [...details.querySelectorAll("[data-provider-id]")].map((icon) =>
+    icon.getAttribute("threadid"),
+  );
+  expect(iconThreadIds.sort()).toEqual(["a", "b", "parent"]);
   expect(list.textContent).toContain("Codex · Working");
   expect(list.textContent).toContain("Claude Code · Needs you");
   expect(within(details).queryByText("Archived work")).toBeNull();
