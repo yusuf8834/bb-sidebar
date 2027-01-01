@@ -164,7 +164,7 @@ export function ThreadDetailsTooltip({
               providerId={thread.providerId}
               provider={provider ?? null}
               threadId={thread.id}
-              className="size-3.5 [&_span]:size-3.5"
+              className="bb-sidebar-moving-mark size-3.5 [&_span]:size-3.5"
             />
             {status.indicator !== "none" ? (
               <span className="absolute -bottom-1 -right-1 rounded-full bg-popover">

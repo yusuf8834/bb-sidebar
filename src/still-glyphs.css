@@ -30,7 +30,15 @@
  * 12 frames a second and three drew 31, against 6.5 for the working pulse. So
  * a mark holds still until you point at its row. The row counts, not just the
  * mark, because the mark sits under the row's link and is never hovered itself.
+ * A hover card lets the pointer through, so its own thread's mark
+ * (.bb-sidebar-moving-mark) moves for as long as the card is open.
  */
-.bb-sidebar-provider-glyph:not(:hover, [data-parent-card]:hover *, [data-child-thread-row]:hover *, a:hover *) * {
+.bb-sidebar-provider-glyph:not(
+  .bb-sidebar-moving-mark,
+  :hover,
+  [data-parent-card]:hover *,
+  [data-child-thread-row]:hover *,
+  a:hover *
+) * {
   animation: none !important;
 }
