@@ -46,3 +46,24 @@ for (const [action, message] of [
     await expect(link(page, thread.title)).toBeVisible();
   });
 }
+
+test("the message closes after the usual time when the clean-up had nothing to report", async ({ page, request }) => {
+  await reset(request);
+  await open(page);
+  await hold(page, "getReclaimResult", (route) =>
+    route.fulfill({
+      json: { ok: true, result: { reclaim: { closedTerminals: 0, keptTerminals: 0, stoppedRuntime: false } } },
+    }),
+  );
+  await (await menu(page, fixture.threads[1].title))
+    .getByRole("menuitem", { name: "Park thread", exact: true })
+    .click();
+  const toast = page.locator("[data-sonner-toast].bb-sidebar-toast").filter({ hasText: "Thread parked" });
+  await expect(toast).toBeVisible();
+  // A hovered message stays open.
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(HOLD_MS + 1000);
+  await expect(toast).toHaveCount(1);
+  // Four seconds from the clean-up, well before the ten a reminder gets.
+  await expect(toast).toHaveCount(0, { timeout: 5000 });
+});
