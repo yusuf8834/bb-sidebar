@@ -36,6 +36,8 @@ const retrying: ThreadLimitState = {
   retry: { id: "retry_1", sendAt: resetsAt + 15 * 60_000, failed: false },
 };
 
+const dismissed: ThreadLimitState = { ...warning, dismissed: true };
+
 function mount({
   display = "full",
   child = false,
@@ -45,6 +47,8 @@ function mount({
   snoozed = false,
   overrides = {},
   limits,
+  draftThreadIds,
+  inactive = false,
 }: {
   display?: string;
   child?: boolean;
@@ -54,6 +58,8 @@ function mount({
   snoozed?: boolean;
   overrides?: Partial<PluginSidebarThread>;
   limits?: () => Promise<ThreadLimitState>;
+  draftThreadIds?: string[];
+  inactive?: boolean;
 } = {}) {
   let state = initial;
   const scheduleCall = vi.fn(async () => {
@@ -63,7 +69,8 @@ function mount({
   const cancelCall = vi.fn(async (input: unknown) => {
     const { queuedMessageId } = input as { queuedMessageId: string };
     await cancel?.();
-    state = state.retry?.id === queuedMessageId ? { ...state, retry: null } : { ...state, scheduled: null };
+    const left = state.retry?.id === queuedMessageId ? { retry: null } : { scheduled: null };
+    state = { ...state, ...left, dismissed: true };
     return { ok: true };
   });
   const settleCall = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING }));
@@ -79,9 +86,15 @@ function mount({
     ...overrides,
   });
   const slot = renderReadyInbox({
+    sidebarDraftThreadIds: draftThreadIds,
     threads: child ? [thread({ id: "parent", title: "Parent work" }), limited] : [limited],
     rpc: {
-      getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false, threadDisplay: display }),
+      getSidebarSettings: () => ({
+        ...defaultSidebarSettings,
+        inactiveThreadsEnabled: inactive,
+        keepUnreadThreadsActive: false,
+        threadDisplay: display,
+      }),
       listLifecycle: () => ({
         rows: snoozed
           ? [{ threadId: "limited", snoozedUntil: scheduled.scheduled!.sendAt, snoozedAt: Date.now(), settledAt: null }]
@@ -290,6 +303,8 @@ describe("sidebar rate-limit recovery", () => {
     await wired.flush();
     const active = await screen.findByRole("region", { name: "Active" });
     expect(within(active).getByRole("link", { name: "Limited work" })).toBeDefined();
+    await within(active).findByRole("button", { name: "Continue at 5pm for Limited work" });
+    expect(within(active).queryByText("Limit reached")).toBeNull();
     expect(wired.harness.inspection.sdk.callsTo("threads.send")).toHaveLength(1);
     expect(wired.harness.inspection.sdk.callsTo("threads.stop")).toHaveLength(0);
   });
@@ -370,9 +385,53 @@ describe("sidebar rate-limit recovery", () => {
     expect(screen.queryByRole("button", { name: "Continue at 5pm for Limited work" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel bb's retry for Limited work" }));
     expect(await screen.findByRole("button", { name: "Continue at 5pm for Limited work" })).toBeDefined();
-    expect(screen.getByText("Limit reached")).toBeDefined();
+    expect(screen.queryByText("Limit reached")).toBeNull();
     expect(cancelCall).toHaveBeenCalledWith({ threadId: "limited", queuedMessageId: "retry_1" });
     expect(scheduleCall).not.toHaveBeenCalled();
+  });
+
+  it.each(["full", "compact-all", "child"])("clears only the cancelled turn on a %s row", async (row) => {
+    const overrides = {
+      isUnread: true,
+      indicator: "unread-error" as const,
+      indicatorLabel: "Failed",
+      updatedAt: Date.now() - 180_000,
+    };
+    const options = { display: row === "child" ? "full" : row, child: row === "child", overrides };
+    const first = mount({ ...options, initial: scheduled });
+    if (options.child) fireEvent.click(await screen.findByRole("button", { name: /^1 child thread/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel scheduled Continue for Limited work" }));
+    const resume = { name: "Continue at 5pm for Limited work" };
+    const button = await screen.findByRole("button", resume);
+    expect(screen.queryByText("Limit reached")).toBeNull();
+    expect(screen.queryByText("Failed")).toBeNull();
+    expect(button.closest("[data-limit-control]")?.textContent).toContain("3m");
+    if (options.child) expect(screen.getByRole("link", { name: "Open child thread: Limited work" })).toBeDefined();
+    first.slot.lifecycle.unmount();
+
+    const reloaded = mount({ ...options, initial: dismissed, overrides: { ...overrides, updatedAt: Date.now() } });
+    const again = await screen.findByRole("button", resume);
+    expect(screen.queryByText("Limit reached")).toBeNull();
+    expect(screen.queryByText("Failed")).toBeNull();
+    fireEvent.click(again);
+    await screen.findByText("Scheduled · 5pm");
+    reloaded.slot.lifecycle.unmount();
+
+    mount({ ...options, overrides });
+    expect(await screen.findByText("Limit reached")).toBeDefined();
+  });
+
+  it.each([
+    ["waiting", "Queued"],
+    ["failed", "Send failed"],
+  ] as const)("keeps other %s work visible when the queue removes the retry", async (queuedWork, label) => {
+    const { slot, setState } = mount({ initial: retrying, overrides: { queuedWork, indicator: "unread-error" } });
+    await screen.findByText("Retrying at 5:15pm");
+    setState(dismissed);
+    await slot.behavior.emitRealtime(RATE_LIMITS_CHANNEL, {});
+    expect(await screen.findByText(label)).toBeDefined();
+    expect(screen.queryByText("Limit reached")).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue at 5pm for Limited work" })).toBeDefined();
   });
 
   it("keeps bb's retry and names it when cancelling it fails", async () => {
@@ -392,6 +451,41 @@ describe("sidebar rate-limit recovery", () => {
     expect(screen.getByText("Retrying at 5:15pm")).toBeDefined();
   });
 
+  it("keeps an old thread in Active after its retry is cancelled", async () => {
+    const old = Date.now() - 7 * 86_400_000;
+    mount({
+      inactive: true,
+      initial: retrying,
+      overrides: {
+        isUnread: true,
+        indicator: "unread-error",
+        indicatorLabel: "Failed",
+        createdAt: old,
+        updatedAt: old,
+        latestAttentionAt: old,
+      },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel bb's retry for Limited work" }));
+    await screen.findByRole("button", { name: "Continue at 5pm for Limited work" });
+    expect(screen.queryByRole("region", { name: "Inactive" })).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Active" })).getByText("Limited work")).toBeDefined();
+  });
+
+  it("agrees on the hover card, and shows an unsent draft again", async () => {
+    mount({
+      initial: retrying,
+      overrides: { isUnread: true, indicator: "unread-error", indicatorLabel: "Failed" },
+      draftThreadIds: ["limited"],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel bb's retry for Limited work" }));
+    expect(await screen.findByText("Draft")).toBeDefined();
+    fireEvent.pointerMove(screen.getByRole("link", { name: "Limited work" }), { pointerType: "mouse" });
+    const details = await screen.findByRole("dialog", { name: "Thread details" });
+    expect(within(details).getByText("Status: Thread has unsubmitted draft")).toBeDefined();
+    expect(within(details).queryByText(/You've hit your session limit/)).toBeNull();
+    expect(screen.queryByText("Limit reached")).toBeNull();
+  });
+
   it("shows bb's retry first when the sidebar's own Continue is also queued", async () => {
     const { cancelCall } = mount({ initial: { ...scheduled, retry: retrying.retry } });
     expect(await screen.findByText("Retrying at 5:15pm")).toBeDefined();
@@ -400,6 +494,9 @@ describe("sidebar rate-limit recovery", () => {
     expect(screen.getByRole("button", { name: "Cancel scheduled Continue for Limited work" })).toBeDefined();
     expect(cancelCall).toHaveBeenCalledTimes(1);
     expect(cancelCall).toHaveBeenCalledWith({ threadId: "limited", queuedMessageId: "retry_1" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel scheduled Continue for Limited work" }));
+    await screen.findByRole("button", { name: "Continue at 5pm for Limited work" });
+    expect(screen.queryByText("Limit reached")).toBeNull();
   });
 
   it("offers the same action for a nested thread without nesting interactive controls", async () => {

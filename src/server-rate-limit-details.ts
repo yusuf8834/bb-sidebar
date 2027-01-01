@@ -76,11 +76,8 @@ function messageReset(message: string, createdAt: number, hostTimeZone: string |
   }
 }
 
-/** Only the latest failed turn can supply a limit, even after its unread flag clears. */
-export function rateLimitDetails(
-  events: readonly Event[],
-  hostTimeZone: string | null = null,
-): ThreadLimitState | null {
+/** The thread's last turn, when it failed: what failed, and the limits reported with it. */
+export function latestFailure(events: readonly Event[]) {
   const rows = [...events].sort((a, b) => b.seq - a.seq);
   let failure: Extract<Event, { type: "provider/error" | "system/error" }> | undefined;
   let limits: Extract<Event, { type: "provider/rateLimits/updated" }> | undefined;
@@ -93,7 +90,17 @@ export function rateLimitDetails(
       if (!failure || (failure.type === "system/error" && row.type === "provider/error")) failure = row;
     }
   }
-  if (!failure) return null;
+  return failure ? { failure, limits } : null;
+}
+
+/** Only the latest failed turn can supply a limit, even after its unread flag clears. */
+export function rateLimitDetails(
+  events: readonly Event[],
+  hostTimeZone: string | null = null,
+): ThreadLimitState | null {
+  const latest = latestFailure(events);
+  if (!latest) return null;
+  const { failure, limits } = latest;
   const message = [failure.data.message, failure.type === "provider/error" ? failure.data.detail : null]
     .filter(Boolean)
     .join(": ");

@@ -17,7 +17,7 @@ import { createServerSettleCleanup } from "./server-settle-cleanup";
 import { createServerSettleActions } from "./server-settle-actions";
 import { createServerPolicy } from "./server-policy";
 import { createServerHandlers } from "./server-handlers";
-import { createServerRateLimits } from "./server-rate-limits";
+import { createServerRateLimits, DISMISSED_LIMITS_MIGRATION } from "./server-rate-limits";
 import { createServerSideChats } from "./server-side-chats";
 import { createServerArchiveRelease } from "./server-archive-release";
 import { createServerCli } from "./server-cli";
@@ -124,6 +124,7 @@ const migrations = [
   `ALTER TABLE thread_lifecycle ADD COLUMN continue_message_id TEXT`,
   `ALTER TABLE thread_lifecycle ADD COLUMN return_token TEXT`,
   INACTIVE_SHELF_DEFAULT_MIGRATION,
+  DISMISSED_LIMITS_MIGRATION,
 ];
 
 export default async function plugin(bb: BbPluginApi) {

@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createIsolationGuard } from "./isolation.mjs";
 import { createScratchKeychain } from "./keychain.mjs";
-import { finishFixtureTurn } from "./fixture-turn.mjs";
+import { PROVIDER_LIMIT_PROMPT, RETRIED_LIMIT_PROMPT, finishFixtureTurn } from "./fixture-turn.mjs";
 
 export async function startScratchServer() {
   const args = process.argv.slice(2);
@@ -154,11 +154,40 @@ export async function startScratchServer() {
     const url = `http://127.0.0.1:${port}`;
     // The fresh host otherwise refreshes the community catalog over HTTPS.
     fixtureServer = createHttpServer((request, response) => {
-      // Keep a real Codex turn running until the fixture cancels it.
       if (request.method === "POST" && request.url === "/v1/responses") {
-        request.resume();
-        response.writeHead(200, { "content-type": "text/event-stream" });
-        response.flushHeaders();
+        let body = "";
+        request.setEncoding("utf8");
+        request.on("data", (chunk) => {
+          body += chunk;
+        });
+        request.on("end", () => {
+          if (body.includes(PROVIDER_LIMIT_PROMPT)) {
+            // The answer Codex turns into its usage limit error. A full window makes bb queue its own retry.
+            const resetsAt = Math.floor(Date.now() / 1000) + 2 * 3600;
+            response.writeHead(429, {
+              "content-type": "application/json",
+              ...(body.includes(RETRIED_LIMIT_PROMPT) && {
+                "x-codex-primary-used-percent": "100",
+                "x-codex-primary-window-minutes": "300",
+                "x-codex-primary-reset-at": String(resetsAt),
+              }),
+            });
+            response.end(
+              JSON.stringify({
+                error: {
+                  type: "usage_limit_reached",
+                  message: "The usage limit has been reached",
+                  plan_type: "plus",
+                  resets_at: resetsAt,
+                },
+              }),
+            );
+            return;
+          }
+          // Keep a real Codex turn running until the fixture cancels it.
+          response.writeHead(200, { "content-type": "text/event-stream" });
+          response.flushHeaders();
+        });
         return;
       }
       if (request.url !== "/marketplace.json") {

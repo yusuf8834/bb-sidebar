@@ -17,9 +17,8 @@ import {
   useThreadWithDraft,
   useWorkingForDisplay,
 } from "./StatusSlot";
-import { RateLimitRecovery } from "./RateLimitRecovery";
 import { useThreadRetry } from "./RateLimits";
-import { limitStatus } from "./rate-limit-labels";
+import { isDismissedLimit, limitStatus } from "./rate-limit-labels";
 import { useWorkingSinceContext } from "./useWorkingSince";
 import { threadDisplayTitle } from "./inbox";
 import { canParkThread } from "./lifecycle";
@@ -363,9 +362,10 @@ function ChildThreadRow({
   const statusThread = useThreadWithDraft(thread);
   const limit = useStatusLimit(thread);
   const retry = useThreadRetry(thread);
-  const visibleStatus = limit
-    ? limitStatus(limit)
-    : threadStatusLabel(statusThread, workingSince.get(thread.id), effectiveNow, retry);
+  const visibleStatus =
+    limit && !isDismissedLimit(limit)
+      ? limitStatus(limit)
+      : threadStatusLabel(statusThread, workingSince.get(thread.id), effectiveNow, retry);
   const [isRenaming, setIsRenaming] = useState(false);
   const { splitProps } = useSidebarThreadSplit(thread.id);
   const { nestProps, isDraggingSource, directPointerDown } = useRowDragReparent(thread.id);
@@ -453,7 +453,7 @@ function ChildThreadRow({
         </ThreadDetailsTooltip>
         {limit ? (
           <span className="shrink-0 pr-2">
-            <RateLimitRecovery thread={thread} />
+            <StatusOrTime thread={thread} now={effectiveNow} />
           </span>
         ) : null}
         {disclosure ? <GrandchildDisclosureButton title={title} {...disclosure} /> : null}

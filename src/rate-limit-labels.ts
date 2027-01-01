@@ -5,6 +5,11 @@ export function limitOf(state: ThreadRecoveryState | null | undefined): ThreadLi
   return state && "message" in state ? state : null;
 }
 
+/** A limit the user is done with: they cancelled its retry or Continue, and nothing else is queued for it. */
+export function isDismissedLimit(limit: ThreadLimitState | null): boolean {
+  return limit?.dismissed === true && !limit.retry && !limit.scheduled;
+}
+
 export function limitTime(at: number, timeZone: string | null) {
   return new Intl.DateTimeFormat("en-US", {
     hour: "numeric",

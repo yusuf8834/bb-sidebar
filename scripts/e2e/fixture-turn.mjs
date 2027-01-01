@@ -1,3 +1,8 @@
+/** A turn whose history holds this text hits a provider limit that resets in two hours. */
+export const PROVIDER_LIMIT_PROMPT = "Scratch provider limit fixture";
+/** The same limit, reported so that bb queues its own retry. */
+export const RETRIED_LIMIT_PROMPT = `${PROVIDER_LIMIT_PROMPT}, retried`;
+
 /** Wait for the provider's turn before stopping it. A stop during provisioning can miss it. */
 export async function finishFixtureTurn(cli, id, whileRunning) {
   await cli(["thread", "wait", id, "--event", "turn/started", "--timeout", "30s"]);

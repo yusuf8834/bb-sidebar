@@ -14,6 +14,7 @@
 - **Pin and Parent respond right away** — Choosing **Pin** or a **Parent** from a thread's menu moves the row when you click. If the change fails, the row goes back with the usual message. [#119](https://github.com/yusuf8834/bb-sidebar/pull/119) by [@jacobmichels](https://github.com/jacobmichels)
 - **Settle responds right away** — The Settle animation now starts when you click, instead of after the server answers. If the settle fails, the thread comes back to its place with the usual message. [#120](https://github.com/yusuf8834/bb-sidebar/pull/120) by [@jacobmichels](https://github.com/jacobmichels)
 - **No more waiting for a slow machine** — Settle, Park and Snooze now leave the open thread and offer Undo as soon as the move is saved. The thread's agent is stopped and its unused terminals are closed in the background, and a reminder about anything left running joins the message when that is done. [#120](https://github.com/yusuf8834/bb-sidebar/pull/120) by [@jacobmichels](https://github.com/jacobmichels)
+- **Cancelling a retry clears its warning** — When you cancel the last retry or scheduled Continue of a thread that hit a provider limit, its row stops saying **Limit reached**, on every device. Continue stays available on hover, and the next limit shows again. [#124](https://github.com/yusuf8834/bb-sidebar/pull/124) by [@ArkTarusov](https://github.com/ArkTarusov)
 
 ### Fixed
 

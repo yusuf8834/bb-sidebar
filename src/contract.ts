@@ -78,6 +78,8 @@ const threadLimitStateSchema = z.object({
     .object({ id: z.string(), sendAt: z.number(), failed: z.boolean(), hasOtherMessages: z.boolean().optional() })
     .nullable(),
   retry: queuedRetrySchema.nullable(),
+  /** The user cancelled what was queued for this failed turn, so the limit is no longer news. */
+  dismissed: z.boolean().optional(),
 });
 export type ThreadLimitState = z.infer<typeof threadLimitStateSchema>;
 /**

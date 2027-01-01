@@ -43,31 +43,33 @@ async function setup() {
   let status: "error" | "idle" | "active" = "error";
   let events = [failure, started];
   let queue: ReturnType<typeof makeQueueEntry>[] = [];
-  harness.inspection.sdk.stub("threads.get", async () => makeThreadResponse({ id: "thr_1", status }));
-  harness.inspection.sdk.stub("threads.events.list", async () => events);
-  harness.inspection.sdk.stub("threads.queuedMessages.list", async () => queue);
-  harness.inspection.sdk.stub("threads.send", async (args: Parameters<BbPluginApi["sdk"]["threads"]["send"]>[0]) => {
-    const entry = makeQueueEntry({
-      id: "continue_1",
-      threadId: args.threadId,
-      content: args.input,
-      sendAt: args.sendAt!,
-      originPluginId: args.originPluginId!,
-      state: "scheduled",
-      waitingOn: { kind: "time" },
+  const stubBb = ({ sdk }: typeof harness.inspection) => {
+    sdk.stub("threads.get", async () => makeThreadResponse({ id: "thr_1", status }));
+    sdk.stub("threads.events.list", async () => events);
+    sdk.stub("threads.queuedMessages.list", async () => queue);
+    sdk.stub("threads.send", async (args: Parameters<BbPluginApi["sdk"]["threads"]["send"]>[0]) => {
+      const entry = makeQueueEntry({
+        id: "continue_1",
+        threadId: args.threadId,
+        content: args.input,
+        sendAt: args.sendAt!,
+        originPluginId: args.originPluginId!,
+        state: "scheduled",
+        waitingOn: { kind: "time" },
+      });
+      queue.push(entry);
+      return { ok: true as const, delivery: "queued" as const, queuedMessage: entry };
     });
-    queue.push(entry);
-    return { ok: true as const, delivery: "queued" as const, queuedMessage: entry };
-  });
-  harness.inspection.sdk.stub(
-    "threads.queuedMessages.delete",
-    async ({ queuedMessageId }: { queuedMessageId: string }) => {
+    sdk.stub("threads.queuedMessages.delete", async ({ queuedMessageId }: { queuedMessageId: string }) => {
       queue = queue.filter((entry) => entry.id !== queuedMessageId);
       return { ok: true as const };
-    },
-  );
+    });
+  };
+  stubBb(harness.inspection);
   return {
     harness,
+    /** A reload starts without the stubs. */
+    stubBb,
     call: harness.behavior.callRpc,
     setEvents: (next: Event[]) => {
       events = next;
@@ -598,6 +600,7 @@ describe("bb's queued provider retry", () => {
       timeZone: "America/Chicago",
       scheduled: null,
       retry: null,
+      dismissed: true,
     });
     const scheduled = (await call("scheduleLimitContinue", { threadId: "thr_1" })) as ThreadLimitState;
     expect(scheduled.scheduled?.sendAt).toBe(resetsAt + 30_000);
@@ -629,6 +632,69 @@ describe("bb's queued provider retry", () => {
     await call("cancelLimitContinue", { threadId: "thr_1", queuedMessageId: "retry_1" });
     expect(await call("listLifecycle", {})).toEqual(snoozed);
     expect((await limits(call))?.scheduled?.id).toBe("continue_1");
+  });
+
+  // bb's queue card, its CLI and another device all cancel without the sidebar's own call.
+  it.each(["retry", "Continue"])(
+    "remembers a %s cancelled elsewhere, across a reload, until the next failure",
+    async (kind) => {
+      const { call, harness, queue, setQueue, setEvents, stubBb } = await setup();
+      if (kind === "retry") setQueue([retryRow()]);
+      else await call("scheduleLimitContinue", { threadId: "thr_1" });
+      const entry = queue()[0]!;
+      expect((await limits(call))?.dismissed).toBeUndefined();
+      setQueue([]);
+      await harness.behavior.emitThreadEvent("message.cancelled", { entry });
+      expect((await limits(call))?.dismissed).toBe(true);
+
+      const reloaded = await harness.lifecycle.reload(plugin);
+      disposers.push(() => reloaded.harness.lifecycle.dispose());
+      stubBb(reloaded.harness.inspection);
+      const again = reloaded.harness.behavior.callRpc;
+      expect((await limits(again))?.dismissed).toBe(true);
+      setEvents([{ ...failure, seq: 12 }, { ...started, seq: 11 }, failure, started]);
+      expect(await limits(again)).toMatchObject({ resetsAt });
+      expect((await limits(again))?.dismissed).toBeUndefined();
+    },
+  );
+
+  it("does not take a sent retry, or another cancelled message, for a cancelled one", async () => {
+    const { call, harness, setQueue } = await setup();
+    setQueue([retryRow()]);
+    await harness.behavior.emitThreadEvent("message.cancelled", {
+      entry: makeQueueEntry({ id: "plain", threadId: "thr_1" }),
+    });
+    setQueue([]);
+    await harness.behavior.emitThreadEvent("message.dispatched", { entry: retryRow() });
+    expect(await limits(call)).toMatchObject({ resetsAt });
+    expect((await limits(call))?.dismissed).toBeUndefined();
+  });
+
+  it("clears the limit that was hit again while Continue waited", async () => {
+    const { call, setEvents } = await setup();
+    await call("scheduleLimitContinue", { threadId: "thr_1" });
+    setEvents([{ ...failure, seq: 12 }, { ...started, seq: 11 }, failure, started]);
+    await call("cancelLimitContinue", { threadId: "thr_1", queuedMessageId: "continue_1" });
+    expect((await limits(call))?.dismissed).toBe(true);
+  });
+
+  it("still cancels when the failed turn cannot be read", async () => {
+    const { call, harness, setQueue, queue } = await setup();
+    setQueue([retryRow()]);
+    harness.inspection.sdk.stub("threads.events.list", async () => {
+      throw new Error("Offline");
+    });
+    expect(await call("cancelLimitContinue", { threadId: "thr_1", queuedMessageId: "retry_1" })).toEqual({ ok: true });
+    expect(queue()).toHaveLength(0);
+  });
+
+  it("forgets a deleted thread", async () => {
+    const { call, harness, setQueue } = await setup();
+    setQueue([retryRow()]);
+    await call("cancelLimitContinue", { threadId: "thr_1", queuedMessageId: "retry_1" });
+    expect((await limits(call))?.dismissed).toBe(true);
+    await harness.behavior.emitThreadEvent("thread.deleted", { thread: makeThreadResponse({ id: "thr_1" }) });
+    expect((await limits(call))?.dismissed).toBeUndefined();
   });
 
   it("pings open sidebars when bb queues, sends or cancels a retry", async () => {

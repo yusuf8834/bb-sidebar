@@ -1,13 +1,20 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { useLimitActions, useThreadLimit } from "./RateLimits";
-import { limitStatus, limitTime } from "./rate-limit-labels";
+import { isDismissedLimit, limitStatus, limitTime } from "./rate-limit-labels";
 import { Popover, PopoverAnchor, PopoverContent } from "./components/Popover";
 import { Icon } from "./components/Icon";
 import { Tooltip } from "./components/Tooltip";
 import { cn } from "./lib/utils";
 
-export function RateLimitRecovery({ thread }: { thread: PluginSidebarThread }) {
+export function RateLimitRecovery({
+  thread,
+  resting,
+}: {
+  thread: PluginSidebarThread;
+  /** What the row says at rest once the limit is dismissed: its status without the limit, or its age. */
+  resting: ReactNode;
+}) {
   const limit = useThreadLimit(thread);
   const actions = useLimitActions();
   const inputId = useId();
@@ -66,9 +73,10 @@ export function RateLimitRecovery({ thread }: { thread: PluginSidebarThread }) {
               "pointer-events-none col-start-1 row-start-1 justify-self-end transition-opacity duration-150 motion-reduce:transition-none",
               "group-hover/card:opacity-0 group-hover/slim:opacity-0 group-hover/child:opacity-0 group-hover/limit:opacity-0 group-focus-within/limit:opacity-0 [@media(hover:none)]:opacity-0",
               held && "opacity-0",
+              isDismissedLimit(limit) && "font-normal",
             )}
           >
-            {limitStatus(limit)}
+            {isDismissedLimit(limit) ? resting : limitStatus(limit)}
           </span>
           <Tooltip label={hint}>
             <button

@@ -163,7 +163,10 @@ export function RateLimitsProvider({
           setRows((previous) => {
             const limit = limitOf(previous[threadId]);
             const next =
-              limit?.retry?.id === queuedMessageId ? { ...limit, retry: null } : limit && { ...limit, scheduled: null };
+              limit &&
+              (limit.retry?.id === queuedMessageId
+                ? { ...limit, retry: null, dismissed: true }
+                : { ...limit, scheduled: null, dismissed: true });
             return { ...previous, [threadId]: next ?? null };
           });
           await refresh();

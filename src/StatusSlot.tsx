@@ -15,9 +15,9 @@ import { cn } from "./lib/utils";
 import { relativeTimeLabel } from "./relative-time";
 import { useWorkingSinceContext } from "./useWorkingSince";
 import { statusWithDuration } from "./working-since";
-import { useThreadLimit, useThreadRetry } from "./RateLimits";
+import { useLimitActions, useThreadLimit, useThreadRetry } from "./RateLimits";
 import { RateLimitRecovery } from "./RateLimitRecovery";
-import { limitTime } from "./rate-limit-labels";
+import { isDismissedLimit, limitOf, limitTime } from "./rate-limit-labels";
 import type { QueuedRetry } from "./contract";
 
 /**
@@ -69,19 +69,21 @@ export function limitSlotClass(part: "slot" | "actions", showParkActions: boolea
  * A live status carries how long the work has run ("Working · 5m"), so the
  * slot answers "is it stuck?" as well as "what is it doing?".
  */
-export function StatusOrTime({
-  thread: listedThread,
-  now,
-}: {
+export function StatusOrTime(props: {
   thread: PluginSidebarThread;
   /** Quantized clock, shared by every row in one render. */
   now: number;
 }) {
+  const limited = useStatusLimit(props.thread) !== null;
+  const status = <StatusOrTimeWithoutLimit {...props} />;
+  return limited ? <RateLimitRecovery thread={props.thread} resting={status} /> : status;
+}
+
+function StatusOrTimeWithoutLimit({ thread: listedThread, now }: { thread: PluginSidebarThread; now: number }) {
   const thread = useThreadWithDraft(listedThread);
   const workingSince = useWorkingSinceContext();
   const rowStatus = useThreadRowStatus(listedThread);
   const retry = useThreadRetry(listedThread);
-  if (useStatusLimit(listedThread)) return <RateLimitRecovery thread={listedThread} />;
   if (rowStatus) {
     // bb's glyph for another plugin's status, in place of the label; the age stays.
     return (
@@ -147,7 +149,14 @@ export function useStatusLimit(thread: PluginSidebarThread) {
 export function useThreadRowStatus(thread: PluginSidebarThread): PluginSidebarThreadRowStatus | null {
   const { hasUnsubmittedDraft } = useSidebarThreadDraft(thread.id);
   const rowStatus = useSidebarThreadRowStatus(thread.id);
-  return threadRowStatus(thread, rowStatus, useThreadLimit(thread) !== null, hasUnsubmittedDraft);
+  const limit = useThreadLimit(thread);
+  const dismissed = isDismissedLimit(limit);
+  return threadRowStatus(
+    dismissed ? { ...thread, isUnread: false } : thread,
+    rowStatus,
+    limit !== null && !dismissed,
+    hasUnsubmittedDraft,
+  );
 }
 
 export function threadRowStatus(
@@ -167,20 +176,51 @@ export function threadRowStatus(
  * thread with a draft becomes "working-draft" and an otherwise quiet one
  * "draft". The row status is left out of this call only because bb's `label`
  * would then name it instead of the indicator; it never changes `indicator`.
+ *
+ * A dismissed provider limit counts as read here, so the row shows whatever
+ * comes after the failure. The thread itself stays unread.
  */
-export function threadWithDraft(thread: PluginSidebarThread, hasUnsubmittedDraft: boolean): PluginSidebarThread {
+export function threadWithDraft(
+  thread: PluginSidebarThread,
+  hasUnsubmittedDraft: boolean,
+  limitDismissed = false,
+): PluginSidebarThread {
   // Not decided yet: a kind this build does not know cannot be worded, so a
   // waiting message reads "Queued" there. bb's result under a draft would
   // replace that wording, so such a thread keeps its indicator.
-  if (!hasUnsubmittedDraft || (!isKnownIndicator(thread.indicator) && thread.queuedWork === "waiting")) return thread;
-  const { indicator, label } = resolveThreadStatus({ thread, hiddenThreads: [], hasUnsubmittedDraft, rowStatus: null });
+  if (!limitDismissed) {
+    if (!hasUnsubmittedDraft || (!isKnownIndicator(thread.indicator) && thread.queuedWork === "waiting")) return thread;
+  }
+  const { indicator, label } = resolveThreadStatus({
+    thread: limitDismissed ? { ...thread, isUnread: false } : thread,
+    hiddenThreads: [],
+    hasUnsubmittedDraft,
+    rowStatus: null,
+  });
   return indicator === thread.indicator ? thread : { ...thread, indicator, indicatorLabel: label };
 }
 
 /** The thread as its row should draw it, with this client's draft folded in. */
 export function useThreadWithDraft(thread: PluginSidebarThread): PluginSidebarThread {
   const { hasUnsubmittedDraft } = useSidebarThreadDraft(thread.id);
-  return useMemo(() => threadWithDraft(thread, hasUnsubmittedDraft), [thread, hasUnsubmittedDraft]);
+  const limitDismissed = isDismissedLimit(useThreadLimit(thread));
+  return useMemo(
+    () => threadWithDraft(thread, hasUnsubmittedDraft, limitDismissed),
+    [thread, hasUnsubmittedDraft, limitDismissed],
+  );
+}
+
+/**
+ * The threads as a collapsed project counts them: a dismissed provider limit is no longer a failure. Placement
+ * reads the original threads, so cancelling a retry never moves the thread to another shelf.
+ */
+export function useThreadsWithoutDismissedLimits(threads: PluginSidebarThread[]) {
+  const rows = useLimitActions()?.rows;
+  return useMemo(() => {
+    const isDismissed = ({ id }: PluginSidebarThread) => isDismissedLimit(limitOf(rows?.[id]));
+    if (!threads.some(isDismissed)) return threads;
+    return threads.map((thread) => (isDismissed(thread) ? threadWithDraft(thread, false, true) : thread));
+  }, [threads, rows]);
 }
 
 /**

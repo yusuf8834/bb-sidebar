@@ -20,7 +20,7 @@ import { ThreadPullRequestDetails } from "./ThreadPullRequests";
 import { compareChildThreads, useChildThreadDisplay } from "./ChildThreadDisplay";
 import { cn } from "./lib/utils";
 import { useLimitActions, useThreadLimit, useThreadRetry } from "./RateLimits";
-import { limitDescription, limitStatus, limitTime, retryLabel } from "./rate-limit-labels";
+import { isDismissedLimit, limitDescription, limitStatus, limitTime, retryLabel } from "./rate-limit-labels";
 
 export function ThreadDetailsTooltip({
   thread,
@@ -115,7 +115,8 @@ export function ThreadDetailsTooltip({
   const { sort: childSort } = useChildThreadDisplay();
   const status = useCardStatus(thread);
   const rowStatus = useThreadRowStatus(thread);
-  const limit = useThreadLimit(thread);
+  const threadLimit = useThreadLimit(thread);
+  const limit = isDismissedLimit(threadLimit) ? null : threadLimit;
   const project = projects.find((entry) => entry.id === thread.projectId);
   const isWorktree = thread.environment?.isWorktree === true;
   const inboxChildren = useInboxChildrenByParent();
@@ -277,7 +278,7 @@ function useCardStatus(thread: PluginSidebarThread) {
   if (thread.hasPendingInteraction) return { label: "Needs you", indicator: "waiting-for-input" } as const;
   // While bb waits to resend a failed turn, its queued glyph stands in for the failure's, limit or not.
   const indicator = retryingStatus(shown, retry) ? "queued-waiting" : shown.indicator;
-  if (limit) return { label: limitStatus(limit), indicator };
+  if (limit && !isDismissedLimit(limit)) return { label: limitStatus(limit), indicator };
   if (indicator === "queued-waiting" && retry)
     return { label: retryLabel(retry, null), indicator, retryAt: retry.sendAt };
   return { label: shown.indicatorLabel ?? "Idle", indicator };

@@ -1,15 +1,22 @@
 import type { ServerContext } from "./server-context";
 import { RATE_LIMITS_CHANNEL, type ThreadLimitState, type ThreadRecoveryState } from "./contract";
-import { rateLimitDetails } from "./server-rate-limit-details";
+import { latestFailure, rateLimitDetails } from "./server-rate-limit-details";
 import { limitOf } from "./rate-limit-labels";
 import { runThreadTasks } from "./thread-tasks";
 import { portScanContract } from "./port-scan-contract";
 import type { createServerLifecycle } from "./server-lifecycle";
 
 type QueueEntry = Awaited<ReturnType<ServerContext["bb"]["sdk"]["threads"]["queuedMessages"]["list"]>>[number];
+
+/** Per thread, the failed turn whose queued retry or Continue the user cancelled, by its error's event number. */
+export const DISMISSED_LIMITS_MIGRATION = `CREATE TABLE IF NOT EXISTS dismissed_limits (
+     thread_id   TEXT PRIMARY KEY,
+     failed_seq  INTEGER NOT NULL
+   )`;
+
 const failedState = (state: QueueEntry["state"]) => state === "failed_exhausted" || state === "failed_retrying";
 
-export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnType<typeof createServerLifecycle>) {
+export function createServerRateLimits({ bb, db }: ServerContext, lifecycle: ReturnType<typeof createServerLifecycle>) {
   const host = bb.hosts.experimental_client({ contract: portScanContract });
   const controller = new AbortController();
   bb.onDispose(() => controller.abort());
@@ -45,10 +52,12 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
   }
   // bb queues its retry of a failed turn (provider-retry does it for a provider limit) a moment after
   // `thread.failed`, so its own queue events refresh the warning.
-  for (const event of ["message.queued", "message.dispatched", "message.cancelled"] as const) {
+  // Adding another message can leave queuedWork at "waiting" throughout.
+  const changesWarning = (entry: QueueEntry) =>
+    entry.payload.kind === "retry" || lifecycle.readOne(entry.threadId)?.snoozedUntil != null;
+  for (const event of ["message.queued", "message.dispatched"] as const) {
     bb.events.on(event, ({ entry }) => {
-      // Adding another message can leave queuedWork at "waiting" throughout.
-      if (entry.payload.kind === "retry" || lifecycle.readOne(entry.threadId)?.snoozedUntil != null) threadChanged();
+      if (changesWarning(entry)) threadChanged();
     });
   }
   bb.events.on("thread.failed", ({ thread }) => keepWaitingOnContinue(thread.id));
@@ -66,9 +75,45 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
   // bb's queue card and CLI can edit the text and send time in place.
   // The original message ID still owns the wait when they cancel it.
   bb.events.on("message.cancelled", async ({ entry }) => {
-    const cleared = await clearScheduledSnooze(entry);
-    if (cleared || isScheduledContinue(entry)) threadChanged();
+    const isContinue = isScheduledContinue(entry) || lifecycle.readOne(entry.threadId)?.continueMessageId === entry.id;
+    const affectsWarning = isContinue || changesWarning(entry);
+    // Before the ping, so no sidebar shows the warning once more in between.
+    if (isContinue || entry.payload.kind === "retry") await dismissLimit(entry.threadId);
+    await clearScheduledSnooze(entry);
+    if (affectsWarning) threadChanged();
   });
+  bb.events.on("thread.deleted", ({ thread }) => {
+    db.prepare(`DELETE FROM dismissed_limits WHERE thread_id = ?`).run(thread.id);
+  });
+
+  const turnEvents = (threadId: string) =>
+    bb.sdk.threads.events.list({
+      threadId,
+      order: "desc",
+      limit: "100",
+      types: ["provider/error", "system/error", "provider/rateLimits/updated", "turn/started", "turn/completed"],
+    });
+
+  /** Cancelling a retry or Continue means the user is done with this failed turn. The next failure is news again. */
+  async function dismissLimit(threadId: string) {
+    try {
+      const events = await turnEvents(threadId);
+      if (!rateLimitDetails(events)) return;
+      db.prepare(`INSERT OR REPLACE INTO dismissed_limits (thread_id, failed_seq) VALUES (?, ?)`).run(
+        threadId,
+        latestFailure(events)!.failure.seq,
+      );
+    } catch {
+      // The message is cancelled either way. Only the warning stays.
+    }
+  }
+
+  function isDismissed(threadId: string, events: Awaited<ReturnType<typeof turnEvents>>) {
+    const row = db.prepare(`SELECT failed_seq FROM dismissed_limits WHERE thread_id = ?`).get(threadId) as
+      | { failed_seq: number }
+      | undefined;
+    return row !== undefined && row.failed_seq === latestFailure(events)?.failure.seq;
+  }
 
   async function clearScheduledSnooze({ threadId, id }: QueueEntry) {
     if (lifecycle.readOne(threadId)?.continueMessageId !== id) return false;
@@ -100,12 +145,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
     const { scheduled, retry, count } = await queued(threadId);
     let limit: ThreadLimitState | null = null;
     if (thread.status === "error" || scheduled || retry) {
-      const events = await bb.sdk.threads.events.list({
-        threadId,
-        order: "desc",
-        limit: "100",
-        types: ["provider/error", "system/error", "provider/rateLimits/updated", "turn/started", "turn/completed"],
-      });
+      const events = await turnEvents(threadId);
       limit = rateLimitDetails(events);
       if (limit?.resetsAt === null && /try again at/i.test(limit.message) && thread.environmentId) {
         try {
@@ -123,6 +163,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
           // Without the provider machine's timezone, keep the manual time picker.
         }
       }
+      if (limit && isDismissed(threadId, events)) limit.dismissed = true;
     }
     const retryState = retry ? { id: retry.id, sendAt: retry.sendAt, failed: failedState(retry.state) } : null;
     // A retry of any other failure is reported on its own, for the row's wording; it is not a limit.
@@ -133,6 +174,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
       timeZone: limit?.timeZone ?? null,
       scheduled: scheduleState(scheduled, count),
       retry: retryState,
+      ...(limit?.dismissed && { dismissed: true }),
     };
   }
 
@@ -150,12 +192,7 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
         const { scheduled: entry, count } = await queued(threadId);
         if (count !== 1) return;
         if (!entry?.sendAt || entry.sendAt <= Date.now() || entry.state !== "scheduled") return;
-        const events = await bb.sdk.threads.events.list({
-          threadId,
-          order: "desc",
-          limit: "100",
-          types: ["provider/error", "system/error", "provider/rateLimits/updated", "turn/started", "turn/completed"],
-        });
+        const events = await turnEvents(threadId);
         if (!rateLimitDetails(events)) return;
         await lifecycle.withPinParentChange(threadId, async () => {
           const row = lifecycle.readOne(threadId);
@@ -257,12 +294,14 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
         if (retry?.id === queuedMessageId) {
           if (retry.state === "claimed") throw new Error("bb's retry is already being sent");
           await bb.sdk.threads.queuedMessages.delete({ threadId, queuedMessageId });
+          await dismissLimit(threadId);
           changed();
           return { ok: true as const };
         }
         if (!entry || entry.id !== queuedMessageId) throw new Error("This scheduled Continue is no longer queued");
         if (entry.state === "claimed") throw new Error("The scheduled Continue is already being sent");
         await bb.sdk.threads.queuedMessages.delete({ threadId, queuedMessageId });
+        await dismissLimit(threadId);
         await clearScheduledSnooze(entry);
         changed();
         return { ok: true as const };
