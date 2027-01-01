@@ -81,7 +81,7 @@ export function StatusOrTime({
   const workingSince = useWorkingSinceContext();
   const rowStatus = useThreadRowStatus(listedThread);
   const retry = useThreadRetry(listedThread);
-  if (useStatusLimit(listedThread)) return <RateLimitRecovery thread={listedThread} />;
+  if (useStatusLimit(listedThread)) return <RateLimitRecovery thread={listedThread} now={now} />;
   if (rowStatus) {
     // bb's glyph for another plugin's status, in place of the label; the age stays.
     return (

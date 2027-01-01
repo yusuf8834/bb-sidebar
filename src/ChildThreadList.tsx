@@ -19,7 +19,6 @@ import {
 } from "./StatusSlot";
 import { RateLimitRecovery } from "./RateLimitRecovery";
 import { useThreadRetry } from "./RateLimits";
-import { limitStatus } from "./rate-limit-labels";
 import { useWorkingSinceContext } from "./useWorkingSince";
 import { threadDisplayTitle } from "./inbox";
 import { canParkThread } from "./lifecycle";
@@ -364,7 +363,7 @@ function ChildThreadRow({
   const limit = useStatusLimit(thread);
   const retry = useThreadRetry(thread);
   const visibleStatus = limit
-    ? limitStatus(limit)
+    ? limit.label
     : threadStatusLabel(statusThread, workingSince.get(thread.id), effectiveNow, retry);
   const [isRenaming, setIsRenaming] = useState(false);
   const { splitProps } = useSidebarThreadSplit(thread.id);
@@ -453,7 +452,7 @@ function ChildThreadRow({
         </ThreadDetailsTooltip>
         {limit ? (
           <span className="shrink-0 pr-2">
-            <RateLimitRecovery thread={thread} />
+            <RateLimitRecovery thread={thread} now={effectiveNow} />
           </span>
         ) : null}
         {disclosure ? <GrandchildDisclosureButton title={title} {...disclosure} /> : null}

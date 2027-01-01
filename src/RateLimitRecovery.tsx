@@ -1,13 +1,14 @@
 import { useId, useRef, useState } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { useLimitActions, useThreadLimit } from "./RateLimits";
-import { limitStatus, limitTime } from "./rate-limit-labels";
+import { limitTime } from "./rate-limit-labels";
+import { relativeTimeLabel } from "./relative-time";
 import { Popover, PopoverAnchor, PopoverContent } from "./components/Popover";
 import { Icon } from "./components/Icon";
 import { Tooltip } from "./components/Tooltip";
 import { cn } from "./lib/utils";
 
-export function RateLimitRecovery({ thread }: { thread: PluginSidebarThread }) {
+export function RateLimitRecovery({ thread, now }: { thread: PluginSidebarThread; now: number }) {
   const limit = useThreadLimit(thread);
   const actions = useLimitActions();
   const inputId = useId();
@@ -66,9 +67,12 @@ export function RateLimitRecovery({ thread }: { thread: PluginSidebarThread }) {
               "pointer-events-none col-start-1 row-start-1 justify-self-end transition-opacity duration-150 motion-reduce:transition-none",
               "group-hover/card:opacity-0 group-hover/slim:opacity-0 group-hover/child:opacity-0 group-hover/limit:opacity-0 group-focus-within/limit:opacity-0 [@media(hover:none)]:opacity-0",
               held && "opacity-0",
+              limit.label === null && "text-muted-foreground font-normal tabular-nums",
+              limit.dismissed && limit.indicator === "queued-failed" && "text-[color:var(--bb-sidebar-tone-error)]",
+              limit.dismissed && limit.indicator === "queued-waiting" && "text-[color:var(--bb-sidebar-tone-draft)]",
             )}
           >
-            {limitStatus(limit)}
+            {limit.label ?? relativeTimeLabel(thread.updatedAt, now)}
           </span>
           <Tooltip label={hint}>
             <button

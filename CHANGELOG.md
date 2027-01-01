@@ -9,6 +9,8 @@
 
 ### Improved
 
+- **Cancel a retry without leaving a warning** — After the last retry or scheduled Continue is cancelled, the sidebar remembers that turn on this device. Hover to schedule Continue again. A new limit still shows. [#115](https://github.com/yusuf8834/bb-sidebar/issues/115)
+
 - **Bots show their own avatar** — A Bot's row, subthread icon and hover card show the character you chose for it instead of the generic robot. Moving avatars stay still until you point at them. Needs a bb version with Bot avatars.
 - The first hover on a long thread after a restart no longer reads the thread's whole history again to find its pull requests. [#118](https://github.com/yusuf8834/bb-sidebar/pull/118) by [@jacobmichels](https://github.com/jacobmichels)
 - **Pin and Parent respond right away** — Choosing **Pin** or a **Parent** from a thread's menu moves the row when you click. If the change fails, the row goes back with the usual message. [#119](https://github.com/yusuf8834/bb-sidebar/pull/119) by [@jacobmichels](https://github.com/jacobmichels)

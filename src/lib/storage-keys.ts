@@ -2,6 +2,7 @@
 export const STORAGE_KEYS = {
   // Runtime start stamps for duration labels.
   workingSince: { key: "bb-sidebar:working-since:v1", evictionPriority: 10 },
+  dismissedLimits: { key: "bb-sidebar:dismissed-limits:v1", evictionPriority: 45 },
   // Last RPC inbox order.
   inboxOrder: { key: "bb-sidebar:inbox-order-cache:v1", evictionPriority: 20 },
   // Last RPC lifecycle rows.

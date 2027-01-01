@@ -14,6 +14,7 @@ import {
 } from "./test-inbox";
 import { deferred } from "./test-fixtures";
 import { RATE_LIMITS_CHANNEL } from "./realtime-channels";
+import { STORAGE_KEYS } from "./lib/storage-keys";
 
 await loadInboxApp({ cachedLifecycle: false });
 beforeEach(() => vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-26T19:49:00Z")));
@@ -290,6 +291,8 @@ describe("sidebar rate-limit recovery", () => {
     await wired.flush();
     const active = await screen.findByRole("region", { name: "Active" });
     expect(within(active).getByRole("link", { name: "Limited work" })).toBeDefined();
+    await within(active).findByRole("button", { name: "Continue at 5pm for Limited work" });
+    expect(within(active).queryByText("Limit reached")).toBeNull();
     expect(wired.harness.inspection.sdk.callsTo("threads.send")).toHaveLength(1);
     expect(wired.harness.inspection.sdk.callsTo("threads.stop")).toHaveLength(0);
   });
@@ -370,9 +373,54 @@ describe("sidebar rate-limit recovery", () => {
     expect(screen.queryByRole("button", { name: "Continue at 5pm for Limited work" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel bb's retry for Limited work" }));
     expect(await screen.findByRole("button", { name: "Continue at 5pm for Limited work" })).toBeDefined();
-    expect(screen.getByText("Limit reached")).toBeDefined();
+    expect(screen.queryByText("Limit reached")).toBeNull();
     expect(cancelCall).toHaveBeenCalledWith({ threadId: "limited", queuedMessageId: "retry_1" });
     expect(scheduleCall).not.toHaveBeenCalled();
+  });
+
+  it.each(["full", "compact-all", "child"])("clears only the cancelled turn on a %s row", async (row) => {
+    const overrides = {
+      isUnread: true,
+      indicator: "unread-error" as const,
+      indicatorLabel: "Failed",
+      experimental_statusChangedAt: 120,
+      updatedAt: Date.now() - 180_000,
+    };
+    const options = { display: row === "child" ? "full" : row, child: row === "child", overrides };
+    const first = mount({ ...options, initial: scheduled });
+    if (options.child) fireEvent.click(await screen.findByRole("button", { name: /^1 child thread/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel scheduled Continue for Limited work" }));
+    const resume = { name: "Continue at 5pm for Limited work" };
+    const button = await screen.findByRole("button", resume);
+    expect(screen.queryByText("Limit reached")).toBeNull();
+    expect(screen.queryByText("Failed")).toBeNull();
+    expect(button.closest("[data-limit-control]")?.textContent).toContain("3m");
+    if (options.child) expect(screen.getByRole("link", { name: "Open child thread: Limited work" })).toBeDefined();
+    first.slot.lifecycle.unmount();
+
+    const reloaded = mount({ ...options, overrides: { ...overrides, updatedAt: Date.now() } });
+    const again = await screen.findByRole("button", resume);
+    expect(screen.queryByText("Limit reached")).toBeNull();
+    expect(screen.queryByText("Failed")).toBeNull();
+    fireEvent.click(again);
+    await screen.findByText("Scheduled · 5pm");
+    reloaded.slot.lifecycle.unmount();
+
+    mount({ ...options, overrides: { ...overrides, experimental_statusChangedAt: 200 } });
+    expect(await screen.findByText("Limit reached")).toBeDefined();
+  });
+
+  it.each([
+    ["waiting", "Queued"],
+    ["failed", "Send failed"],
+  ] as const)("keeps other %s work visible when the queue removes the retry", async (queuedWork, label) => {
+    const { slot, setState } = mount({ initial: retrying, overrides: { queuedWork, indicator: "unread-error" } });
+    await screen.findByText("Retrying at 5:15pm");
+    setState(warning);
+    await slot.behavior.emitRealtime(RATE_LIMITS_CHANNEL, {});
+    expect(await screen.findByText(label)).toBeDefined();
+    expect(screen.queryByText("Limit reached")).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue at 5pm for Limited work" })).toBeDefined();
   });
 
   it("keeps bb's retry and names it when cancelling it fails", async () => {
@@ -390,6 +438,29 @@ describe("sidebar rate-limit recovery", () => {
       ),
     );
     expect(screen.getByText("Retrying at 5:15pm")).toBeDefined();
+    expect(localStorage.getItem(STORAGE_KEYS.dismissedLimits.key)).toBeNull();
+  });
+
+  it("keeps a cancellation in memory and reports a blocked storage write", async () => {
+    const { slot } = mount({ initial: retrying, overrides: { indicator: "unread-error", indicatorLabel: "Failed" } });
+    const cancel = await screen.findByRole("button", { name: "Cancel bb's retry for Limited work" });
+    const save = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      if (key === STORAGE_KEYS.dismissedLimits.key) throw new DOMException("Blocked", "SecurityError");
+      save.call(this, key, value);
+    });
+    fireEvent.click(cancel);
+    await screen.findByRole("button", { name: "Continue at 5pm for Limited work" });
+    expect(toastMocks.error).toHaveBeenCalledWith(
+      "Could not save dismissed provider limits on this device",
+      expect.anything(),
+    );
+    await slot.behavior.emitRealtime(RATE_LIMITS_CHANNEL, {});
+    fireEvent.pointerMove(screen.getByRole("link", { name: "Limited work" }), { pointerType: "mouse" });
+    const details = await screen.findByRole("dialog", { name: "Thread details" });
+    expect(within(details).getByText("Status: Idle")).toBeDefined();
+    expect(within(details).queryByText(/You've hit your session limit/)).toBeNull();
+    expect(screen.queryByText("Limit reached")).toBeNull();
   });
 
   it("shows bb's retry first when the sidebar's own Continue is also queued", async () => {
@@ -400,6 +471,10 @@ describe("sidebar rate-limit recovery", () => {
     expect(screen.getByRole("button", { name: "Cancel scheduled Continue for Limited work" })).toBeDefined();
     expect(cancelCall).toHaveBeenCalledTimes(1);
     expect(cancelCall).toHaveBeenCalledWith({ threadId: "limited", queuedMessageId: "retry_1" });
+    expect(localStorage.getItem(STORAGE_KEYS.dismissedLimits.key)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel scheduled Continue for Limited work" }));
+    await screen.findByRole("button", { name: "Continue at 5pm for Limited work" });
+    expect(screen.queryByText("Limit reached")).toBeNull();
   });
 
   it("offers the same action for a nested thread without nesting interactive controls", async () => {
@@ -454,7 +529,9 @@ describe("sidebar rate-limit recovery", () => {
     await slot.behavior.emitRealtime(RATE_LIMITS_CHANNEL, {});
     expect(lookups()).toBe(initial + 2);
     await act(async () => answers.at(-1)!.resolve(warning));
-    expect(await screen.findByText("Limit reached")).toBeDefined();
+    expect(await screen.findByRole("button", { name: "Continue at 5pm for Limited work" })).toBeDefined();
+    expect(screen.queryByText("Scheduled · 5pm")).toBeNull();
+    expect(screen.queryByText("Limit reached")).toBeNull();
   });
 
   it("allows choosing a time when the provider has no reset timestamp", async () => {

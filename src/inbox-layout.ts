@@ -60,7 +60,7 @@ export function projectUnitKey(projectId: string): string {
   return `${PROJECT_UNIT_KEY_PREFIX}${projectId}`;
 }
 
-function lastStatusChange(thread: PluginSidebarThread): number {
+export function lastStatusChange(thread: PluginSidebarThread): number {
   // Before bb 0.51.0 the field is absent. Legacy rows still report 0 on newer hosts.
   return thread.experimental_statusChangedAt || Math.max(thread.latestAttentionAt, thread.createdAt);
 }

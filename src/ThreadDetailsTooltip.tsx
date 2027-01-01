@@ -20,7 +20,7 @@ import { ThreadPullRequestDetails } from "./ThreadPullRequests";
 import { compareChildThreads, useChildThreadDisplay } from "./ChildThreadDisplay";
 import { cn } from "./lib/utils";
 import { useLimitActions, useThreadLimit, useThreadRetry } from "./RateLimits";
-import { limitDescription, limitStatus, limitTime, retryLabel } from "./rate-limit-labels";
+import { limitDescription, limitTime, retryLabel } from "./rate-limit-labels";
 
 export function ThreadDetailsTooltip({
   thread,
@@ -184,7 +184,9 @@ export function ThreadDetailsTooltip({
           </span>
         </div>
         <span className="sr-only">Status: {status.label}</span>
-        {limit ? <DetailRow icon="Clock" label="Provider limit" value={limitDescription(limit)} /> : null}
+        {limit && !limit.dismissed ? (
+          <DetailRow icon="Clock" label="Provider limit" value={limitDescription(limit)} />
+        ) : null}
         {!limit && status.retryAt !== undefined ? (
           // The row only has room for "Retrying"; the card says when.
           <DetailRow
@@ -277,7 +279,7 @@ function useCardStatus(thread: PluginSidebarThread) {
   if (thread.hasPendingInteraction) return { label: "Needs you", indicator: "waiting-for-input" } as const;
   // While bb waits to resend a failed turn, its queued glyph stands in for the failure's, limit or not.
   const indicator = retryingStatus(shown, retry) ? "queued-waiting" : shown.indicator;
-  if (limit) return { label: limitStatus(limit), indicator };
+  if (limit) return { label: limit.label ?? "Idle", indicator: limit.dismissed ? limit.indicator : indicator };
   if (indicator === "queued-waiting" && retry)
     return { label: retryLabel(retry, null), indicator, retryAt: retry.sendAt };
   return { label: shown.indicatorLabel ?? "Idle", indicator };
