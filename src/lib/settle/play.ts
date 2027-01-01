@@ -1,13 +1,12 @@
-import type { SettleChoice } from "../../sidebar-settings-values";
+import type { SettleEffect } from "../../sidebar-settings-values";
 import { crew } from "./crew";
 import { drawing, rowY, width } from "./drawing";
 import { singularity } from "./event-horizon";
 import { origamiCrane, rubberStamp, tube } from "./flight";
 import { paperwork } from "./paperwork";
 
-type Animation = Exclude<SettleChoice, "random">;
-type Scene = Exclude<Animation, "ink" | "sweep">;
-const duration: Record<Animation, number> = {
+type Scene = Exclude<SettleEffect, "ink" | "sweep">;
+const duration: Record<SettleEffect, number> = {
   sweep: 840,
   ink: 720,
   tube: 1500,
@@ -65,7 +64,13 @@ function rowCopy(card: HTMLElement, effect: "ink" | "sweep") {
   return copy;
 }
 
-export function prepareAnimation(effect: Animation, card: HTMLElement, title: string, project: string, branch: string) {
+export function prepareAnimation(
+  effect: SettleEffect,
+  card: HTMLElement,
+  title: string,
+  project: string,
+  branch: string,
+) {
   const root = card.closest<HTMLElement>("[data-bb-sidebar-root]");
   if (!root) return;
   const box = root.getBoundingClientRect();

@@ -102,6 +102,12 @@ describe("settings cache codec", () => {
       false,
     );
   });
+  it("retains the choice to settle without an animation", () => {
+    expect(decodeSettingsCache({ ...oldSettings, settleAnimation: "none" })).toEqual({
+      ...oldDecoded,
+      settleAnimation: "none",
+    });
+  });
   it("retains the compact pinned threads preference", () => {
     expect(decodeSettingsCache(oldSettings)?.compactPinnedThreads).toBe(false);
     expect(decodeSettingsCache({ ...oldSettings, compactPinnedThreads: true })).toEqual({

@@ -379,15 +379,15 @@ it("defaults missing or invalid settle choices to Random and keeps an explicit G
   });
 });
 
-it("preserves a random settle preference across reload and rejects unknown animations", async () => {
+it.each(["random", "none"])("preserves %s across reload and rejects unknown animations", async (settleAnimation) => {
   const harness = await loadPlugin();
-  await harness.behavior.callRpc("updateSidebarSettings", { settleAnimation: "random" });
+  await harness.behavior.callRpc("updateSidebarSettings", { settleAnimation });
   const { harness: reloaded } = await harness.lifecycle.reload(plugin);
   disposers.push(() => reloaded.lifecycle.dispose());
   await expect(reloaded.behavior.callRpc("updateSidebarSettings", { settleAnimation: "unknown" })).rejects.toThrow(
     "rpc input validation failed",
   );
   await expect(reloaded.behavior.callRpc("getSidebarSettings", {})).resolves.toMatchObject({
-    settleAnimation: "random",
+    settleAnimation,
   });
 });

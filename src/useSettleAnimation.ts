@@ -7,7 +7,7 @@ import { prepareAnimation } from "./lib/settle/play";
 import { shouldAnimateSettle } from "./lib/settle/motion";
 import "./settle-button.css";
 
-export function pickAnimation(choice: SettleChoice) {
+export function pickAnimation(choice: Exclude<SettleChoice, "none">) {
   return choice === "random" ? SETTLE_ANIMATIONS[Math.floor(Math.random() * SETTLE_ANIMATIONS.length)] : choice;
 }
 
@@ -28,7 +28,7 @@ export function useSettleAnimation(thread: PluginSidebarThread, row: RefObject<H
     const card = row.current?.querySelector<HTMLElement>("[data-parent-card]");
     const choice = settleChoiceOf(sidebarSettings?.settleAnimation);
     const animation =
-      card && shouldAnimateSettle()
+      card && choice !== "none" && shouldAnimateSettle()
         ? prepareAnimation(
             pickAnimation(choice),
             card,

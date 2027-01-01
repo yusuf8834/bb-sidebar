@@ -20,7 +20,8 @@ export const SETTLE_ANIMATIONS = [
   "event-horizon",
   "paperwork",
 ] as const;
-export const SETTLE_CHOICES = [...SETTLE_ANIMATIONS, "random"] as const;
+export type SettleEffect = (typeof SETTLE_ANIMATIONS)[number];
+export const SETTLE_CHOICES = [...SETTLE_ANIMATIONS, "random", "none"] as const;
 export type SettleChoice = (typeof SETTLE_CHOICES)[number];
 
 export function settleChoiceOf(value: unknown): SettleChoice {

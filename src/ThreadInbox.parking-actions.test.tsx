@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { cacheSidebarSettings } from "./sidebar-settings";
+import { STORAGE_KEYS } from "./lib/storage-keys";
 import {
   renderReadyInbox,
   defaultSidebarSettings,
@@ -262,6 +263,29 @@ describe("parking threads", () => {
       }
     },
   );
+
+  it.each([false, true])("settles without an effect when None is chosen (reduced motion: %s)", async (reduced) => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: reduced && query.includes("reduce"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    // None also wins over this device's choice to play effects with Reduce Motion.
+    window.localStorage.setItem(STORAGE_KEYS.settleWithReducedMotion.key, "true");
+    cacheSidebarSettings({}, { ...defaultSidebarSettings, inactiveThreadsEnabled: false, settleAnimation: "none" });
+    const settle = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING }));
+    renderReadyInbox({ threads: [thread({ id: "thr_none", title: "Quiet" })], rpc: { settle } });
+    fireEvent.click(await screen.findByLabelText("Settle thread"));
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith("Thread settled", expect.anything()));
+    expect(settle).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("[data-settle-overlay]")).toBeNull();
+    const [, options] = toastMocks.success.mock.calls.find(([message]) => message === "Thread settled")!;
+    expect(options.description).toBeUndefined();
+  });
 
   it.each(["ink", "sweep", "paperwork"] as const)(
     "allows an immediate retry after a rejected %s settle",

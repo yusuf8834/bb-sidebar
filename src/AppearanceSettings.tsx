@@ -31,6 +31,7 @@ const animationLabels: Record<SettleChoice, string> = {
   "event-horizon": "Event horizon",
   paperwork: "Heavenly paperwork",
   random: "Random",
+  none: "None",
 };
 
 export function AppearanceSettings({
@@ -92,12 +93,14 @@ export function AppearanceSettings({
           />
         }
       >
-        <SwitchRow
-          title="Play Settle animations with Reduce Motion"
-          badge="This device"
-          checked={settleWithReducedMotion}
-          onChange={onSettleMotionChange}
-        />
+        {draft.settleAnimation !== "none" ? (
+          <SwitchRow
+            title="Play Settle animations with Reduce Motion"
+            badge="This device"
+            checked={settleWithReducedMotion}
+            onChange={onSettleMotionChange}
+          />
+        ) : null}
       </SettingRow>
     </SettingsSection>
   );
