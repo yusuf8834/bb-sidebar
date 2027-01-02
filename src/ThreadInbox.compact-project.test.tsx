@@ -1,10 +1,57 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderReadyInbox, defaultSidebarSettings, thread, loadInboxApp } from "./test-inbox";
+import { renderReadyInbox, defaultSidebarSettings, thread, loadInboxApp, inbox, listProps } from "./test-inbox";
 
 await loadInboxApp();
 
 describe("Compact project display", () => {
+  it("gives compact titles their own line only in narrow windows with the setting on", async () => {
+    let settings = {
+      ...defaultSidebarSettings,
+      threadDisplay: "compact-all",
+      keepPinnedThreadsFull: true,
+      inactiveThreadsEnabled: false,
+    };
+    const title = "Review notification settings on all supported platforms";
+    const view = renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title }),
+        thread({ id: "child", title: "Investigate", parentThreadId: "parent" }),
+        thread({ id: "pin", title: "Full card", isPinned: true }),
+        thread({ id: "later", title: "Later" }),
+      ],
+      rpc: {
+        getSidebarSettings: () => settings,
+        listLifecycle: () => ({ rows: [{ threadId: "later", parkedAt: Date.now() }] }),
+      },
+    });
+    const Inbox = inbox.component;
+    const card = (name: string) => screen.getByText(name).closest<HTMLElement>("[data-parent-card]")!;
+    fireEvent.click(await screen.findByRole("button", { name: "Parked (1)" }));
+    view.rerender(<Inbox {...listProps} isCompactViewport />);
+    await waitFor(() => expect(card(title).classList.contains("h-8")).toBe(true));
+    settings = { ...settings, useTwoLinesOnPhones: true };
+    await view.experimental_invalidateRpc(["sidebar-settings"]);
+    await waitFor(() => expect(card(title).classList.contains("h-14")).toBe(true));
+    expect(card("Later").classList.contains("h-14")).toBe(true);
+    expect(card("Full card").classList.contains("h-14")).toBe(false);
+    const parent = within(card(title));
+    const label = parent.getByText("bb");
+    expect(parent.getByText(title).classList.contains("truncate")).toBe(true);
+    expect(label.parentElement?.contains(parent.getByText(title))).toBe(false);
+    expect(label.parentElement?.contains(parent.getByRole("button", { name: /^1 child thread/ }))).toBe(true);
+    expect(parent.queryByText("·")).toBeNull();
+    settings = { ...settings, compactProjectIconOnly: true };
+    await view.experimental_invalidateRpc(["sidebar-settings"]);
+    await waitFor(() => expect(parent.getByText("bb").classList.contains("sr-only")).toBe(true));
+    expect(card(title).querySelector("[data-letter]")).not.toBeNull();
+    expect(within(card("Later")).getByText("bb").classList.contains("sr-only")).toBe(false);
+    view.rerender(<Inbox {...listProps} />);
+    expect(card(title).classList.contains("h-8")).toBe(true);
+    expect(card("Later").classList.contains("h-8")).toBe(true);
+    expect(parent.getByText("bb").classList.contains("sr-only")).toBe(true);
+  });
+
   it.each(["full", "compact-working", "compact-all", "working-shelf"])(
     "updates project names without hiding icons or changing full cards (%s)",
     async (display) => {

@@ -72,6 +72,7 @@ describe("settings cache codec", () => {
         childIconStyle: 42,
         compactWorkingThreads: "true",
         compactProjectIconOnly: "true",
+        useTwoLinesOnPhones: "true",
         compactPinnedThreads: "true",
         workingShelf: 1,
         projectColorDisplay: "unknown",
@@ -120,6 +121,10 @@ describe("settings cache codec", () => {
       ...oldDecoded,
       compactProjectIconOnly: true,
     });
+  });
+  it("keeps two lines off for old caches and restores an explicit choice", () => {
+    expect(decodeSettingsCache(oldSettings)?.useTwoLinesOnPhones).toBe(false);
+    expect(decodeSettingsCache({ ...oldSettings, useTwoLinesOnPhones: true })?.useTwoLinesOnPhones).toBe(true);
   });
 });
 

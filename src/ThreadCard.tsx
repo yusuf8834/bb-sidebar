@@ -48,8 +48,7 @@ export interface ThreadReorderControls {
 }
 
 /**
- * Three-line card, or one line in compact mode. Project groups omit the project
- * line. Status follows manual reorders. Controls sit above a full-bleed anchor
+ * Project groups omit the project line. Controls sit above a full-bleed anchor
  * for valid markup and keyboard access. A Bot has no branch or machine, so its
  * avatar leads and its project takes the location's line.
  */
@@ -83,9 +82,8 @@ export function ThreadCard({
   childrenExpanded: boolean;
   showRunningChildrenWhenCollapsed: boolean;
   reorder?: ThreadReorderControls;
-  /** Show threads with live work as a single line. */
   compactWhenWorking?: boolean;
-  /** Always one line regardless of work, woke state included. */
+  /** Includes woken threads. */
   compactAlways?: boolean;
   onRenamingChange?: (editing: boolean) => void;
 }) {

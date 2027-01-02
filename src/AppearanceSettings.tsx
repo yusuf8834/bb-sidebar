@@ -13,11 +13,11 @@ const displays: Record<ThreadDisplay, { title: string; description: string }> = 
   full: { title: "Full cards", description: "Show each thread on three lines." },
   "compact-working": {
     title: "Compact working threads",
-    description: "Use one line while the thread or a child agent is working.",
+    description: "Use compact cards while the thread or a child agent is working.",
   },
   "compact-all": {
     title: "Compact all threads",
-    description: "Keep status, unread indicators and child counts on one line.",
+    description: "Keep status, unread indicators and child counts visible on compact cards.",
   },
 };
 
@@ -55,7 +55,7 @@ export function AppearanceSettings({
         {draft.threadDisplay !== "compact-all" ? (
           <SwitchRow
             title="Compact pinned threads"
-            description="Always use one line. Children that need attention show only in the count badge."
+            description="Always use compact cards. Children that need attention show only in the count badge."
             checked={draft.compactPinnedThreads}
             onChange={(checked) => update("compactPinnedThreads", checked)}
           />
@@ -63,6 +63,12 @@ export function AppearanceSettings({
         {draft.threadDisplay !== "full" || draft.compactPinnedThreads ? (
           <CompactProjectNames draft={draft} update={update} />
         ) : null}
+        <SwitchRow
+          title="Use two lines in narrow windows"
+          description="On compact cards, show the title above the project and actions."
+          checked={draft.useTwoLinesOnPhones}
+          onChange={(checked) => update("useTwoLinesOnPhones", checked)}
+        />
         {draft.threadDisplay === "compact-all" ? (
           <>
             <SwitchRow
