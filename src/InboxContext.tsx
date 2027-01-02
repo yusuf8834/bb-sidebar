@@ -26,6 +26,7 @@ import type { PreviewMove, UnpinThread } from "./useMovePreview";
 import { DragReparentProvider, type DragReparentContextValue } from "./DragReparentContext";
 
 interface InboxContextInputs {
+  twoLineCompactRows: boolean;
   providerById: ReadonlyMap<string, SidebarProvider>;
   projectNameById: ReadonlyMap<string, string>;
   projectIconRevision: number;
@@ -55,6 +56,7 @@ interface InboxContextInputs {
 
 /** Shared inbox values have separate identities for data, handlers, and activity. */
 export function useInboxContextValues({
+  twoLineCompactRows,
   providerById,
   projectNameById,
   projectIconRevision,
@@ -83,6 +85,7 @@ export function useInboxContextValues({
 }: InboxContextInputs) {
   const environment = useMemo(
     () => ({
+      twoLineCompactRows,
       providerById,
       projectNameById,
       projectIconRevision,
@@ -94,6 +97,7 @@ export function useInboxContextValues({
       childrenByParentId,
     }),
     [
+      twoLineCompactRows,
       providerById,
       projectNameById,
       projectIconRevision,

@@ -387,6 +387,7 @@ function ThreadInboxContent({
     return next;
   }, [childrenByParentId, liveDrop, nests.projected]);
   const inboxContext = useInboxContextValues({
+    twoLineCompactRows: isCompactViewport && sidebarSettings?.useTwoLinesOnPhones === true,
     providerById,
     projectNameById,
     projectIconRevision,

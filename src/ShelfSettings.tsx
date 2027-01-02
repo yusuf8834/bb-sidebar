@@ -24,7 +24,7 @@ export function ShelfSettings({
     <SettingsSection title="Shelves" status={status} dividers={false}>
       <SwitchRow
         title="Working shelf"
-        description="Show working threads on one line until they finish or need you. Pinned threads stay put."
+        description="Use compact cards until threads finish or need you. Pinned threads stay put."
         checked={draft.workingShelf}
         onChange={(checked) => update("workingShelf", checked)}
       >

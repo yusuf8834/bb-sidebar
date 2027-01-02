@@ -18,14 +18,6 @@ import { useRowDragReparent } from "./DragReparentContext";
 import { useRowStatusRuns } from "./useLifecycle";
 import { projectIconUrl as iconUrl } from "./project-icons";
 
-/**
- * A parked, snoozed, or settled thread: one line instead of a card, with its
- * children behind the same chip as a compact card. Density comes from the user
- * actually parking work, never from the sidebar guessing what still matters.
- *
- * Same structure as the card — a full-bleed anchor under the restore button,
- * because a `<button>` inside an `<a>` is invalid interactive nesting.
- */
 export const SlimRow = memo(function SlimRow({
   thread,
   isActive,
@@ -49,8 +41,7 @@ export const SlimRow = memo(function SlimRow({
   const childThreads = childrenByParentId.get(thread.id) ?? [];
   const childListId = useId();
   const isWorking = useWorkingForDisplay();
-  // Shelved rows stay one line: children show only when expanded, or on the
-  // way to the open thread, never because one needs attention.
+  // Shelved children appear on expansion or on the path to the open thread, never for attention alone.
   const showChildren =
     childThreads.length > 0 &&
     (childrenExpanded ||

@@ -195,6 +195,8 @@ it("replaces the compact switch with a thread display choice", async () => {
   ).toBeDefined();
   fireEvent.click(screen.getByRole("option", { name: "Compact working threads" }));
   expect(projectIconOnly()?.getAttribute("aria-checked")).toBe("false");
+  const twoLines = () => screen.getByRole("switch", { name: "Use two lines in narrow windows" });
+  expect(twoLines().getAttribute("aria-checked")).toBe("false");
   await waitFor(() => expect(writes).toEqual([{ threadDisplay: "compact-working" }]));
   // The Compact all options appear only with that choice.
   expect(screen.queryByRole("switch", { name: "Keep pinned threads full" })).toBeNull();
@@ -203,14 +205,27 @@ it("replaces the compact switch with a thread display choice", async () => {
   fireEvent.click(await screen.findByRole("switch", { name: "Keep pinned threads full" }));
   fireEvent.click(screen.getByRole("switch", { name: "Keep woken threads full" }));
   fireEvent.click(projectIconOnly()!);
+  fireEvent.click(twoLines());
   await waitFor(() =>
     expect(store.settings).toMatchObject({
       threadDisplay: "compact-all",
       compactProjectIconOnly: true,
+      useTwoLinesOnPhones: true,
       keepPinnedThreadsFull: true,
       keepWokeThreadsFull: true,
     }),
   );
+});
+
+it("reports a failed two-line layout save in Appearance", async () => {
+  const pending = deferred<void>();
+  const { writes, store } = renderSettings({ firstWrite: pending.promise, initial: { threadDisplay: "compact-all" } });
+  const appearance = within(await screen.findByRole("region", { name: "Appearance" }));
+  fireEvent.click(appearance.getByRole("switch", { name: "Use two lines in narrow windows" }));
+  await waitFor(() => expect(writes).toEqual([{ useTwoLinesOnPhones: true }]));
+  pending.reject(new Error("Offline"));
+  expect(await appearance.findByText("Not saved")).toBeDefined();
+  expect(store.settings.useTwoLinesOnPhones).toBe(false);
 });
 
 it("offers archiving settled threads, off by default, with a validated day count", async () => {

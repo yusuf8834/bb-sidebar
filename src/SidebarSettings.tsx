@@ -48,6 +48,7 @@ const SECTION_BY_SETTING: Record<keyof SidebarSettingsValues, string> = {
   childIconStyle: "Child threads",
   threadDisplay: "Appearance",
   compactProjectIconOnly: "Appearance",
+  useTwoLinesOnPhones: "Appearance",
   compactPinnedThreads: "Appearance",
   keepPinnedThreadsFull: "Appearance",
   keepWokeThreadsFull: "Appearance",
